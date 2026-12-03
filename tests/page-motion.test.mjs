@@ -7,10 +7,8 @@ function page(t, { initialRoute = { type: 'home' }, initialWork, prepareArtwork 
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const doc = new EventTarget();
   const indicator = { hidden: true, dataset: {} };
-  const brand = { src: 'data:image/webp;base64,example' }, routeImage = {};
   const overlay = {
     hidden: true, dataset: {},
-    querySelector: selector => selector === 'img' ? routeImage : null,
     getBoundingClientRect: () => ({ top: 60, bottom: 900, left: 240, right: 1400 })
   };
   const views = new Map(['lobby', 'feature', 'store', 'game-details', 'game'].map(type => [`#${type}-view`, {
@@ -30,7 +28,6 @@ function page(t, { initialRoute = { type: 'home' }, initialWork, prepareArtwork 
   doc.body = { dataset: { appState: 'ready' } };
   doc.activeElement = doc.body;
   doc.querySelector = selector => {
-    if (selector === '.app-loader__image') return brand;
     if (selector === '#page-loading') return indicator;
     if (selector === '#content-loading') return overlay;
     if (selector === 'body > main.page-content:not([hidden])') return region;
@@ -64,7 +61,6 @@ function page(t, { initialRoute = { type: 'home' }, initialWork, prepareArtwork 
     prepareArtwork(...args) { prepared.push(args[0]); return prepareArtwork(...args); },
     animateCards(...args) { animated.push(args[0]); }
   });
-  assert.equal(routeImage.src, brand.src, 'page navigation reuses the embedded startup artwork');
   function navigate(next, meta = {}) {
     const previous = route;
     route = next;
@@ -83,28 +79,17 @@ function page(t, { initialRoute = { type: 'home' }, initialWork, prepareArtwork 
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-test('a sign-in on the current page leaves feedback to the session loader', t => {
-  const p = page(t);
-  p.doc.dispatchEvent(new Event('loop:sign-in'));
-  assert.equal(p.indicator.hidden, true);
-  assert.equal(p.overlay.hidden, true);
-  assert.equal(p.region.inert, false);
-});
-
-test('redirecting a signed-out member home runs no second loader and later navigation still works', async t => {
-  const p = page(t, { initialRoute: { type: 'favorites' } });
-  p.doc.body.dataset.sessionLoading = 'true';
-  p.navigate({ type: 'home' }, { replace: true });
-  await p.paint();
-  await p.paint();
-  assert.equal(p.indicator.hidden, true);
-  assert.equal(p.overlay.hidden, true);
-  assert.deepEqual(p.prepared, []);
-  delete p.doc.body.dataset.sessionLoading;
-  p.navigate({ type: 'category', gameTypeId: 'slots' });
-  assert.equal(p.overlay.hidden, false);
-  assert.equal(p.indicator.hidden, false);
-});
+for (const type of ['favorites', 'home']) {
+  test(`booting on ${type} leaves the small loader for the next navigation`, t => {
+    const p = page(t, { initialRoute: { type } });
+    assert.equal(p.indicator.hidden, true);
+    assert.equal(p.overlay.hidden, true);
+    p.navigate({ type: 'category', gameTypeId: 'slots' });
+    assert.equal(p.overlay.hidden, false);
+    assert.equal(p.indicator.hidden, false);
+    p.controller.destroy();
+  });
+}
 
 test('history waits for rendering and first-screen artwork before revealing and animating the page', async t => {
   const covers = Promise.withResolvers(), first = Promise.withResolvers(), second = Promise.withResolvers();
@@ -257,7 +242,6 @@ test('a slow initial deep link shows the header bar and destroying the view canc
   p.controller.destroy();
   pending.resolve();
   await Promise.allSettled([pending.promise]);
-  p.doc.dispatchEvent(new Event('loop:sign-in'));
   t.mock.timers.tick(1500);
   assert.equal(p.indicator.hidden, true);
 });
@@ -286,12 +270,13 @@ test('initial boot on a cached deep link never flashes the route indicator', asy
   assert.equal(p.overlay.hidden, true);
 });
 
-test('the route progress bar spans the sidebar and header and respects reduced motion', async () => {
+test('the thin red-to-blue bar is a single progressbar in the fixed header and respects reduced motion', async () => {
   const [html, css] = await Promise.all(['index.html', 'styles.css'].map(file =>
     readFile(new URL('../public/' + file, import.meta.url), 'utf8')));
-  assert.match(html, /<\/aside>\s*<div id="page-loading"[^>]*role="progressbar"[^>]*><\/div>\s*<header class="top-bar"/);
+  const header = html.match(/<header class="top-bar"[\s\S]*?<\/header>/)[0];
+  assert.match(header, /id="page-loading"[^>]*role="progressbar"/);
   assert.equal(html.match(/id="page-loading"/g).length, 1);
-  assert.match(css, /\.page-loading\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*calc\(var\(--top-bar-height\) - var\(--progress-height\)\) 0 auto/);
+  assert.match(css, /\.page-loading\s*\{[^}]*height:\s*3px/);
   assert.match(css, /\.page-loading::before\s*\{[^}]*linear-gradient\(90deg, var\(--buy-button-gradient-bottom\), var\(--redeem-button-gradient-bottom\)\)/);
   assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]{0,400}\.page-loading/);
 });
@@ -299,8 +284,8 @@ test('the route progress bar spans the sidebar and header and respects reduced m
 test('the section loader is a separate status between the header, sidebar and bottom navigation', async () => {
   const [html, css] = await Promise.all(['index.html', 'styles.css'].map(file =>
     readFile(new URL('../public/' + file, import.meta.url), 'utf8')));
-  assert.match(html, /<\/header>\s*<div id="content-loading"[^>]*role="status"[^>]*hidden>/);
+  assert.match(html, /<\/header>\s*<div id="content-loading"[^>]*role="status"[^>]*hidden>Loading…<\/div>/);
   assert.match(css, /\.content-loading\s*\{[^}]*inset:\s*var\(--top-bar-height\) 0 0 var\(--sidebar-width\)/);
   assert.match(css, /\[data-mobile-nav="true"\][^{}]*\.content-loading\s*\{[^}]*bottom:\s*var\(--mobile-nav-height\)/);
-  assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.content-loading img\s*\{\s*animation:\s*none/);
+  assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.content-loading\s*\{\s*transition:\s*none/);
 });

@@ -61,10 +61,10 @@ def main():
     # The splash needs its image in the first HTML response, even on a slow connection.
     index = ROOT / "public" / "index.html"
     html = index.read_bytes()
-    beacons = base64.b64encode((ASSETS / "brand/cop-coin-beacons.webp").read_bytes())
+    wordmark = base64.b64encode((ASSETS / "brand/cop-coin-wordmark.webp").read_bytes())
     updated, count = re.subn(
         rb'(<img class="app-loader__image" src="data:image/webp;base64,)[^"]+',
-        lambda match: match[1] + beacons,
+        lambda match: match[1] + wordmark,
         html,
     )
     if count != 1:

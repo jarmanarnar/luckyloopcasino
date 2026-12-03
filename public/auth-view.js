@@ -2,7 +2,7 @@ import { requestDialogClose } from './dialog-motion.js';
 
 import { createAuthRouter, requiresAccount } from './auth-routing.js';
 
-export function initAuthView({ account, router, popupNavigation, runSessionChange = (_, operation) => operation() } = {}) {
+export function initAuthView({ account, router, popupNavigation, restartSession } = {}) {
   const dialog = document.querySelector('#auth-dialog');
   const form = document.querySelector('#auth-form');
   const email = document.querySelector('#auth-email');
@@ -11,7 +11,6 @@ export function initAuthView({ account, router, popupNavigation, runSessionChang
   const accepted = document.querySelector('#auth-accepted');
   const submit = document.querySelector('#auth-submit');
   const feedback = document.querySelector('#auth-feedback');
-  const sessionStatus = document.querySelector('#auth-session-status');
   const registerFields = document.querySelector('#auth-register-fields');
   const forgot = document.querySelector('#auth-forgot');
   const recovery = document.querySelector('#auth-recovery');
@@ -23,6 +22,7 @@ export function initAuthView({ account, router, popupNavigation, runSessionChang
   let mode = 'login', pending = null, opener = null, completed = false;
   let dialogVersion = 0, activeVersion = null;
   let signedIn = account.isSignedIn();
+  let loggingOut = false;
 
   function message(text = '', error = false) {
     feedback.className = error ? 'auth-feedback' : 'auth-feedback visually-hidden';
@@ -65,15 +65,16 @@ export function initAuthView({ account, router, popupNavigation, runSessionChang
     button.setAttribute('aria-busy', 'true');
     message(progress);
     try {
-      const result = await runSessionChange(progress, async () => {
-        const outcome = await operation();
-        // Mount a requested page under the existing session loader. A callback
-        // may open another modal, so it must wait until the loader has closed.
-        if (outcome.ok && account.isSignedIn() && version === dialogVersion && pending?.route) finish();
-        return outcome;
-      });
-      if (result.ok && account.isSignedIn()) finish();
-      else if (dialog.open && version === dialogVersion) message(result.reason || failureMessage, true);
+      const result = await operation();
+      if (result.ok && account.isSignedIn()) {
+        const intent = version === dialogVersion ? pending : null;
+        closeAfterSignIn();
+        try {
+          if (intent?.action && !intent.resume) await intent.action();
+        } finally {
+          restartSession(intent?.route ? { route: intent.route } : intent?.resume ? { resume: intent.resume } : {});
+        }
+      } else if (dialog.open && version === dialogVersion) message(result.reason || failureMessage, true);
     } catch {
       if (dialog.open && version === dialogVersion) message(failureMessage, true);
     } finally {
@@ -82,7 +83,7 @@ export function initAuthView({ account, router, popupNavigation, runSessionChang
       label.textContent = button === submit ? (mode === 'register' ? 'Register' : 'Login') : originalLabel;
       syncControls();
       // A different tab may have signed in while this operation was pending.
-      if (dialog.open && account.isSignedIn()) finish();
+      if (dialog.open && account.isSignedIn()) finishExternalSignIn();
     }
   }
   function resumeDemo(button) {
@@ -123,14 +124,13 @@ export function initAuthView({ account, router, popupNavigation, runSessionChang
     message();
     if (focus) tabs[mode === 'login' ? 0 : 1].focus({ preventScroll: true });
   }
-  function open(next = 'login', action = null) {
+  function open(next = 'login', action = null, resume = null) {
     if (account.isSignedIn()) { action?.(); return; }
-    show(next, action ? { action } : null);
+    show(next, action ? { action, resume } : null);
   }
   function show(next, intent) {
     if (!dialog.open) {
       dialogVersion++;
-      sessionStatus.textContent = '';
       opener = document.activeElement;
       completed = false;
       pending = intent;
@@ -144,19 +144,17 @@ export function initAuthView({ account, router, popupNavigation, runSessionChang
     }
   }
   const guardedRouter = createAuthRouter(router, account, route => show('login', { route }));
-  function finish() {
-    if (!dialog.open) return;
-    const intent = pending;
-    const localSuccess = activeVersion === dialogVersion;
+  function closeAfterSignIn() {
     pending = null;
-    completed = activeVersion === null || localSuccess || Boolean(intent);
-    dialog.close();
+    completed = true;
+    if (dialog.open) dialog.close();
+  }
+  function finishExternalSignIn() {
+    if (!dialog.open || !account.isSignedIn()) return;
+    const intent = pending;
+    closeAfterSignIn();
     if (intent?.route) router.navigate(intent.route);
-    else if (intent?.action) intent.action();
-    else if (localSuccess) {
-      sessionStatus.textContent = 'Signed in.';
-      document.dispatchEvent(new Event('loop:sign-in'));
-    }
+    else intent?.action?.();
   }
   function abandon() {
     // Clear intent synchronously; background tabs may receive their close event later.
@@ -183,11 +181,10 @@ export function initAuthView({ account, router, popupNavigation, runSessionChang
     if (rewards && rewards.parentElement !== rewardsHost) {
       rewardsHost.insertBefore(rewards, next ? document.querySelector('#header-notifications') : rewardsHost.firstElementChild);
     }
-    if (next && !signedIn && activeVersion === null) queueMicrotask(finish);
+    if (next && !signedIn && activeVersion === null) queueMicrotask(finishExternalSignIn);
     if (!next && signedIn) {
-      sessionStatus.textContent = '';
       pending = null;
-      if (requiresAccount(router.getRoute())) router.navigate({ type: 'home' }, { replace: true });
+      if (!loggingOut && requiresAccount(router.getRoute())) router.navigate({ type: 'home' }, { replace: true });
     }
     signedIn = next;
     syncDemoAccess();
@@ -260,8 +257,18 @@ export function initAuthView({ account, router, popupNavigation, runSessionChang
         : account.login({ email: email.value, password: password.value }),
       'Your account could not be saved. Please try again.');
   });
-  return { router: guardedRouter, open,
-    logout: () => runSessionChange('Signing out…', () => account.logout()),
-    require(action) { if (account.isSignedIn()) return action(); open('login', action); return false; },
+  async function logout() {
+    if (loggingOut) return { ok: false, reason: 'Sign-out is already in progress.' };
+    loggingOut = true;
+    try {
+      const result = await account.logout();
+      if (result.ok) restartSession({ route: { type: 'home' } });
+      return result;
+    } finally {
+      loggingOut = false;
+    }
+  }
+  return { router: guardedRouter, open, logout,
+    require(action, resume) { if (account.isSignedIn()) return action(); open('login', action, resume); return false; },
   };
 }

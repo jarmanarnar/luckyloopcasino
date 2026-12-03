@@ -103,7 +103,7 @@ export function initProfileMenu({ router, account, auth, popupNavigation, openNo
       if (!summary.open) summary.showModal();
       if (editing) startEditing();
     };
-    if (auth) return auth.require(show);
+    if (auth) return auth.require(show, { type: 'profile', edit: editing });
     if (account.isSignedIn()) show();
   }
 

@@ -83,7 +83,7 @@ export function initStoreView({ router, account, auth, verifyPhone } = {}) {
       renderPackages(dialogList, 'h3');
       storeDialog.showModal();
       storeDialog.scrollTop = 0;
-    });
+    }, { type: 'store' });
   }
 
   account.subscribe(() => { if (!account.isSignedIn()) storeDialog.close(); });

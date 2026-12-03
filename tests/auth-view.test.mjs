@@ -8,9 +8,9 @@ import { createAuthRouter, requiresAccount } from '../public/auth-routing.js';
 const source = (await readFile(new URL('../public/auth-view.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '').replace('export function initAuthView', 'function initAuthView');
 
-function authPage({ savedDemo = true, signedIn = false, loginError, resumeResult, runSessionChange } = {}) {
+function authPage({ savedDemo = true, signedIn = false, loginError, resumeResult, logoutResult } = {}) {
   let focused, onAccountChange;
-  const nodes = {}, dialogs = [], writes = [], events = [], steps = new Map();
+  const nodes = {}, dialogs = [], writes = [], restarts = [], steps = new Map();
   class Node {
     constructor() { this.listeners = new Map(); this.attributes = new Map(); this.dataset = {}; this.open = false; this.hidden = false; this.isConnected = true; this.value = ''; }
     addEventListener(type, fn) { const list = this.listeners.get(type) || []; list.push(fn); this.listeners.set(type, list); }
@@ -42,7 +42,6 @@ function authPage({ savedDemo = true, signedIn = false, loginError, resumeResult
   dialogs.push(nodes['#auth-dialog'], otherDialog);
   const document = Object.assign(new Node(), {
     body: { dataset: {} }, activeElement: opener,
-    dispatchEvent(event) { events.push(event.type); return true; },
     querySelector: selector => selector === 'dialog[open]' ? dialogs.find(dialog => dialog.open) : nodes[selector],
     querySelectorAll: selector => selector === 'dialog[open]' ? dialogs.filter(dialog => dialog.open)
       : selector === '[data-auth-social]' ? Object.values(social) : [],
@@ -81,16 +80,18 @@ function authPage({ savedDemo = true, signedIn = false, loginError, resumeResult
     },
     async logout() {
       writes.push('logout');
-      updateSession(false);
-      return { ok: true };
+      const result = logoutResult ? await logoutResult : { ok: true };
+      if (result.ok) updateSession(false);
+      return result;
     },
   };
   const navigations = [];
   const router = { subscribe() {}, getRoute: () => ({ type: 'home' }), navigate(route) { navigations.push(route); } };
-  const context = { requestDialogClose, document, account, router, popupNavigation, runSessionChange, createAuthRouter, requiresAccount, queueMicrotask, Event };
-  const api = vm.runInNewContext(`${source}\ninitAuthView({account, router, popupNavigation, runSessionChange});`, context);
+  function restartSession(destination = {}) { restarts.push(JSON.parse(JSON.stringify(destination))); }
+  const context = { requestDialogClose, document, account, router, popupNavigation, restartSession, createAuthRouter, requiresAccount, queueMicrotask, Event };
+  const api = vm.runInNewContext(`${source}\ninitAuthView({account, router, popupNavigation, restartSession});`, context);
   function socialClick(provider) { return document.fire('click', { target: { closest: () => social[provider] } }); }
-  return { api, nodes, popupNavigation, steps, opener, otherDialog, document, writes, events, navigations, social, socialClick, updateSession, focused: () => focused };
+  return { api, nodes, popupNavigation, steps, opener, otherDialog, document, writes, restarts, navigations, social, socialClick, updateSession, focused: () => focused };
 }
 
 for (const provider of ['Google', 'Facebook']) {
@@ -103,13 +104,13 @@ for (const provider of ['Google', 'Facebook']) {
     assert.equal(fresh.focused(), fresh.nodes['#auth-accepted']);
     await socialClick(fresh);
     assert.deepEqual(fresh.writes, []);
-    assert.deepEqual(fresh.events, []);
+    assert.deepEqual(fresh.restarts, []);
     fresh.nodes['#auth-accepted'].checked = true;
     await socialClick(fresh);
     assert.equal(fresh.writes[0].createIfMissing, true);
     assert.equal(fresh.writes[0].accepted, true);
     assert.equal(fresh.nodes['#auth-dialog'].open, false);
-    assert.deepEqual(fresh.events, ['loop:sign-in']);
+    assert.deepEqual(fresh.restarts, [{}]);
 
     const returning = authPage();
     returning.api.open('login');
@@ -117,7 +118,7 @@ for (const provider of ['Google', 'Facebook']) {
     assert.equal(returning.writes[0].createIfMissing, false);
     assert.equal(returning.writes[0].accepted, false);
     assert.equal(returning.nodes['#auth-dialog'].open, false);
-    assert.deepEqual(returning.events, ['loop:sign-in']);
+    assert.deepEqual(returning.restarts, [{}]);
   });
 }
 
@@ -143,6 +144,7 @@ test('a pending demo login labels only the chosen provider, announces it and pre
   assert.equal(page.social.Google.disabled, false);
   assert.equal(feedback.textContent, 'Storage unavailable.');
   assert.equal(feedback.className, 'auth-feedback');
+  assert.deepEqual(page.restarts, []);
 });
 
 test('a late failure cannot reopen a dismissed dialog or overwrite a fresh registration form', async () => {
@@ -160,7 +162,7 @@ test('a late failure cannot reopen a dismissed dialog or overwrite a fresh regis
     assert.equal(page.nodes['#auth-feedback'].textContent, '');
     assert.equal(page.nodes['#auth-submit'].textContent, reopen ? 'Register' : 'Login');
     assert.equal(page.social.Google.label.textContent, 'Google');
-    assert.deepEqual(page.events, []);
+    assert.deepEqual(page.restarts, []);
   }
 });
 
@@ -178,70 +180,60 @@ test('recovery failure stays in the same panel with an available retry', async (
   assert.equal(page.nodes['#auth-feedback'].textContent, 'Account unavailable.');
   assert.equal(button.disabled, false);
   assert.equal(button.textContent, 'Enter saved account');
+  assert.deepEqual(page.restarts, []);
 });
 
-test('successful email login emits one sign-in event after the dialog closes', async () => {
-  const page = authPage();
-  page.api.open();
-  await page.nodes['#auth-form'].fire('submit');
-  assert.equal(page.nodes['#auth-dialog'].open, false);
-  assert.equal(page.nodes['#auth-session-status'].textContent, 'Signed in.');
-  assert.deepEqual(page.events, ['loop:sign-in']);
-});
-
-test('account transitions wrap the selected operation and resume the intended action only after the loader finishes', async () => {
-  const modes = [
-    ['login', 'Signing in…'], ['register', 'Creating account…'], ['resume', 'Signing in…'],
-    ['create-demo', 'Creating account…'],
-  ];
-  for (const [mode, label] of modes) {
-    const committed = Promise.withResolvers(), revealed = Promise.withResolvers();
-    const labels = [];
-    const page = authPage({ savedDemo: mode !== 'create-demo', runSessionChange: async (value, operation) => {
-      labels.push(value);
-      const result = await operation();
-      committed.resolve();
-      await revealed.promise;
-      return result;
-    } });
-    let resumed = 0;
-    page.api.open(['register', 'create-demo'].includes(mode) ? 'register' : 'login', () => { resumed++; });
+test('email login, registration and saved-account recovery restart on the current page', async () => {
+  for (const mode of ['login', 'register', 'resume']) {
+    const page = authPage();
+    page.api.open(mode === 'register' ? 'register' : 'login');
     page.nodes['#auth-accepted'].checked = true;
-    if (mode === 'resume') await page.nodes['#auth-forgot'].fire('click');
-    const action = mode === 'create-demo' ? page.socialClick('Google')
-      : mode === 'resume' ? page.nodes['#auth-resume-demo'].fire('click') : page.nodes['#auth-form'].fire('submit');
-    await committed.promise;
-    assert.deepEqual(labels, [label]);
-    assert.equal(page.document.body.dataset.auth, 'member');
-    assert.equal(page.nodes['#auth-dialog'].open, true);
-    assert.equal(resumed, 0);
-    revealed.resolve();
-    await action;
+    if (mode === 'resume') {
+      await page.nodes['#auth-forgot'].fire('click');
+      await page.nodes['#auth-resume-demo'].fire('click');
+    } else {
+      await page.nodes['#auth-form'].fire('submit');
+    }
+    assert.equal(page.writes.length, 1);
     assert.equal(page.nodes['#auth-dialog'].open, false);
-    assert.equal(resumed, 1);
+    assert.deepEqual(page.restarts, [{}]);
   }
 });
 
-test('a successful gated login mounts its destination once while the session loader is still showing', async () => {
-  const mounted = Promise.withResolvers(), reveal = Promise.withResolvers();
-  const page = authPage({ runSessionChange: async (_label, operation) => {
-    const result = await operation();
-    mounted.resolve();
-    await reveal.promise;
-    return result;
-  } });
+test('login forwards the protected destination to the new document', async () => {
+  const page = authPage();
   const route = { type: 'favorites' };
   page.api.router.navigate(route);
   assert.deepEqual(page.navigations, []);
   assert.equal(page.nodes['#auth-dialog'].open, true);
-  const login = page.nodes['#auth-form'].fire('submit');
-  await mounted.promise;
+  await page.nodes['#auth-form'].fire('submit');
   assert.equal(page.nodes['#auth-dialog'].open, false);
-  assert.deepEqual(page.navigations, [route]);
-  reveal.resolve();
+  assert.deepEqual(page.navigations, []);
+  assert.deepEqual(page.restarts, [{ route }]);
+});
+
+test('login forwards a modal intent without opening the modal in the old document', async () => {
+  const page = authPage();
+  const resume = { type: 'profile', edit: true };
+  let opens = 0;
+  page.api.require(() => { opens++; }, resume);
+  await page.nodes['#auth-form'].fire('submit');
+  assert.equal(opens, 0);
+  assert.deepEqual(page.restarts, [{ resume }]);
+});
+
+test('a pending account action commits once before a successful login restarts', async () => {
+  const page = authPage();
+  const started = Promise.withResolvers(), saved = Promise.withResolvers();
+  let writes = 0;
+  page.api.require(async () => { writes++; started.resolve(); await saved.promise; });
+  const login = page.nodes['#auth-form'].fire('submit');
+  await started.promise;
+  assert.deepEqual(page.restarts, []);
+  saved.resolve();
   await login;
-  assert.deepEqual(page.navigations, [route]);
-  assert.deepEqual(page.events, []);
+  assert.equal(writes, 1);
+  assert.deepEqual(page.restarts, [{}]);
 });
 
 test('failed and canceled gated login attempts cannot open the earlier private destination', async () => {
@@ -250,6 +242,7 @@ test('failed and canceled gated login attempts cannot open the earlier private d
   failed.api.router.navigate(route);
   await failed.nodes['#auth-form'].fire('submit');
   assert.deepEqual(failed.navigations, []);
+  assert.deepEqual(failed.restarts, []);
   assert.equal(failed.nodes['#auth-dialog'].open, true);
   const pending = Promise.withResolvers();
   const canceled = authPage({ resumeResult: pending.promise });
@@ -261,26 +254,32 @@ test('failed and canceled gated login attempts cannot open the earlier private d
   pending.resolve({ ok: true });
   await login;
   assert.deepEqual(canceled.navigations, []);
-  assert.deepEqual(canceled.events, []);
+  assert.deepEqual(canceled.restarts, [{}], 'the committed account change restarts without the canceled destination');
 });
 
-test('explicit logout runs its account mutation inside the sign-out transition', async () => {
-  const start = Promise.withResolvers();
-  const page = authPage({ signedIn: true, runSessionChange: async (label, operation) => {
-    assert.equal(label, 'Signing out…');
-    await start.promise;
-    return operation();
-  } });
+test('logout commits once before restarting at the guest lobby', async () => {
+  const commit = Promise.withResolvers();
+  const page = authPage({ signedIn: true, logoutResult: commit.promise });
   const action = page.api.logout();
-  assert.deepEqual(page.writes, []);
+  const duplicate = page.api.logout();
+  assert.deepEqual(page.restarts, []);
   assert.equal(page.document.body.dataset.auth, 'member');
-  start.resolve();
+  commit.resolve({ ok: true });
   assert.equal((await action).ok, true);
+  await duplicate;
   assert.deepEqual(page.writes, ['logout']);
-  assert.equal(page.document.body.dataset.auth, 'guest');
+  assert.deepEqual(page.restarts, [{ route: { type: 'home' } }]);
 });
 
-test('failed and canceled logins do not emit a sign-in event', async () => {
+test('a failed logout keeps the signed-in session and does not restart', async () => {
+  const page = authPage({ signedIn: true, logoutResult: { ok: false, reason: 'Unable to log out.' } });
+  const result = await page.api.logout();
+  assert.equal(result.ok, false);
+  assert.equal(page.document.body.dataset.auth, 'member');
+  assert.deepEqual(page.restarts, []);
+});
+
+test('failed and canceled logins do not restart the app', async () => {
   const page = authPage({ loginError: 'Incorrect password' });
   page.api.open();
   await page.nodes['#auth-form'].fire('submit');
@@ -289,10 +288,10 @@ test('failed and canceled logins do not emit a sign-in event', async () => {
   await page.nodes['#auth-close'].fire('click');
   await page.nodes['#auth-dialog'].fire('close');
   assert.equal(page.nodes['#auth-dialog'].open, false);
-  assert.deepEqual(page.events, []);
+  assert.deepEqual(page.restarts, []);
 });
 
-test('restored accounts and cross-tab session updates do not play local login feedback', async () => {
+test('restored accounts and cross-tab session updates do not restart the current tab', async () => {
   const page = authPage({ signedIn: true });
   page.updateSession(true);
   page.updateSession(false);
@@ -300,7 +299,7 @@ test('restored accounts and cross-tab session updates do not play local login fe
   page.updateSession(true);
   await Promise.resolve();
   assert.equal(page.nodes['#auth-dialog'].open, false);
-  assert.deepEqual(page.events, []);
+  assert.deepEqual(page.restarts, []);
 });
 
 test('Back from account recovery restores login in place and preserves the requested action', async () => {
@@ -328,7 +327,7 @@ test('Back from account recovery restores login in place and preserves the reque
   await n['#auth-form'].fire('submit');
   assert.equal(dialog.open, false);
   assert.equal(resumed, 1);
-  assert.deepEqual(page.events, [], 'the resumed action handles its own transition');
+  assert.deepEqual(page.restarts, [{}]);
 });
 
 test('Back to Login consumes its step and closing recovery cancels the pending action', async () => {

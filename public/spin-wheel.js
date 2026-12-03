@@ -489,7 +489,7 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
       view('wheel');
       message.textContent = ''; dialog.showModal();
       if (pendingWin?.playerId === account.getSnapshot().playerId) showResult(pendingWin.prize, pendingWin.transactionId);
-    });
+    }, { type: 'wheel' });
   }
   document.querySelector('#rewards-spin-wheel')?.addEventListener('click', () => {
     document.querySelector('#rewards-popover').hidePopover();

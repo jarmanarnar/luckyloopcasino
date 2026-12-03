@@ -89,7 +89,7 @@ function startup({ styles = [], bundle, application, account, artwork, hidden = 
   };
 }
 
-test('the startup splash contains one embedded beacon image and its status from the initial document', async () => {
+test('the startup splash shows the embedded full wordmark with a screen-reader loading message', async () => {
   const loaderTag = splashMarkup.match(/^<div\b[^>]*>/)[0];
   const images = [...splashMarkup.matchAll(/<img\b[^>]*>/g)];
   assert.equal(images.length, 1);
@@ -98,13 +98,14 @@ test('the startup splash contains one embedded beacon image and its status from 
   assert.doesNotMatch(html, /\.app-loader__image\s*\{[^}]*visibility\s*:\s*hidden/i);
   assert.doesNotMatch(splashMarkup, /app-loader__fallback|>\s*COP COIN\s*<|<button\b/i);
   assert.match(loadingMessage, /loading/i);
+  assert.match(html, /body\[data-app-state="loading"\] \.app-loader__message\s*\{[^}]*clip-path:\s*inset\(50%\)/);
   const encoded = images[0][0].match(/\bsrc="data:image\/webp;base64,([A-Za-z0-9+/=]+)"/)?.[1];
   assert.ok(encoded, 'the splash must not wait for a separate image request');
   const bytes = Buffer.from(encoded, 'base64');
   assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
   assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
   assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);
-  assert.deepEqual(bytes, await readFile(new URL('../public/assets/brand/cop-coin-beacons.webp', import.meta.url)));
+  assert.deepEqual(bytes, await readFile(new URL('../public/assets/brand/cop-coin-wordmark.webp', import.meta.url)));
 });
 
 test('a fast foreground startup initializes behind the splash and reveals the lobby after its minimum duration', async () => {

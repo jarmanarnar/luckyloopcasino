@@ -52,20 +52,6 @@
       -webkit-tap-highlight-color: transparent;
     }
     [hidden] { display: none !important; }
-    #session-loading[open] {
-      position: fixed;
-      inset: 0;
-      width: auto;
-      height: auto;
-      max-width: none;
-      max-height: none;
-      padding: 0;
-      margin: 0;
-      border: 0;
-      background: #070708;
-    }
-    #session-loading::backdrop { background: #070708; }
-    body[data-session-loading] { overflow: hidden; }
     body[data-app-starting],
     body[data-app-starting] > :not(#app-loader),
     body[data-app-starting] > :not(#app-loader) *,
@@ -88,11 +74,9 @@
       min-height: calc(100svh - var(--top-bar-height) - 2 * var(--page-gutter));
     }
     .page-loading {
-      --progress-height: 3px;
-      position: fixed;
-      z-index: 31;
-      inset: calc(var(--top-bar-height) - var(--progress-height)) 0 auto;
-      height: var(--progress-height);
+      position: absolute;
+      inset: auto 0 0;
+      height: 3px;
       overflow: hidden;
       pointer-events: none;
       background: var(--surface-control);
@@ -123,27 +107,21 @@
       inset: var(--top-bar-height) 0 0 var(--sidebar-width);
       display: grid;
       place-content: center;
-      justify-items: center;
-      gap: .625rem;
       background: var(--surface-page);
       color: var(--text-secondary);
       font-size: .875rem;
       transition: left var(--sidebar-duration) var(--sidebar-easing);
     }
-    .content-loading img { display: block; width: 6rem; height: auto; animation: app-loader-glow 1.8s ease-in-out infinite; }
     .content-loading[data-complete] { opacity: 0; pointer-events: none; transition: opacity 140ms ease-out; }
     body[data-content-loading] > :is(.page-content, .site-footer) { visibility: hidden; }
     @media (max-width: 1024px) {
       body[data-mobile-nav="true"][data-auth="member"]:not([data-view="game"], [data-player-mobile="true"], [data-player-fullscreen="true"]) .content-loading { bottom: var(--mobile-nav-height); }
     }
     @media (min-width: 75rem) {
-      body[data-chat="open"] .page-loading,
       body[data-chat="open"] .content-loading { right: var(--chat-width); }
     }
-    body[data-reduce-motion="true"] .content-loading img { animation: none; }
     body[data-reduce-motion="true"] .content-loading { transition: none; }
     @media (prefers-reduced-motion: reduce) {
-      .content-loading img { animation: none; }
       .content-loading { transition: none; }
     }
     .top-bar__inner {

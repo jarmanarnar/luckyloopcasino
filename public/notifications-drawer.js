@@ -140,7 +140,7 @@ export function initNotificationsDrawer({ router, account, auth }) {
       render();
       body.scrollTop = 0;
       dialog.showModal();
-    });
+    }, { type: 'notifications' });
   }
   trigger.addEventListener('click', open);
   return { open };

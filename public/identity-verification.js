@@ -84,6 +84,6 @@ export function initIdentityVerification({ account, auth, router, onVerified, do
     label.textContent = channel === 'email' ? 'Email address' : 'Phone number';
     render(); dialog.showModal(); (verified ? done : available() ? contact : close).focus({ preventScroll: true });
     timer = setInterval(() => { if (dialog.open) render(); }, 1000);
-  }); } };
+  }, { type: 'verification', channel: nextChannel }); } };
 }
 

@@ -31,7 +31,8 @@ import { initLobbyPromotions } from './lobby-promotions.js';
 import { initPopupNavigation } from './popup-navigation.js';
 import { initMobileDialogs } from './mobile-dialogs.js';
 import { initPageMotion } from './page-motion.js';
-import { initSessionLoading } from './session-loading.js';
+import { restartSession, takeSessionIntent } from './session-reload.js';
+import { resumeAuthIntent } from './auth-intents.js';
 
 export async function initApplication() {
   initUiIcons();
@@ -41,8 +42,8 @@ export async function initApplication() {
   const account = SERVER_ACCOUNT ? await openServerAccount() : await openDemoAccount({ catalogIds: ALL_GAMES.map(game => game.id) });
   initSiteMode({ account });
   const routes = initRouter({ popupNavigation });
-  const runSessionChange = initSessionLoading({ prepareArtwork: prepareSessionArtwork, getRoute: routes.getRoute });
-  const auth = initAuthView({ account, router: routes, popupNavigation, runSessionChange });
+  const auth = initAuthView({ account, router: routes, popupNavigation,
+    restartSession: intent => restartSession(intent, popupNavigation) });
   const router = auth.router;
   const verification = initIdentityVerification({ router, account, auth, onVerified: channel => achievement.open(`verify-${channel}`) });
   const phone = initPhoneVerification({ router, account, verifyIdentity: account.getSnapshot().serverManaged ? () => verification.open('phone') : null });
@@ -50,7 +51,7 @@ export async function initApplication() {
   const achievement = initAchievementDialog({ router, account, auth, openVerification: verification.open });
   initRewardsPopover({ router, account, openAchievement: achievement.open, openRegistration: () => auth.open('register') });
   const wheel = initSpinWheel({ router, account, auth, popupNavigation });
-  const verifyPhone = () => auth.require(phone.open);
+  const verifyPhone = () => auth.require(phone.open, { type: 'phone' });
   const redeem = initRedeemView({ router, account, auth, popupNavigation });
   const profile = initProfileMenu({ router, account, auth, popupNavigation, openNotifications: notifications.open, openRedeem: redeem.open });
   initGameView({ router, account, verifyPhone: phone.open });
@@ -68,6 +69,12 @@ export async function initApplication() {
   const hero = initHeroCarousel({ account, ...catalog, ...wheel, openFeature: features.openFeature, openStore: store.openStore });
   initLobbyPromotions({ router, account });
   initPageMotion({ router, initialWork: features.initialRender });
+  const resume = takeSessionIntent();
+  if (resume && account.isSignedIn()) {
+    document.addEventListener('loop:app-ready', () => {
+      if (account.isSignedIn()) resumeAuthIntent(resume, { store, wheel, redeem, profile, notifications, verification, phone });
+    }, { once: true });
+  }
 
   document.querySelector('.site-logo')?.addEventListener('click', event => {
     event.preventDefault();
@@ -76,14 +83,6 @@ export async function initApplication() {
   const initialRoute = router.getRoute();
   function prepareVisibleArtwork(signal) {
     return Promise.allSettled([catalog.prepareInitialArtwork(signal), hero?.prepareInitialArtwork(signal)]);
-  }
-  async function prepareSessionArtwork(signal) {
-    // On mobile the auth popup's history entry is removed before the requested page opens.
-    await popupNavigation.whenNavigationSettles(signal);
-    await router.whenRendered();
-    if (signal.aborted) return;
-    await new Promise(resolve => window.requestAnimationFrame(resolve));
-    if (!signal.aborted) await prepareVisibleArtwork(signal);
   }
   return {
     ...router,

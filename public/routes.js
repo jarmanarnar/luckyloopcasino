@@ -167,6 +167,7 @@ export function initRouter({ window: scope = window, popupNavigation } = {}) {
   history.scrollRestoration = 'manual';
 
   function savePosition() {
+    if (currentUrl !== location.href) return;
     const scroll = position();
     positions.set(entry.id, scroll);
     // Save while the page is active: browser reload can snapshot history state
@@ -176,6 +177,8 @@ export function initRouter({ window: scope = window, popupNavigation } = {}) {
   }
   scope.addEventListener('scroll', savePosition, { passive: true });
   scope.addEventListener('pagehide', () => {
+    // A session restart may already have installed the next page's history entry.
+    if (currentUrl !== location.href) return;
     savePosition();
     history.replaceState({ ...history.state, loopRoute: { ...entry, scroll: position() } }, '', location.href);
   });

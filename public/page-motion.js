@@ -14,7 +14,6 @@ export function initPageMotion({
 }) {
   const indicator = doc.querySelector('#page-loading');
   const overlay = doc.querySelector('#content-loading');
-  overlay.querySelector('img').src = doc.querySelector('.app-loader__image').src;
   let current = pageKey(router.getRoute());
   let revision = 0, timer, frame, section, focusTarget, controller;
 
@@ -105,7 +104,7 @@ export function initPageMotion({
     if (next === current && !section) return;
     const samePage = next === current;
     current = next;
-    if ('sessionLoading' in doc.body.dataset || route.type === 'game' || (!samePage && meta.preserveScroll && meta.focus === false)) clear();
+    if (route.type === 'game' || (!samePage && meta.preserveScroll && meta.focus === false)) clear();
     else show(meta.pending, doc.querySelector('body > main.page-content:not([hidden])'));
   }, { priority: 1000 });
 

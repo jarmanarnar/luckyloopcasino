@@ -141,7 +141,7 @@ export function initRedeemView({ router, account, auth, popupNavigation }) {
         showMethods(false, true);
         dialog.showModal();
         dialog.querySelector('.dialog-close').focus({ preventScroll: true });
-      });
+      }, { type: 'redeem' });
     },
   };
 }
