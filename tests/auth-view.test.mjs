@@ -8,9 +8,9 @@ import { createAuthRouter, requiresAccount } from '../public/auth-routing.js';
 const source = (await readFile(new URL('../public/auth-view.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '').replace('export function initAuthView', 'function initAuthView');
 
-function authPage() {
-  let focused, signedIn = false;
-  const nodes = {}, dialogs = [], writes = [], steps = new Map();
+function authPage({ savedDemo = true, signedIn = false, loginError } = {}) {
+  let focused, onAccountChange;
+  const nodes = {}, dialogs = [], writes = [], events = [], steps = new Map();
   class Node {
     constructor() { this.listeners = new Map(); this.attributes = new Map(); this.dataset = {}; this.open = false; this.hidden = false; this.isConnected = true; this.value = ''; }
     addEventListener(type, fn) { const list = this.listeners.get(type) || []; list.push(fn); this.listeners.set(type, list); }
@@ -31,11 +31,12 @@ function authPage() {
     '#header-profile', '#header-wallet-controls', '#header-member-actions']) nodes[selector] = new Node();
   const opener = new Node(), otherDialog = new Node();
   dialogs.push(nodes['#auth-dialog'], otherDialog);
-  const document = {
-    body: { dataset: {} }, activeElement: opener, addEventListener() {},
+  const document = Object.assign(new Node(), {
+    body: { dataset: {} }, activeElement: opener,
+    dispatchEvent(event) { events.push(event.type); return true; },
     querySelector: selector => selector === 'dialog[open]' ? dialogs.find(dialog => dialog.open) : nodes[selector],
     querySelectorAll: selector => selector === 'dialog[open]' ? dialogs.filter(dialog => dialog.open) : [],
-  };
+  });
   const popupNavigation = {
     pushStep(dialog, step) { steps.set(dialog, step); },
     clearSteps(dialog) { steps.delete(dialog); },
@@ -47,16 +48,84 @@ function authPage() {
       return true;
     },
   };
+  function updateSession(next) { signedIn = next; onAccountChange(); }
   const account = {
-    isSignedIn: () => signedIn, subscribe() {}, getSnapshot: () => ({ isTest: true, identity: {} }),
-    async login(input) { writes.push(input); signedIn = true; return { ok: true }; },
+    isSignedIn: () => signedIn, subscribe(fn) { onAccountChange = fn; }, getSnapshot: () => ({ isTest: true, identity: savedDemo ? {} : null }),
+    async resumeDemo(options) { writes.push(options); savedDemo = true; updateSession(true); return { ok: true }; },
+    async login(input) {
+      writes.push(input);
+      if (loginError) return { ok: false, reason: loginError };
+      updateSession(true);
+      return { ok: true };
+    },
     async register() { throw new Error('Not expected'); },
   };
   const router = { subscribe() {}, getRoute: () => ({ type: 'home' }), navigate() {} };
-  const context = { requestDialogClose, document, account, router, popupNavigation, createAuthRouter, requiresAccount, queueMicrotask };
+  const context = { requestDialogClose, document, account, router, popupNavigation, createAuthRouter, requiresAccount, queueMicrotask, Event };
   const api = vm.runInNewContext(`${source}\ninitAuthView({account, router, popupNavigation});`, context);
-  return { api, nodes, popupNavigation, steps, opener, otherDialog, document, writes, focused: () => focused };
+  return { api, nodes, popupNavigation, steps, opener, otherDialog, document, writes, events, updateSession, focused: () => focused };
 }
+
+for (const provider of ['Google', 'Facebook']) {
+  test(`${provider} asks new visitors for consent and lets returning visitors log in directly`, async () => {
+    const socialClick = page => page.document.fire('click', {
+      target: { closest: () => ({ dataset: { authSocial: provider } }) },
+    });
+    const fresh = authPage({ savedDemo: false });
+    fresh.api.open('login');
+    await socialClick(fresh);
+    assert.equal(fresh.nodes['#auth-register-fields'].hidden, false);
+    assert.equal(fresh.focused(), fresh.nodes['#auth-accepted']);
+    await socialClick(fresh);
+    assert.deepEqual(fresh.writes, []);
+    assert.deepEqual(fresh.events, []);
+    fresh.nodes['#auth-accepted'].checked = true;
+    await socialClick(fresh);
+    assert.equal(fresh.writes[0].createIfMissing, true);
+    assert.equal(fresh.writes[0].accepted, true);
+    assert.equal(fresh.nodes['#auth-dialog'].open, false);
+    assert.deepEqual(fresh.events, ['loop:sign-in']);
+
+    const returning = authPage();
+    returning.api.open('login');
+    await socialClick(returning);
+    assert.equal(returning.writes[0].createIfMissing, false);
+    assert.equal(returning.writes[0].accepted, false);
+    assert.equal(returning.nodes['#auth-dialog'].open, false);
+    assert.deepEqual(returning.events, ['loop:sign-in']);
+  });
+}
+
+test('successful email login emits one sign-in event after the dialog closes', async () => {
+  const page = authPage();
+  page.api.open();
+  await page.nodes['#auth-form'].fire('submit');
+  assert.equal(page.nodes['#auth-dialog'].open, false);
+  assert.deepEqual(page.events, ['loop:sign-in']);
+});
+
+test('failed and canceled logins do not emit a sign-in event', async () => {
+  const page = authPage({ loginError: 'Incorrect password' });
+  page.api.open();
+  await page.nodes['#auth-form'].fire('submit');
+  assert.equal(page.nodes['#auth-dialog'].open, true);
+  assert.equal(page.nodes['#auth-feedback'].textContent, 'Incorrect password');
+  await page.nodes['#auth-close'].fire('click');
+  await page.nodes['#auth-dialog'].fire('close');
+  assert.equal(page.nodes['#auth-dialog'].open, false);
+  assert.deepEqual(page.events, []);
+});
+
+test('restored accounts and cross-tab session updates do not play local login feedback', async () => {
+  const page = authPage({ signedIn: true });
+  page.updateSession(true);
+  page.updateSession(false);
+  page.api.open();
+  page.updateSession(true);
+  await Promise.resolve();
+  assert.equal(page.nodes['#auth-dialog'].open, false);
+  assert.deepEqual(page.events, []);
+});
 
 test('Back from account recovery restores login in place and preserves the requested action', async () => {
   const page = authPage(), n = page.nodes, dialog = n['#auth-dialog'];
@@ -83,6 +152,7 @@ test('Back from account recovery restores login in place and preserves the reque
   await n['#auth-form'].fire('submit');
   assert.equal(dialog.open, false);
   assert.equal(resumed, 1);
+  assert.deepEqual(page.events, [], 'the resumed action handles its own transition');
 });
 
 test('Back to Login consumes its step and closing recovery cancels the pending action', async () => {

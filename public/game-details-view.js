@@ -224,11 +224,10 @@ export function initGameDetails({ router, member } = {}) {
     if (!favoriteSlots.length) copy.append(favoriteControl(game));
     for (const slot of favoriteSlots) slot.replaceChildren(favoriteControl(game, true));
     const launch = node('div', 'game-details-launch');
-    const play = node('button', 'game-details-play primary-button', 'Play');
+    const play = node('button', 'game-details-play primary-button', 'Log in to play');
     play.type = 'button';
-    play.addEventListener('click', () => router.navigate({ type: 'game', gameId: game.id, from: formatRoute(router.getRoute()) }));
-    // Play mode selection lives inside the embedded player, not on another page.
-    play.hidden = true;
+    play.dataset.authOpen = 'login';
+    play.setAttribute('aria-haspopup', 'dialog');
     launch.append(play);
     hero.append(art, copy, launch);
     const player = document.querySelector('#game-view');

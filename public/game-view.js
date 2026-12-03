@@ -331,7 +331,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
         }
       }
       currentGame = key;
-      document.body.dataset.view = 'game';
+      document.body.dataset.view = route?.type === 'game-details' ? 'lobby' : 'game';
       lobby.hidden = true;
       view.hidden = false;
       mountFrame(key);
@@ -355,7 +355,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     delete view.dataset.compactPreplay;
     pendingReady = null;
     document.body.dataset.view = 'lobby';
-    lobby.hidden = false;
+    lobby.hidden = route?.type === 'game-details';
     view.hidden = true;
     status.textContent = '';
     if (wasGame && restoreLobby && !router) {
@@ -443,10 +443,13 @@ export function initGameView({ router, account, verifyPhone } = {}) {
   });
   let observedCurrency = account?.getSnapshot().wallet.currency;
   account?.subscribe(() => {
-    if (account.isSignedIn?.() === false) { showFromHash(); return; }
     const currency = account.getSnapshot().wallet.currency;
     const changed = currency !== observedCurrency;
     observedCurrency = currency;
+    if (account.isSignedIn?.() === false || (currentGame === null && router?.getRoute().type === 'game-details')) {
+      showFromHash();
+      return;
+    }
     if (currentGame === null || !changed) return;
     if (currency === 'SC') showFromHash();
     else { hasRendered = true; mountFrame(currentGame); chooser?.reset('GC'); }

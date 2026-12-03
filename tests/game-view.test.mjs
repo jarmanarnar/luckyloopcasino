@@ -159,6 +159,7 @@ function gamePage({ hash = '', scrollY = 0, routerMode = false, currency = 'GC',
   }
   return { nodes, document, window, frames, externalOpens, gameVisits, readiness, resizers, raf, timers, scrolls, api, router, routeChanges,
     verificationOpens: () => verificationOpens,
+    login() { signedIn = true; accountListeners.forEach(fn => fn()); },
     logout() { signedIn = false; accountListeners.forEach(fn => fn()); },
     setCurrency(value) { currency = value; accountListeners.forEach(fn => fn()); },
     flushTimers() { const pending = [...timers.values()]; timers.clear(); pending.forEach(fn => fn()); },
@@ -714,12 +715,30 @@ for (const hash of ['#/games/alpha', '#game=alpha']) {
   });
 }
 
-test('logging out removes the current provider frame and currency updates cannot reopen it', () => {
-  const page = gamePage({ hash: '#/games/alpha', routerMode: true, preplay: true });
-  assert.equal(page.frames.length, 1);
+test('signing in on public game details restores the normal coin chooser and signing out removes the provider', () => {
+  const page = gamePage({ hash: '#/scratchcards', routerMode: true, signedIn: false, preplay: true });
+  page.launch('alpha');
+  const details = page.router.getRoute();
+  assert.equal(details.type, 'game-details');
+  assert.equal(details.gameId, 'alpha');
+  assert.equal(details.from, '#/scratchcards');
+  assert.equal(page.frames.length, 0);
+  assert.deepEqual(page.gameVisits, []);
+
+  page.login();
+  assert.deepEqual(page.router.getRoute(), details);
+  assert.equal(page.nodes['game-view'].hidden, false);
+  assert.equal(page.nodes['game-preplay'].hidden, false);
+  assert.equal(page.frames.length, 1, 'the member GC pre-play prepares its normal desktop preview');
+  assert.equal(page.frames[0].inert, true);
+  assert.deepEqual(page.gameVisits, [], 'preparing the chooser does not count as playing');
+
   page.logout();
+  assert.deepEqual(page.router.getRoute(), details);
   assert.equal(page.nodes['game-frame-host'].children.length, 0);
   assert.equal(page.nodes['game-view'].hidden, true);
+  assert.equal(page.nodes['lobby-view'].hidden, true, 'the lobby cannot cover the public details after logout');
   page.setCurrency('SC'); page.setCurrency('GC');
   assert.equal(page.frames.length, 1);
+  assert.deepEqual(page.gameVisits, []);
 });

@@ -96,8 +96,7 @@ export async function openDemoAccount({ indexedDB = globalThis.indexedDB, storag
     },
     logout: () => command({ type: 'logout' }),
     deleteAccount: playerId => command({ type: 'delete-account' }, playerId),
-    // Explicit local-demo recovery; this is not a Google identity verification.
-    resumeDemo: () => command({ type: 'resume-demo' }),
+    resumeDemo: ({ createIfMissing = false, accepted = false } = {}) => command({ type: 'resume-demo', createIfMissing, accepted }),
     getMemberState: () => accountMemberState(snapshot),
     getNotificationReadIds: () => normalizeNotificationReadIds(snapshot.member.notificationReadIds),
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },

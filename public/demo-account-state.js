@@ -43,16 +43,20 @@ export function applyAccountCommand(current, command, now = new Date()) {
   const unchanged = value => ({ account: current, result: value });
   if (command.type === 'register') {
     if (current.auth?.email) return unchanged(failed('An account already exists in this browser. Please log in.'));
-    next.auth = { email: command.email, credential: command.credential, registeredAt: at, signedIn: true };
+    next.auth = { email: command.email, credential: command.credential, registeredAt: current.auth?.registeredAt ?? at,
+      acceptedAt: current.auth?.acceptedAt ?? at, signedIn: true };
   } else if (command.type === 'login') {
-    if (!current.auth || current.auth.email !== command.email
+    if (!current.auth?.credential || current.auth.email !== command.email
       || JSON.stringify(current.auth.credential) !== JSON.stringify(command.credential)) {
       return unchanged(failed('Email or password does not match this account.'));
     }
     next.auth.signedIn = true;
   } else if (command.type === 'resume-demo') {
-    if (current.isTest !== true || !current.auth?.email) {
-      return unchanged(failed('Register an account first.'));
+    if (current.isTest !== true) return unchanged(failed('Demo access is unavailable for this account.'));
+    if (!current.auth) {
+      if (!command.createIfMissing) return unchanged(failed('No saved demo account yet.'));
+      if (command.accepted !== true) return unchanged(failed('Please confirm the terms to continue.'));
+      next.auth = { email: null, registeredAt: at, acceptedAt: at };
     }
     next.auth.signedIn = true;
   } else if (command.type === 'session-visit') {

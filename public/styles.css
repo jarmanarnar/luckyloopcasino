@@ -69,6 +69,34 @@
       inset-inline: 0;
       z-index: 20;
     }
+    .page-loading {
+      position: absolute;
+      inset: auto 0 0;
+      height: 3px;
+      overflow: hidden;
+      pointer-events: none;
+      background: var(--surface-control);
+    }
+    .page-loading::before {
+      content: '';
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, var(--buy-button-gradient-bottom), var(--redeem-button-gradient-bottom));
+      transform-origin: left;
+      animation: page-loading-progress 1.6s cubic-bezier(.16,.75,.24,1) both;
+    }
+    @keyframes page-loading-progress {
+      from { transform: scaleX(.08); }
+      to { transform: scaleX(.94); }
+    }
+    .page-loading[data-complete] {
+      opacity: 0;
+      transition: opacity 140ms ease-out 60ms;
+    }
+    .page-loading[data-complete]::before { animation: none; transform: scaleX(1); }
+    @media (prefers-reduced-motion: reduce) {
+      .page-loading::before { animation: none; }
+    }
     .top-bar__inner {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

@@ -86,9 +86,6 @@
   .game-details-favorite { gap: .375rem; padding-inline: .625rem; font-size: .75rem; }
   .game-details-summary, .game-details-body { padding-inline: 1rem; }
 }
-/* Keep the introduction for choosing a mode; hide it only during active play. */
-body[data-player-active="true"] .game-details-view > .game-details-hero { display: none; }
-body[data-player-active="true"] .game-details-view > .game-details-back { display: none; }
-/* Game route opens directly at its embedded player; retain metadata inside preplay. */
-.game-details-view > .game-details-hero,
+/* Members choose a play mode in the embedded player. Guests see the game introduction. */
+body:not([data-auth="guest"]) .game-details-view > .game-details-hero,
 .game-details-view > .game-details-back { display: none; }

@@ -48,21 +48,28 @@ export function initAuthView({ account, router, popupNavigation } = {}) {
     tabs.forEach(tab => { tab.disabled = busy; });
     syncDemoAccess();
   }
-  async function resumeDemo() {
+  async function resumeDemo(fromSocialButton = false) {
     if (busy) return;
+    const newDemo = fromSocialButton && !account.getSnapshot().identity;
+    if (newDemo && (mode !== 'register' || !accepted.checked)) {
+      select('register');
+      message('Confirm your age and the terms to create your demo account.', true);
+      accepted.focus();
+      return;
+    }
     setBusy(true);
     resumeButton.textContent = 'Opening account…';
     message();
     try {
-      const result = await account.resumeDemo();
+      const result = await account.resumeDemo({ createIfMissing: newDemo, accepted: accepted.checked === true });
       if (result.ok) finish();
       else {
-        if (!dialog.open) open('register'); else select('register');
+        if (!dialog.open) open('login'); else select('login');
         message(result.reason, true);
       }
     } catch {
       if (!dialog.open) open('login'); else select('login');
-      message('Your saved account could not be opened. Please try again.', true);
+      message('Your demo account could not be opened. Please try again.', true);
     } finally {
       setBusy(false);
       resumeButton.textContent = 'Enter saved account';
@@ -107,11 +114,13 @@ export function initAuthView({ account, router, popupNavigation } = {}) {
   }
   const guardedRouter = createAuthRouter(router, account, route => open('login', () => router.navigate(route)));
   function finish() {
-    const action = dialog.open ? pending : null;
+    if (!dialog.open) return;
+    const action = pending;
     pending = null;
     completed = true;
-    if (dialog.open) dialog.close();
-    action?.();
+    dialog.close();
+    if (action) action();
+    else if (busy) document.dispatchEvent(new Event('loop:sign-in'));
   }
   function dismiss() {
     // Clear intent synchronously; background tabs may receive their close event later.
@@ -149,7 +158,7 @@ export function initAuthView({ account, router, popupNavigation } = {}) {
     const button = event.target.closest?.('[data-auth-open], [data-auth-social]');
     if (!button) return;
     if (['Google', 'Facebook'].includes(button.dataset.authSocial)) {
-      if (!button.disabled) void resumeDemo();
+      if (!button.disabled) return resumeDemo(true);
     } else open(button.dataset.authOpen);
   });
   document.querySelector('#auth-close').addEventListener('click', dismiss);

@@ -15,7 +15,7 @@ const games = [
   { id: 'gamma', title: 'Gamma', providerId: 'other', providerName: 'Other Studio' },
 ];
 
-function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', from: '#/fruit' }, { playerSlots = false } = {}) {
+function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', from: '#/fruit' }, { playerSlots = false, signedIn = true } = {}) {
   let route = initialRoute, favorites = [];
   const created = [], subscriptions = [], memberSubscriptions = new Set(), navigations = [], backs = [];
   const document = { activeElement: null, title: '' };
@@ -65,6 +65,7 @@ function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', fro
     toggleFavorite(id) { favorites = favorites.includes(id) ? favorites.filter(value => value !== id) : [...favorites, id]; memberSubscriptions.forEach(fn => fn()); },
     subscribe(fn) { memberSubscriptions.add(fn); return () => memberSubscriptions.delete(fn); },
   };
+  document.body.dataset.auth = signedIn ? 'member' : 'guest';
   const context = {
     document, router, member, formatRoute, parseRoute, GAMES: games,
     GAME_ARTWORK, createGameArt: (game, options) => createGameArt(game, { ...options, document }),
@@ -104,17 +105,20 @@ test('pre-game details show actual catalog fields without loading a game or inve
   assert.equal(page.descendants().find(node => node.tagName === 'time').dateTime, '2026-01-15');
 });
 
-test('Play explicitly launches the game and points Back to its pre-game page', () => {
-  const page = detailsPage();
-  const detailsRoute = page.route;
-  page.byText('button', 'Play').emit('click');
-  assert.equal(page.route.type, 'game');
-  assert.equal(page.route.gameId, 'alpha');
-  assert.equal(page.route.from, formatRoute(detailsRoute));
-  assert.equal(page.root.hidden, true);
-  page.router.navigate(detailsRoute, { source: 'history', focus: false });
+test('an unsigned visitor can read game information and open Login in place from its Play button', () => {
+  const route = parseRoute('#/games/alpha?from=%23%2Fscratchcards');
+  const page = detailsPage(route, { signedIn: false });
+  const login = page.byText('button', 'Log in to play');
+  assert.ok(login);
+  assert.equal(login.hidden, false);
+  assert.equal(login.dataset.authOpen, 'login');
+  assert.equal(login.getAttribute('aria-haspopup'), 'dialog');
   assert.equal(page.root.hidden, false);
   assert.ok(page.byText('h1', 'Alpha'));
+  assert.ok(page.byText('a', 'Studio'));
+  login.emit('click');
+  assert.deepEqual(page.route, route);
+  assert.equal(page.navigations.length, 0);
 });
 
 test('the pre-game Back button always opens the lobby regardless of the originating page', () => {

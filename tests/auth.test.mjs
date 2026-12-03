@@ -3,6 +3,7 @@ import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import { openDemoAccount } from '../public/demo-account.js';
 import { createAuthRouter, requiresAccount } from '../public/auth-routing.js';
+import { parseRoute } from '../public/routes.js';
 import { openAccountStore } from '../public/demo-account-store.js';
 
 const credentials = { email: 'demo@example.test', password: 'LocalDemo37!', accepted: true };
@@ -71,12 +72,53 @@ test('concurrent registrations cannot bind two identities or recreate balances',
   } finally { a.close(); b.close(); }
 });
 
+test('one-click entry starts identical independent demos and preserves progress across return visits', async () => {
+  const openFresh = indexedDB => openDemoAccount({ indexedDB, scope: undefined });
+  const browser = new IDBFactory();
+  const first = await openFresh(browser);
+  const otherTab = await openFresh(browser);
+  const otherBrowser = await openFresh(new IDBFactory());
+  try {
+    const enter = account => account.resumeDemo({ createIfMissing: true, accepted: true });
+    const guest = first.getSnapshot();
+    assert.equal((await first.resumeDemo({ createIfMissing: true })).ok, false);
+    assert.equal((await first.resumeDemo({ createIfMissing: true, accepted: false })).ok, false);
+    assert.deepEqual(first.getSnapshot(), guest);
+    const results = await Promise.all([enter(first), enter(otherTab), enter(otherBrowser)]);
+    assert.ok(results.every(result => result.ok));
+    const initial = first.getSnapshot();
+    const independent = otherBrowser.getSnapshot();
+    assert.equal(initial.signedIn, true);
+    assert.equal(initial.identity.email, null);
+    assert.equal(initial.playerId, otherTab.getSnapshot().playerId);
+    assert.notEqual(initial.playerId, independent.playerId);
+    assert.deepEqual(initial.member.profile, independent.member.profile);
+    assert.deepEqual(initial.wallet.balances, independent.wallet.balances);
+    assert.equal(initial.ledger.length, 2);
+
+    await first.claimDaily();
+    await first.logout();
+    assert.equal((await otherTab.resumeDemo()).ok, true);
+    await first.refresh();
+    assert.equal(first.getSnapshot().playerId, initial.playerId);
+    assert.equal(first.getSnapshot().wallet.balances.GC, 1000);
+    assert.equal(otherBrowser.getSnapshot().wallet.balances.GC, 0);
+    assert.equal(first.getSnapshot().identity.registeredAt, initial.identity.registeredAt);
+    await first.logout();
+    assert.equal((await first.register(credentials)).ok, true);
+    assert.equal(first.getSnapshot().identity.registeredAt, initial.identity.registeredAt);
+    assert.equal(first.getSnapshot().wallet.balances.GC, 1000);
+    await first.logout();
+    assert.equal((await first.login(credentials)).ok, true);
+  } finally { first.close(); otherTab.close(); otherBrowser.close(); }
+});
+
 test('saved demo entry needs no remembered credentials and never replaces the account or repeats credits', async () => {
   const indexedDB = new IDBFactory();
   const account = await openDemoAccount({ indexedDB, scope: undefined, catalogIds: ['alpha'] });
   try {
     const empty = account.getSnapshot();
-    assert.equal((await account.resumeDemo()).ok, false, 'a visitor must register first');
+    assert.equal((await account.resumeDemo()).ok, false, 'recovery alone must not create an account');
     assert.deepEqual(account.getSnapshot(), empty);
     await account.register(credentials);
     await account.saveProfile({ displayName: 'Saved Player', avatar: '★' });
@@ -106,16 +148,18 @@ test('credential-free demo entry is refused for a non-test account', async () =>
     await account.logout();
     await persisted.transact(current => ({ account: { ...current, isTest: false, revision: current.revision + 1 }, result: { ok: true } }));
     assert.equal((await account.resumeDemo()).ok, false);
+    assert.equal((await account.resumeDemo({ createIfMissing: true, accepted: true })).ok, false);
     assert.equal(account.isSignedIn(), false);
   } finally { persisted.close(); account.close(); }
 });
 
 test('public browsing stays open while account, purchase and game actions require login', () => {
   for (const route of [{ type: 'home' },{ type: 'category', categoryId: 'fruit' },{ type: 'providers' },
+    { type: 'game-details', gameId: 'alpha' },
     { type: 'search' },{ type: 'feature', pageId: 'support' },{ type: 'feature', pageId: 'achievements' }]) {
     assert.equal(requiresAccount(route), false);
   }
-  for (const route of [{ type: 'game', gameId: 'alpha' },{ type: 'game-details', gameId: 'alpha' },{ type: 'favorites' },{ type: 'store' },
+  for (const route of [{ type: 'game', gameId: 'alpha' },{ type: 'favorites' },{ type: 'store' },
     ...['profile','history','settings','redeem','notifications'].map(pageId=>({type:'feature',pageId}))]) {
     assert.equal(requiresAccount(route), true);
   }
@@ -145,8 +189,8 @@ test('guests can open achievements by deep link, navigation and browser history 
   assert.deepEqual(prompts, [{ type: 'feature', pageId: 'profile' }]);
 });
 
-test('guest deep links and browser navigation are guarded before views; successful login resumes the requested game', () => {
-  let route = { type: 'game', gameId: 'alpha' }, signedIn = false;
+test('a guest opening a player link sees the public game details behind the login prompt', () => {
+  let route = parseRoute('#game=alpha'), signedIn = false;
   const listeners = [], prompts = [], mounted = [];
   const raw = {
     getRoute: () => route,
@@ -154,29 +198,44 @@ test('guest deep links and browser navigation are guarded before views; successf
     navigate(next) { route = next; for (const listener of [...listeners].sort((a,b)=>a.priority-b.priority)) listener.fn(route); },
   };
   const router = createAuthRouter(raw, { isSignedIn: () => signedIn }, request => prompts.push(request));
-  assert.equal(router.getRoute().type, 'home');
-  assert.equal(prompts.length, 1);
+  const details = { type: 'game-details', gameId: 'alpha' };
+  assert.deepEqual(router.getRoute(), details);
+  assert.deepEqual(prompts, [details]);
   router.subscribe(next=>mounted.push(next.type));
-  raw.navigate({ type: 'feature', pageId: 'history' });
-  assert.ok(mounted.every(type=>type==='home'));
-  router.navigate({ type: 'game', gameId: 'alpha' });
-  assert.equal(router.getRoute().type, 'home');
+  raw.navigate(parseRoute('#game=alpha'));
+  assert.deepEqual(router.getRoute(), details, 'browser history cannot expose a playable session');
+  assert.ok(mounted.every(type => type === 'game-details'));
   signedIn = true;
   router.navigate(prompts.at(-1));
-  assert.equal(router.getRoute().gameId, 'alpha');
-  assert.equal(mounted.at(-1), 'game');
+  assert.deepEqual(router.getRoute(), details, 'successful login returns to the game with its coin chooser');
 });
 
-test('embedded game links prompt login before any game view, including refresh and browser history', () => {
- let route={type:'game-details',gameId:'alpha'},signedIn=false;
- const listeners=[],prompts=[],mounted=[];
- const raw={getRoute:()=>route,subscribe(fn,{priority=0}={}){listeners.push({fn,priority});},navigate(next){route=next;for(const item of [...listeners].sort((a,b)=>a.priority-b.priority))item.fn(route);}};
- const account={isSignedIn:()=>signedIn};
- const router=createAuthRouter(raw,account,next=>prompts.push(next));
- router.subscribe(()=>mounted.push(router.getRoute().type),{priority:-100});
- assert.equal(router.getRoute().type,'home');assert.equal(prompts[0].type,'game-details');
- raw.navigate({type:'game-details',gameId:'beta'});
- assert.ok(mounted.every(type=>type==='home'));
- signedIn=true;router.navigate(prompts.at(-1));
- assert.equal(router.getRoute().gameId,'beta');assert.equal(mounted.at(-1),'game-details');
+test('guests can browse game details by link, card and history while Play requires sign-in', () => {
+  const first = parseRoute('#/games/alpha?from=%23%2Fscratchcards');
+  const second = parseRoute('#/games/beta');
+  const play = parseRoute('#game=alpha&from=%23%2Fgames%2Falpha');
+  let route = first;
+  let signedIn = false;
+  const subscribers = [], prompts = [], mounted = [];
+  const raw = {
+    getRoute: () => route,
+    subscribe(fn, { priority = 0 } = {}) { subscribers.push({ fn, priority }); },
+    navigate(next) {
+      route = next;
+      for (const listener of [...subscribers].sort((a, b) => a.priority - b.priority)) listener.fn(route);
+    },
+  };
+  const router = createAuthRouter(raw, { isSignedIn: () => signedIn }, requested => prompts.push(requested));
+  assert.deepEqual(router.getRoute(), first, 'a fresh deep link stays on the requested game');
+  router.subscribe(next => mounted.push(next));
+  router.navigate(second);
+  raw.navigate(first);
+  assert.deepEqual(mounted, [second, first]);
+  assert.deepEqual(prompts, []);
+  router.navigate(play);
+  assert.deepEqual(router.getRoute(), first, 'the guest can dismiss Login and continue viewing the same game');
+  assert.deepEqual(prompts, [play]);
+  signedIn = true;
+  router.navigate(prompts[0]);
+  assert.deepEqual(mounted.at(-1), play, 'successful sign-in resumes the selected game');
 });
