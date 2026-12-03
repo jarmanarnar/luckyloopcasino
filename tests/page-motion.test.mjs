@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initPageMotion } from '../public/page-motion.js';
 
-function page(t, { initialRoute = { type: 'home' }, initialWork, prepareArtwork = async () => [], onRender } = {}) {
+function page(t, { initialRoute = { type: 'home' }, prepareArtwork = async () => [], onRender } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const doc = new EventTarget();
   const indicator = { hidden: true, dataset: {} };
@@ -57,7 +57,7 @@ function page(t, { initialRoute = { type: 'home' }, initialWork, prepareArtwork 
     onRender?.(next, meta);
   });
   const controller = initPageMotion({
-    router, initialWork, document: doc, window: scope,
+    router, document: doc, window: scope,
     prepareArtwork(...args) { prepared.push(args[0]); return prepareArtwork(...args); },
     animateCards(...args) { animated.push(args[0]); }
   });
@@ -230,20 +230,19 @@ test('in-page search, filters, and entering the provider player do not create a 
   assert.equal(p.indicator.hidden, true);
 });
 
-test('a slow initial deep link shows the header bar and destroying the view cancels it', async t => {
-  const pending = Promise.withResolvers();
-  const p = page(t, { initialRoute: { type: 'feature', pageId: 'settings' }, initialWork: pending.promise });
-  t.mock.timers.tick(249);
+test('a deep link and a Back navigation during boot leave both route indicators to the next visible navigation', t => {
+  const p = page(t, { initialRoute: { type: 'feature', pageId: 'settings' } });
+  p.doc.body.dataset.appState = 'loading';
+  t.mock.timers.tick(1000);
   assert.equal(p.indicator.hidden, true);
-  t.mock.timers.tick(1);
-  assert.equal(p.indicator.hidden, false);
+  p.navigate({ type: 'recent-games' }, { source: 'history' });
+  assert.equal(p.indicator.hidden, true);
   assert.equal(p.overlay.hidden, true);
-  assert.equal(p.region.inert, false);
+  p.doc.body.dataset.appState = 'ready';
+  p.navigate({ type: 'favorites' });
+  assert.equal(p.indicator.hidden, false);
+  assert.equal(p.overlay.hidden, false);
   p.controller.destroy();
-  pending.resolve();
-  await Promise.allSettled([pending.promise]);
-  t.mock.timers.tick(1500);
-  assert.equal(p.indicator.hidden, true);
 });
 
 test('switching to a hidden tab clears the section loader and ignores late rendering work', async t => {
@@ -259,15 +258,6 @@ test('switching to a hidden tab clears the section loader and ignores late rende
   t.mock.timers.tick(1000);
   assert.equal(p.indicator.hidden, true);
   assert.deepEqual(p.animated, []);
-});
-
-test('initial boot on a cached deep link never flashes the route indicator', async t => {
-  const initialWork = Promise.resolve();
-  const p = page(t, { initialRoute: { type: 'feature', pageId: 'settings' }, initialWork });
-  await Promise.allSettled([initialWork]);
-  t.mock.timers.tick(500);
-  assert.equal(p.indicator.hidden, true);
-  assert.equal(p.overlay.hidden, true);
 });
 
 test('the thin red-to-blue bar is a single progressbar in the fixed header and respects reduced motion', async () => {

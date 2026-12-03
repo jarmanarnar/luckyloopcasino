@@ -23,6 +23,7 @@
     body:is([data-app-state="loading"], [data-app-state="error"]) { margin: 0; }
     body[data-app-state="loading"] { overflow: hidden; }
     body:is([data-app-state="loading"], [data-app-state="error"]) > :not(#app-loader, noscript) { visibility: hidden; }
+    body[data-app-state="loading"] ::backdrop { visibility: hidden; }
     .app-loader { box-sizing: border-box; position: fixed; z-index: 1000; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.25rem; padding: 1.5rem; background: #070708; color: #f3f4f6; text-align: center; touch-action: none; }
     .app-loader[hidden] { display: none !important; }
     .app-loader__brand { --app-loader-duration: 1800ms; width: min(14rem, calc(100vw - 3rem)); }

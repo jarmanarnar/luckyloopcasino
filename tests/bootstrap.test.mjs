@@ -29,7 +29,7 @@ function stylesheet({ state, cached = false } = {}) {
   };
 }
 
-function startup({ styles = [], bundle, application, account, artwork, hidden = false } = {}) {
+function startup({ styles = [], bundle, application, account, artwork, initialRender, hidden = false } = {}) {
   const calls = [], timers = new Map();
   let id = 0;
   const brand = { dataset: {} };
@@ -54,7 +54,13 @@ function startup({ styles = [], bundle, application, account, artwork, hidden = 
     setTimeout(fn, delay) { timers.set(++id, { fn, delay }); return id; },
     clearTimeout(id) { timers.delete(id); },
   };
+  const listeners = new Set();
+  let route = { type: 'feature', pageId: 'achievements' }, rendered;
   const router = {
+    initialRender,
+    getRoute: () => route,
+    whenRendered: () => rendered,
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     prepareInitialArtwork: artwork,
     prepareLayout() { calls.push('layout'); },
     restoreInitialScroll() { calls.push('scroll'); },
@@ -73,6 +79,11 @@ function startup({ styles = [], bundle, application, account, artwork, hidden = 
   const ready = vm.runInNewContext(entry, { ...scope, document: doc,
     loadBootstrap: () => bundle ? bundle.then(() => module) : Promise.resolve(module) });
   return { ready, calls, timers, loader, status, document: doc, dataset: doc.body.dataset,
+    navigate(pending) {
+      route = { type: 'home' };
+      for (const fn of listeners) fn(route);
+      rendered = pending;
+    },
     elapse(delay) {
       for (const [timerId, timer] of [...timers]) {
         if (timer.delay > delay) continue;
@@ -140,6 +151,36 @@ test('the first visible artwork starts behind the splash and is ready on reveal'
   assert.equal(notified, 1);
   assert.equal(page.loader.hidden, true);
   assert.equal(page.timers.size, 0);
+});
+
+test('a lazy initial page finishes rendering behind the wordmark before scroll and artwork are prepared', async () => {
+  const feature = deferred();
+  const page = startup({ initialRender: feature.promise, artwork: () => { page.calls.push('artwork'); } });
+  await settle();
+  page.fire(650);
+  await settle();
+  assert.equal(page.loader.hidden, false);
+  assert.deepEqual(page.calls, ['logo-start', 'initialize', 'layout']);
+  feature.resolve();
+  await page.ready;
+  assert.deepEqual(page.calls.slice(-3), ['scroll', 'artwork', 'logo-stop']);
+  assert.equal(page.loader.hidden, true);
+});
+
+test('browser navigation while the first feature loads waits only for the replacement page', async () => {
+  const abandoned = deferred(), destination = deferred();
+  const page = startup({ initialRender: abandoned.promise, artwork: () => { page.calls.push('artwork'); } });
+  await settle();
+  page.navigate(destination.promise);
+  page.fire(650);
+  await settle();
+  assert.equal(page.loader.hidden, false);
+  destination.resolve();
+  await page.ready;
+  assert.equal(page.loader.hidden, true);
+  abandoned.resolve();
+  await settle();
+  assert.deepEqual(page.calls, ['logo-start', 'initialize', 'layout', 'artwork', 'logo-stop']);
 });
 
 test('artwork cannot hold up startup past the deadline or after switching tabs', async () => {

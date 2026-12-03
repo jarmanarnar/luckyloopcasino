@@ -68,7 +68,7 @@ export async function initApplication() {
   initMobileNav({ ...catalog, ...features, ...menu, openStore: store.openStore });
   const hero = initHeroCarousel({ account, ...catalog, ...wheel, openFeature: features.openFeature, openStore: store.openStore });
   initLobbyPromotions({ router, account });
-  initPageMotion({ router, initialWork: features.initialRender });
+  initPageMotion({ router });
   const resume = takeSessionIntent();
   if (resume && account.isSignedIn()) {
     document.addEventListener('loop:app-ready', () => {
@@ -80,18 +80,13 @@ export async function initApplication() {
     event.preventDefault();
     catalog.openHome();
   });
-  const initialRoute = router.getRoute();
   function prepareVisibleArtwork(signal) {
     return Promise.allSettled([catalog.prepareInitialArtwork(signal), hero?.prepareInitialArtwork(signal)]);
   }
   return {
     ...router,
+    initialRender: features.initialRender,
     prepareLayout: () => wallet.refreshLayout(),
     prepareInitialArtwork: prepareVisibleArtwork,
-    restoreInitialScroll() {
-      if (features.initialRender) {
-        features.initialRender.then(() => { if (router.getRoute() === initialRoute) router.restoreInitialScroll(); });
-      } else router.restoreInitialScroll();
-    },
   };
 }

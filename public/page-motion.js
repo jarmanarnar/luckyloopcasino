@@ -9,7 +9,7 @@ function pageKey(route) {
 }
 
 export function initPageMotion({
-  router, initialWork, document: doc = document, window: scope = window,
+  router, document: doc = document, window: scope = window,
   prepareArtwork = waitForVisibleCardArtwork, animateCards = revealCards,
 }) {
   const indicator = doc.querySelector('#page-loading');
@@ -104,17 +104,11 @@ export function initPageMotion({
     if (next === current && !section) return;
     const samePage = next === current;
     current = next;
+    if (doc.body.dataset.appState === 'loading') return;
     if (route.type === 'game' || (!samePage && meta.preserveScroll && meta.focus === false)) clear();
     else show(meta.pending, doc.querySelector('body > main.page-content:not([hidden])'));
   }, { priority: 1000 });
 
-  if (initialWork) {
-    const id = revision;
-    timer = scope.setTimeout(() => show([initialWork]), 250);
-    Promise.allSettled([initialWork]).then(() => {
-      if (revision === id) scope.clearTimeout(timer);
-    });
-  }
   function visibilityChanged() { if (doc.hidden) clear(); }
   doc.addEventListener('visibilitychange', visibilityChanged);
   return { destroy() {

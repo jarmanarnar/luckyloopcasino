@@ -2,6 +2,15 @@ import { formatRoute } from './routes.js';
 
 const intentKey = 'loopSessionIntent';
 
+// Keep the same wordmark on screen while the old document hands off to the new one.
+export function showSessionSplash(doc = document) {
+  doc.body.dataset.appState = 'loading';
+  doc.querySelector('#app-loader').hidden = false;
+  const brand = doc.querySelector('#app-loader-brand');
+  delete brand.dataset.paused;
+  delete brand.dataset.reduced;
+}
+
 // Only UI destinations cross the document boundary. Credentials and callbacks
 // stay in the document that completed the account operation.
 function uiIntent(resume) {

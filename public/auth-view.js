@@ -1,6 +1,7 @@
 import { requestDialogClose } from './dialog-motion.js';
 
 import { createAuthRouter, requiresAccount } from './auth-routing.js';
+import { showSessionSplash } from './session-reload.js';
 
 export function initAuthView({ account, router, popupNavigation, restartSession } = {}) {
   const dialog = document.querySelector('#auth-dialog');
@@ -68,6 +69,7 @@ export function initAuthView({ account, router, popupNavigation, restartSession 
       const result = await operation();
       if (result.ok && account.isSignedIn()) {
         const intent = version === dialogVersion ? pending : null;
+        showSessionSplash();
         closeAfterSignIn();
         try {
           if (intent?.action && !intent.resume) await intent.action();
@@ -143,7 +145,16 @@ export function initAuthView({ account, router, popupNavigation, restartSession 
       if (activeVersion === null) select(next, true);
     }
   }
-  const guardedRouter = createAuthRouter(router, account, route => show('login', { route }));
+  const guardedRouter = createAuthRouter(router, account, route => {
+    if (!document.body.dataset.appStarting) return show('login', { route });
+    // A native modal makes the rest of the document inert, including the startup logo.
+    const fallback = router.getRoute();
+    document.addEventListener('loop:app-ready', () => {
+      if (router.getRoute() !== fallback) return;
+      if (account.isSignedIn()) router.navigate(route);
+      else show('login', { route });
+    }, { once: true });
+  });
   function closeAfterSignIn() {
     pending = null;
     completed = true;
@@ -262,7 +273,10 @@ export function initAuthView({ account, router, popupNavigation, restartSession 
     loggingOut = true;
     try {
       const result = await account.logout();
-      if (result.ok) restartSession({ route: { type: 'home' } });
+      if (result.ok) {
+        showSessionSplash();
+        restartSession({ route: { type: 'home' } });
+      }
       return result;
     } finally {
       loggingOut = false;
