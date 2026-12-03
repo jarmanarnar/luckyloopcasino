@@ -210,19 +210,11 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
 
   function setMenuBackgroundInert(active) {
     if (active) {
-      const guest = document.body.dataset.auth === 'guest';
-      const blockBackground = element => {
-        if (element === dialog || (!guest && element === bottomNav) || menuBackground.has(element)) return;
-        // Guests close the drawer from the header hamburger; block its siblings,
-        // not the ancestors that keep that one control interactive.
-        if (guest && element.contains(trigger)) {
-          if (element !== trigger) [...element.children].forEach(blockBackground);
-          return;
-        }
+      for (const element of document.body.children) {
+        if (element === dialog || element === bottomNav || menuBackground.has(element)) continue;
         menuBackground.set(element, element.inert);
         element.inert = true;
-      };
-      [...document.body.children].forEach(blockBackground);
+      }
     } else {
       for (const [element, inert] of menuBackground) element.inert = inert;
       menuBackground.clear();
@@ -350,12 +342,12 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
       setExpanded(!expanded);
       return;
     }
+    if (document.body.dataset.auth !== 'member') return;
     finishSidebarExit?.();
     menuOpener = returnFocusTo;
     syncMenu();
     afterClose = null;
-    // A non-modal dialog keeps the member bar or guest hamburger interactive
-    // while the rest of the covered page is inert.
+    // Keep the bottom navigation interactive while the drawer is open.
     dialog.show();
     setMenuBackgroundInert(true);
     animateMenu(true);
@@ -464,9 +456,7 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
       return;
     }
     if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return;
-    const shellControls = document.body.dataset.auth === 'guest'
-      ? [trigger].filter(isAvailableControl) : availableControls(bottomNav);
-    const controls = [...availableControls(dialog), ...shellControls];
+    const controls = [...availableControls(dialog), ...availableControls(bottomNav)];
     if (!controls.length) return;
     const current = controls.indexOf(document.activeElement);
     const next = current < 0 ? event.shiftKey ? controls.length - 1 : 0

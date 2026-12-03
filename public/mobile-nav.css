@@ -65,7 +65,6 @@
 .mobile-nav__item:is([aria-current="page"], [data-active="true"]) .mobile-nav__icon { color: var(--catalog-accent); }
 
 @media (width <= 1024px) {
-  /* Guests navigate through the header menu, so no space is reserved for a bottom bar. */
   body[data-auth="guest"] { --mobile-nav-height: 0px; }
   body[data-mobile-nav="true"] { padding-bottom: var(--mobile-nav-height); }
   body[data-mobile-nav="true"][data-auth="member"] .mobile-nav { display: grid; }
@@ -76,8 +75,4 @@
   body[data-mobile-nav="true"][data-auth="member"] .top-bar #menu-toggle { display: none; }
   body[data-mobile-nav="true"]:not([data-view="game"]) .top-bar .site-logo { display: flex; }
   html:has(body[data-mobile-nav="true"][data-auth="member"]:not([data-view="game"], [data-player-mobile="true"], [data-player-fullscreen="true"])) { scroll-padding-block-end: var(--mobile-nav-height); }
-}
-/* Retain full-size guest actions when the header also contains the menu trigger. */
-@media (max-width: 22.4375rem) {
-  body[data-mobile-nav="true"][data-auth="guest"] .top-bar .site-logo { display: none; }
 }

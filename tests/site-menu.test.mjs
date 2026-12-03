@@ -413,13 +413,17 @@ test('sidebar highlights a game type and clears its selection when Search opens'
   assert.equal(page.item('lobby').getAttribute('aria-current'), null);
 });
 
-test('Search remains available without a separate Games destination for guests and members', () => {
+test('Search is available in the desktop sidebar and the member drawer', () => {
   for (const guest of [true, false]) {
     for (const desktop of [true, false]) {
       const page = menuPage({ guest, desktop });
       if (!desktop) page.api.openMenu();
       assert.equal(page.item('search'), undefined, 'Games must not duplicate the Search shortcut');
       const search = page.nodes['menu-search'];
+      if (guest && !desktop) {
+        assert.equal(search.getClientRects().length, 0);
+        continue;
+      }
       assert.equal(search.getClientRects().length, 1);
       search.click();
       assert.equal(page.nodes['site-search'].open, false, 'Search opens a routed page, not a dialog');
@@ -1316,68 +1320,28 @@ test('mobile focus cycles through the menu and the permanent bottom bar and docu
   assert.equal(page.keydown('Tab').defaultPrevented, false, 'normal page focus resumes after dismissal');
 });
 
-test('guest hamburger opens and closes the menu while other header controls remain inert', () => {
-  const page = menuPage({ guest: true });
+test('desktop guests can expand and collapse the sidebar', () => {
+  const page = menuPage({ desktop: true, guest: true });
   const trigger = page.nodes['menu-toggle'];
   trigger.click();
-  assert.equal(page.nodes['site-menu'].open, true);
-  assert.equal(page.document.activeElement, page.nodes['menu-search'], 'hidden BUY and REDEEM shortcuts cannot receive focus');
+  assert.equal(page.document.body.dataset.sidebar, 'expanded');
   assert.equal(trigger.getAttribute('aria-expanded'), 'true');
-  assert.equal(trigger.getAttribute('aria-label'), 'Close menu');
-  assert.equal(page.headerShell.inert, false);
-  assert.equal(page.headerParent.inert, false);
-  assert.equal(page.nodes['site-logo'].inert, true);
-  assert.equal(page.headerActions.inert, true, 'guest login and registration controls remain blocked');
-  assert.equal(page.nodes['mobile-nav'].inert, true);
-  assert.equal(page.nodes['lobby-view'].inert, true);
-  page.nodes['site-logo'].focus();
-  page.headerActions.children[0].focus();
-  assert.equal(page.document.activeElement, page.nodes['menu-search']);
-  trigger.focus();
-  assert.equal(page.document.activeElement, trigger, 'the hamburger remains interactive through its nested header ancestors');
   trigger.click();
-  assert.equal(page.nodes['site-menu'].open, false);
-  page.flushClose();
-  assert.equal(page.document.activeElement, trigger);
+  assert.equal(page.document.body.dataset.sidebar, 'collapsed');
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
-  assert.equal(trigger.getAttribute('aria-label'), 'Open menu');
-  assert.equal(page.headerActions.inert, false);
-  assert.equal(page.nodes['site-logo'].inert, false);
-  assert.equal(page.nodes['lobby-view'].inert, false);
 });
 
-test('guest keyboard focus cycles between visible menu controls and the header hamburger', () => {
+test('the mobile menu opens after a guest signs in', () => {
   const page = menuPage({ guest: true });
-  const trigger = page.nodes['menu-toggle'];
-  trigger.click();
-  assert.equal(page.keydown('Tab', { shiftKey: true }).defaultPrevented, true);
-  assert.equal(page.document.activeElement, trigger);
-  page.keydown('Tab');
-  assert.equal(page.document.activeElement, page.nodes['menu-search']);
-  page.feature('how-to-play').focus();
-  page.keydown('Tab');
-  assert.equal(page.document.activeElement, trigger, 'the hidden bottom bar is excluded');
-  page.keydown('Tab', { shiftKey: true });
-  assert.equal(page.document.activeElement, page.feature('how-to-play'));
-  assert.equal(page.keydown('Escape').defaultPrevented, true);
-  page.flushClose();
-  assert.equal(page.document.activeElement, trigger);
-});
-
-test('guest menu skips a disabled first control and restores prior inert states before routing', () => {
-  const page = menuPage({ guest: true });
-  page.nodes['menu-search'].disabled = true;
-  page.nodes['site-logo'].inert = true;
   page.nodes['menu-toggle'].click();
-  assert.equal(page.document.activeElement, page.item('lobby'));
-  page.item('lobby').click();
+  page.api.openMenu();
   assert.equal(page.nodes['site-menu'].open, false);
   assert.equal(page.headerActions.inert, false);
-  assert.equal(page.nodes['site-logo'].inert, true, 'an existing inert state is preserved');
-  assert.equal(page.calls.includes('home:open'), false);
-  page.flushClose();
-  assert.equal(page.calls.at(-1), 'home:open');
-  assert.equal(page.document.activeElement, page.pageHeading, 'routing keeps destination focus');
+  assert.equal(page.keydown('Tab').defaultPrevented, false);
+
+  page.document.body.dataset.auth = 'member';
+  page.api.openMenu({ returnFocusTo: page.nodes['mobile-nav-menu'] });
+  assert.equal(page.nodes['site-menu'].open, true);
 });
 
 test('Lobby loses its current-page highlight while viewing or playing a game', () => {
