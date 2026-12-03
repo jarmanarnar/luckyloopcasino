@@ -31,6 +31,7 @@ import { initLobbyPromotions } from './lobby-promotions.js';
 import { initPopupNavigation } from './popup-navigation.js';
 import { initMobileDialogs } from './mobile-dialogs.js';
 import { initPageMotion } from './page-motion.js';
+import { initSessionLoading } from './session-loading.js';
 
 export async function initApplication() {
   initUiIcons();
@@ -39,7 +40,9 @@ export async function initApplication() {
   // Hiding an unillustrated game must not erase its saved favorites or history.
   const account = SERVER_ACCOUNT ? await openServerAccount() : await openDemoAccount({ catalogIds: ALL_GAMES.map(game => game.id) });
   initSiteMode({ account });
-  const auth = initAuthView({ account, router: initRouter({ popupNavigation }), popupNavigation });
+  const routes = initRouter({ popupNavigation });
+  const runSessionChange = initSessionLoading({ prepareArtwork: prepareSessionArtwork, getRoute: routes.getRoute });
+  const auth = initAuthView({ account, router: routes, popupNavigation, runSessionChange });
   const router = auth.router;
   const verification = initIdentityVerification({ router, account, auth, onVerified: channel => achievement.open(`verify-${channel}`) });
   const phone = initPhoneVerification({ router, account, verifyIdentity: account.getSnapshot().serverManaged ? () => verification.open('phone') : null });
@@ -62,7 +65,7 @@ export async function initApplication() {
   const menu = initSiteMenu({ ...catalog, ...features, ...help, ...wheel, openStore: store.openStore });
   initCommunityChat({ account, auth, router, popupNavigation });
   initMobileNav({ ...catalog, ...features, ...menu, openStore: store.openStore });
-  initHeroCarousel({ account, ...catalog, ...wheel, openFeature: features.openFeature, openStore: store.openStore });
+  const hero = initHeroCarousel({ account, ...catalog, ...wheel, openFeature: features.openFeature, openStore: store.openStore });
   initLobbyPromotions({ router, account, auth });
   initPageMotion({ router, initialWork: features.initialRender });
 
@@ -71,9 +74,25 @@ export async function initApplication() {
     catalog.openHome();
   });
   const initialRoute = router.getRoute();
-  return { ...router, prepareLayout: () => wallet.refreshLayout(), restoreInitialScroll() {
-    if (features.initialRender) {
-      features.initialRender.then(() => { if (router.getRoute() === initialRoute) router.restoreInitialScroll(); });
-    } else router.restoreInitialScroll();
-  } };
+  function prepareVisibleArtwork(signal) {
+    return Promise.allSettled([catalog.prepareInitialArtwork(signal), hero?.prepareInitialArtwork(signal)]);
+  }
+  async function prepareSessionArtwork(signal) {
+    // On mobile the auth popup's history entry is removed before the requested page opens.
+    await popupNavigation.whenNavigationSettles(signal);
+    await router.whenRendered();
+    if (signal.aborted) return;
+    await new Promise(resolve => window.requestAnimationFrame(resolve));
+    if (!signal.aborted) await prepareVisibleArtwork(signal);
+  }
+  return {
+    ...router,
+    prepareLayout: () => wallet.refreshLayout(),
+    prepareInitialArtwork: prepareVisibleArtwork,
+    restoreInitialScroll() {
+      if (features.initialRender) {
+        features.initialRender.then(() => { if (router.getRoute() === initialRoute) router.restoreInitialScroll(); });
+      } else router.restoreInitialScroll();
+    },
+  };
 }

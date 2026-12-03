@@ -130,7 +130,10 @@ test('guests cannot see the wheel launchers; sign-in restores them and sign-out 
 
 test('last-spin win is a separate popup; dismissal and reopening always show the wheel', async () => {
   const page = wheelPage(), q = page.query;
+  const stage = q('.spin-wheel__stage');
+  assert.equal(stage.children.length, 0);
   page.api.openSpinWheel();
+  assert.ok(stage.querySelector('image'), 'the opened wheel contains its illustrated prize sectors');
   assert.equal(q('.spin-launcher__badge').hidden, true);
   const nextAt = wheelState.spinStatus(page.account.getSnapshot()).nextAt;
   await q('#spin-wheel-start').click();

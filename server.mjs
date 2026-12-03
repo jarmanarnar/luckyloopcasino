@@ -1,10 +1,14 @@
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 
 const publicRoot = fileURLToPath(new URL('./public/', import.meta.url));
 const basePath = '/luckyloopcasino/';
+const compress = promisify(gzip);
 const types = new Map(Object.entries({
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -19,7 +23,25 @@ const types = new Map(Object.entries({
   '.woff2': 'font/woff2',
 }));
 
-export function createAppServer({ accountApi = null } = {}) {
+function acceptsGzip(header = '') {
+  let wildcard = false;
+  for (const entry of header.toLowerCase().split(',')) {
+    const [name, weight] = entry.trim().split(/\s*;\s*q\s*=\s*/);
+    const allowed = weight === undefined || Number(weight) > 0;
+    if (name === 'gzip') return allowed;
+    if (name === '*') wildcard = allowed;
+  }
+  return wildcard;
+}
+
+function matchesValidator(header = '', tag) {
+  return header.split(',').some(value => {
+    const candidate = value.trim().replace(/^W\//, '');
+    return candidate === '*' || candidate === tag.slice(2);
+  });
+}
+
+export function createAppServer({ accountApi = null, previewAssets = null } = {}) {
   return http.createServer(async (request, response) => {
     let url, pathname;
     try {
@@ -62,19 +84,50 @@ export function createAppServer({ accountApi = null } = {}) {
       return;
     }
     try {
-      if (!(await stat(target)).isFile()) throw new Error('Not a file');
-      const body = await readFile(target);
-      response.writeHead(200, {
-        'Content-Type': type, 'Cache-Control': 'no-store',
+      let body = await previewAssets?.get(relative);
+      let size, validator;
+      if (body != null) {
+        size = body.length;
+        validator = createHash('sha256').update(body).digest('base64url');
+      } else {
+        const metadata = await stat(target, { bigint: true });
+        if (!metadata.isFile()) { response.writeHead(404).end('Not found'); return; }
+        size = Number(metadata.size);
+        validator = `${metadata.size}-${metadata.mtimeNs}`;
+      }
+      const tag = `W/"${validator}"`;
+      const headers = {
+        'Content-Type': type,
+        'Cache-Control': /^lazy-[\w.-]+-[A-Z\d]{8}\.js$/.test(relative) ? 'public, max-age=31536000, immutable' : 'no-cache',
+        ETag: tag,
         'X-Content-Type-Options': 'nosniff',
-      });
+      };
+      const compressible = size >= 512 && /^(text\/|image\/svg\+xml|application\/manifest\+json)/.test(type);
+      if (compressible) headers.Vary = 'Accept-Encoding';
+      const useGzip = compressible && acceptsGzip(request.headers['accept-encoding']);
+      if (useGzip) headers['Content-Encoding'] = 'gzip';
+      if (matchesValidator(request.headers['if-none-match'], tag)) {
+        response.writeHead(304, headers).end();
+        return;
+      }
+      if (useGzip || request.method !== 'HEAD') body ??= await readFile(target);
+      if (useGzip) body = await compress(body, { level: 4 });
+      headers['Content-Length'] = body?.length ?? size;
+      response.writeHead(200, headers);
       response.end(request.method === 'HEAD' ? undefined : body);
-    } catch { response.writeHead(404).end('Not found'); }
+    } catch (error) {
+      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') response.writeHead(404).end('Not found');
+      else response.writeHead(500, { 'Cache-Control': 'no-store' }).end('Unable to serve asset');
+    }
   });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const server = createAppServer();
+  const previewAssets = process.argv.includes('--preview')
+    ? await (await import('./scripts/preview-assets.mjs')).createPreviewAssets(publicRoot)
+    : null;
+  const server = createAppServer({ previewAssets });
+  server.once('close', () => { void previewAssets?.close(); });
   server.on('error', error => { console.error(error.message); process.exitCode = 1; });
   server.listen(Number(process.env.PORT || 4320), '127.0.0.1', () => {
     console.log(`LuckyLoop Casino: http://127.0.0.1:${server.address().port}${basePath}`);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFile, readdir } from 'node:fs/promises';
 import { ALL_GAMES, GAMES } from '../public/catalog.js';
 import { GAME_ARTWORK } from '../public/game-artwork.js';
-import { createGameArt } from '../public/game-artwork-view.js';
+import { createGameArt, loadCardImage, waitForVisibleCardArtwork } from '../public/game-artwork-view.js';
 
 function documentStub(imageState = {}) {
   return { createElement(tag) { return { tag, dataset: {}, children: [], events: {}, hidden: false,
@@ -89,6 +89,39 @@ test('each cover reveals independently as soon as its native image is ready', ()
   assert.equal(image.height, GAME_ARTWORK[game.id].height);
 });
 
+test('an observed thumbnail only exposes a request URL when its clipped card enters view', () => {
+  const game = GAMES.find(game => game.id === 'nunchucksr96f100');
+  const observed = new Set();
+  const observer = { observe: image => observed.add(image), unobserve: image => observed.delete(image) };
+  const create = () => createGameArt(game, { document: documentStub(), thumbnail: true, observer }).children[1];
+  const near = create(), clipped = create();
+  assert.equal(near.srcset, undefined);
+  assert.equal(clipped.src, undefined);
+  assert.equal(observed.size, 2);
+  loadCardImage(near);
+  assert.equal(near.src, `assets/game-thumbnails/160/${game.id}.webp`);
+  assert.match(near.srcset, /320\//);
+  assert.equal(clipped.srcset, undefined);
+  assert.equal(clipped.src, undefined);
+  assert.deepEqual([...observed], [clipped]);
+  near.src = 'already-requested';
+  loadCardImage(near);
+  assert.equal(near.src, 'already-requested');
+});
+
+test('constrained connections use the compact thumbnail even on a high-density display', () => {
+  const game = GAMES.find(game => game.id === 'nunchucksr96f100');
+  function candidates(connection) {
+    const doc = documentStub();
+    doc.defaultView = { navigator: { connection }, devicePixelRatio: 3 };
+    return createGameArt(game, { document: doc, thumbnail: true }).children[1].srcset;
+  }
+  for (const connection of [{ effectiveType: '3g' }, { effectiveType: '2g' }, { effectiveType: '4g', saveData: true }]) {
+    assert.equal(candidates(connection), `assets/game-thumbnails/160/${game.id}.webp 160w`);
+  }
+  assert.match(candidates({ effectiveType: '4g' }), /320\//);
+});
+
 test('a valid cached cover skips extra decoding and an unresolved responsive candidate stays pending', () => {
   const game = GAMES.find(game => game.id === 'nunchucksr96f100');
   const art = createGameArt(game, { document: documentStub({ complete: true, naturalWidth: 300,
@@ -141,4 +174,69 @@ test('games without reviewed covers use visible names without requesting images'
     assert.equal(art.children[0].hidden, false, id);
     assert.equal(art.dataset.artwork, 'unavailable', id);
   }
+});
+
+function navigationArt(positions) {
+  let timeout;
+  const bounds = { left: 40, right: 300, top: 60, bottom: 300 };
+  const view = {
+    setTimeout(callback) { timeout = callback; return 1; },
+    clearTimeout() { timeout = undefined; },
+  };
+  const cards = positions.map(([left, top]) => {
+    const image = Object.assign(new EventTarget(), { loading: 'lazy', complete: false, naturalWidth: 0 });
+    const title = { hidden: true };
+    const art = { children: [title, image], dataset: { artwork: 'pending' } };
+    image.closest = () => art;
+    return { image, art, title,
+      querySelector(selector) { return selector === 'button' ? {} : image; },
+      getBoundingClientRect: () => ({ left, top, right: left + 70, bottom: top + 90 }),
+    };
+  });
+  const track = { children: cards, getBoundingClientRect: () => ({ left: 40, right: 240, top: 0, bottom: 900 }) };
+  const root = { ownerDocument: { defaultView: view }, querySelectorAll: () => [track] };
+  return { cards, root, bounds, expire: () => timeout(), scheduled: () => Boolean(timeout) };
+}
+
+test('navigation waits for decoded visible covers and skips images clipped by the rail or content viewport', async () => {
+  const page = navigationArt([[50, 90], [245, 90], [50, 310]]);
+  const [visible, clipped, below] = page.cards;
+  let decoded;
+  visible.image.decode = () => new Promise(resolve => { decoded = resolve; });
+  const ready = waitForVisibleCardArtwork(page.root, { bounds: page.bounds });
+  assert.equal(visible.image.loading, 'eager');
+  assert.equal(clipped.image.loading, 'lazy');
+  assert.equal(below.image.loading, 'lazy');
+  visible.image.dispatchEvent(new Event('load'));
+  assert.ok(page.scheduled());
+  decoded();
+  assert.deepEqual(await ready, [visible]);
+  assert.equal(page.scheduled(), false);
+});
+
+test('a slow visible cover reveals its name at the deadline and a cancelled route leaves its artwork alone', async () => {
+  const page = navigationArt([[50, 90]]);
+  const [card] = page.cards;
+  const oldRoute = new AbortController();
+  const cancelled = waitForVisibleCardArtwork(page.root, { bounds: page.bounds, signal: oldRoute.signal });
+  oldRoute.abort();
+  assert.deepEqual(await cancelled, []);
+  assert.equal(page.scheduled(), false);
+  assert.equal(card.art.dataset.artwork, 'pending');
+
+  const ready = waitForVisibleCardArtwork(page.root, { bounds: page.bounds });
+  page.expire();
+  assert.deepEqual(await ready, [card]);
+  assert.equal(card.art.dataset.artwork, 'unavailable');
+  assert.equal(card.title.hidden, false);
+});
+
+test('the shared cold-load deadline reveals the title of a pending visible cover', async () => {
+  const page = navigationArt([[60, 80]]);
+  const controller = new AbortController();
+  const ready = waitForVisibleCardArtwork(page.root, { bounds: page.bounds, signal: controller.signal, timeoutMs: 1500 });
+  controller.abort(new DOMException('Artwork deadline', 'TimeoutError'));
+  assert.deepEqual(await ready, []);
+  assert.equal(page.cards[0].title.hidden, false);
+  assert.equal(page.scheduled(), false);
 });

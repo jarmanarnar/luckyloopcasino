@@ -195,6 +195,49 @@ test('close then navigate waits for popup history to drain and preserves the pre
   page.back(); assert.deepEqual(page.router.getRoute(), { type: 'home' });
 });
 
+test('waiting for mobile navigation observes the destination after popup history drains', async () => {
+  const page = onAchievements(), dialog = new page.Dialog('auth');
+  dialog.showModal(); page.settle(); dialog.close();
+  page.router.navigate({ type: 'favorites' });
+  let observed;
+  const ready = page.navigation.whenNavigationSettles().then(() => { observed = page.router.getRoute().type; });
+  page.flushMicrotasks();
+  await Promise.resolve();
+  assert.equal(observed, undefined, 'the browser has not yet delivered its popstate');
+  assertAchievements(page);
+  page.settle();
+  await ready;
+  assert.equal(observed, 'favorites');
+  await page.navigation.whenNavigationSettles();
+});
+
+test('waiting for navigation follows its replacement and can be aborted without cancelling the route', async () => {
+  const page = onAchievements(), dialog = new page.Dialog('auth');
+  dialog.showModal(); page.settle();
+  page.router.navigate({ type: 'favorites' });
+  const controller = new AbortController();
+  const cancelledWait = page.navigation.whenNavigationSettles(controller.signal);
+  const settledRoute = page.navigation.whenNavigationSettles().then(() => page.router.getRoute().type);
+  page.router.navigate({ type: 'recent-games' });
+  controller.abort();
+  await cancelledWait;
+  assertAchievements(page);
+  page.settle();
+  assert.equal(await settledRoute, 'recent-games');
+});
+
+test('disposing popup navigation releases waits and abandons its queued route', async () => {
+  const page = onAchievements(), dialog = new page.Dialog('auth');
+  dialog.showModal(); page.settle();
+  page.router.navigate({ type: 'favorites' });
+  const ready = page.navigation.whenNavigationSettles();
+  page.navigation.dispose();
+  await ready;
+  page.settle();
+  assertAchievements(page);
+  await page.navigation.whenNavigationSettles();
+});
+
 test('navigation while a nested popup is open closes it before committing the new page', () => {
   const page = onAchievements(), first = new page.Dialog('wheel'), child = new page.Dialog('win');
   first.showModal(); child.showModal(); page.settle();

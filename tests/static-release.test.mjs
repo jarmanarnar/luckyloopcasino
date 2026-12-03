@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { after, before, describe, test } from 'node:test';
 import { buildStatic } from '../scripts/build-static.mjs';
+import { createPreviewAssets } from '../scripts/preview-assets.mjs';
 
 describe('versioned application release', () => {
   let root, source, result;
@@ -74,6 +75,28 @@ describe('versioned application release', () => {
     const map = JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/)[1]);
     assert.equal(map.imports['./bootstrap.js'], './bootstrap.js?v=bbbbbbb', 'the inline recovery import uses the same release as its preload');
     assert.ok(html.indexOf('type="importmap"') < html.indexOf('import("./bootstrap.js")'));
+  });
+
+  test('the local preview serves release bundles and retains old chunks when a source edit changes the entry', async t => {
+    const preview = await createPreviewAssets(source);
+    t.after(() => preview.close());
+    assert.equal(await preview.get('unknown.js'), null);
+    const activeChunk = async () => {
+      const html = (await preview.get('index.html')).toString();
+      return html.match(/rel="modulepreload" href="(lazy-app-[\w-]+\.js)"/)[1];
+    };
+    const previous = await activeChunk();
+    const oldBytes = await readFile(path.join(result.output, previous));
+    assert.deepEqual(await preview.get(previous), oldBytes);
+    assert.deepEqual(await preview.get('bootstrap.js'), await readFile(path.join(result.output, 'bootstrap.js')));
+
+    await writeFile(path.join(source, 'state.js'), 'export const value = 17;');
+    t.after(() => writeFile(path.join(source, 'state.js'), modules['state.js']));
+    await t.waitFor(async () => (await activeChunk()) !== previous, { timeout: 5000 });
+    const current = await activeChunk();
+    assert.match((await preview.get(current)).toString(), /\b17\b/);
+    assert.ok((await preview.get('bootstrap.js')).toString().includes(current));
+    assert.deepEqual(await preview.get(previous), oldBytes);
   });
 });
 

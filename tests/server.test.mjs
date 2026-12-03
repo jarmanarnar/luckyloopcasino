@@ -52,7 +52,8 @@ test('application assets and PWA files have correct types and caching headers', 
     const response = await fetch(`${origin}/luckyloopcasino/${file}`);
     assert.equal(response.status, 200, file);
     assert.ok(response.headers.get('content-type').startsWith(type), file);
-    assert.equal(response.headers.get('cache-control'), 'no-store', file);
+    assert.equal(response.headers.get('cache-control'), 'no-cache', file);
+    assert.ok(response.headers.get('etag'), file);
     if (type === 'font/woff2') {
       const bytes = Buffer.from(await response.arrayBuffer());
       assert.equal(bytes.subarray(0, 4).toString(), 'wOF2');
@@ -61,6 +62,56 @@ test('application assets and PWA files have correct types and caching headers', 
   const response = await fetch(`${origin}/luckyloopcasino/app.js`, { method: 'HEAD' });
   assert.equal(response.status, 200);
   assert.equal(await response.text(), '');
+});
+
+test('compressed text negotiates gzip, revalidates without a body and keeps GET and HEAD consistent', async () => {
+  const url = origin + '/luckyloopcasino/app.js';
+  const gzipped = await fetch(url, { headers: { 'Accept-Encoding': 'gzip' } });
+  assert.equal(gzipped.headers.get('content-encoding'), 'gzip');
+  assert.equal(gzipped.headers.get('vary'), 'Accept-Encoding');
+  const bytes = await gzipped.arrayBuffer();
+  assert.ok(bytes.byteLength > Number(gzipped.headers.get('content-length')));
+  const head = await fetch(url, { method: 'HEAD', headers: { 'Accept-Encoding': 'gzip' } });
+  for (const key of ['etag', 'content-length', 'content-type', 'content-encoding', 'vary']) {
+    assert.equal(head.headers.get(key), gzipped.headers.get(key), key);
+  }
+  assert.equal(await head.text(), '');
+  const identity = await fetch(url, { headers: { 'Accept-Encoding': 'gzip;q=0, *;q=1' } });
+  assert.equal(identity.headers.get('content-encoding'), null);
+  assert.equal(identity.headers.get('etag'), head.headers.get('etag'));
+  assert.equal(Number(identity.headers.get('content-length')), bytes.byteLength);
+  const reused = await fetch(url, { headers: { 'If-None-Match': '"other", ' + head.headers.get('etag').slice(2) } });
+  assert.equal(reused.status, 304);
+  assert.equal(reused.headers.get('etag'), head.headers.get('etag'));
+  assert.equal(await reused.text(), '');
+  const artwork = await fetch(origin + '/luckyloopcasino/assets/brand/cop-coin-beacons.webp');
+  assert.equal(artwork.headers.get('content-encoding'), null);
+});
+
+test('preview assets take precedence, validate by content, and leave private account responses alone', async t => {
+  let entry = Buffer.from('<title>A</title>');
+  const chunk = Buffer.from('export default 1');
+  const local = createAppServer({
+    previewAssets: { get: async name => name === 'index.html' ? entry : name === 'lazy-app-ABCD1234.js' ? chunk : null },
+    accountApi: { handle: () => false }
+  });
+  await new Promise(resolve => local.listen(0, '127.0.0.1', resolve));
+  t.after(() => { local.closeAllConnections(); return new Promise(resolve => local.close(resolve)); });
+  const base = 'http://127.0.0.1:' + local.address().port + '/luckyloopcasino/';
+  const first = await fetch(base);
+  assert.equal(await first.text(), '<title>A</title>');
+  entry = Buffer.from('<title>B</title>');
+  const updated = await fetch(base, { headers: { 'If-None-Match': first.headers.get('etag') } });
+  assert.equal(updated.status, 200);
+  assert.equal(await updated.text(), '<title>B</title>');
+  const hashed = await fetch(base + 'lazy-app-ABCD1234.js');
+  assert.match(hashed.headers.get('cache-control'), /immutable/);
+  assert.equal(await hashed.text(), chunk.toString());
+  const config = await fetch(base + 'account-config.js', { headers: { 'If-None-Match': '*' } });
+  assert.equal(config.status, 200);
+  assert.equal(config.headers.get('cache-control'), 'no-store');
+  assert.equal(config.headers.get('etag'), null);
+  assert.equal(await config.text(), 'export const SERVER_ACCOUNT = true;');
 });
 
 test('private files, archives and the rejected mobile preview are not served', async () => {

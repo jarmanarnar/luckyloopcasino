@@ -21,27 +21,18 @@
   <style id="app-loader-styles">
     html { background: #070708; }
     body:is([data-app-state="loading"], [data-app-state="error"]) { margin: 0; }
+    body[data-app-state="loading"] { overflow: hidden; }
     body:is([data-app-state="loading"], [data-app-state="error"]) > :not(#app-loader, noscript) { visibility: hidden; }
-    body[data-app-state="loading"][data-shell-ready] > .top-bar { visibility: visible; }
-    body[data-app-state="loading"] .top-bar__inner > :not(.header-context),
-    body[data-app-state="loading"] .header-context > :not(.site-logo) { visibility: hidden; }
     .app-loader { box-sizing: border-box; position: fixed; z-index: 1000; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.25rem; padding: 1.5rem; background: #070708; color: #f3f4f6; text-align: center; touch-action: none; }
-    body[data-app-state="loading"][data-shell-ready] #app-loader { top: var(--top-bar-height); }
     .app-loader[hidden] { display: none !important; }
     .app-loader__brand { --app-loader-duration: 1800ms; position: relative; display: grid; place-items: center; width: min(10rem, calc(100vw - 3rem)); aspect-ratio: 3 / 2; }
-    .app-loader__fallback { font: italic 900 1.5rem/1 system-ui, sans-serif; letter-spacing: -.05em; }
-    .app-loader__brand[data-art-ready="true"] .app-loader__fallback { visibility: hidden; }
-    .app-loader__image { position: absolute; inset: 0; display: block; visibility: hidden; width: 100%; height: 100%; object-fit: contain; animation: app-loader-glow var(--app-loader-duration) ease-in-out infinite; }
-    .app-loader__brand[data-art-ready="true"] .app-loader__image { visibility: visible; }
+    .app-loader__image { display: block; width: 100%; height: 100%; object-fit: contain; animation: app-loader-glow var(--app-loader-duration) ease-in-out infinite; }
     .app-loader__brand[data-paused="true"] .app-loader__image { animation-play-state: paused; }
     .app-loader__brand[data-reduced="true"] .app-loader__image { animation: none; }
     .loading-spinner { box-sizing: border-box; display: block; width: 1.75rem; height: 1.75rem; margin-inline: auto; border: 2px solid #393c42; border-top-color: #f1f3f7; border-right-color: #aeb4c0; border-radius: 50%; animation: app-loader-spin .8s linear infinite; }
     .game-loading .loading-spinner { margin-bottom: 1rem; }
     #game-view[data-load-state="error"] .loading-spinner { display: none; }
     .app-loader__message { margin: 0; color: #bec2ca; font: 400 .875rem/1.5 system-ui, sans-serif; }
-    .app-loader__retry { min-height: 2.75rem; padding: .625rem 1.25rem; border: 0; border-radius: .5rem; background: #d0d4dc; color: #111216; font: 700 .875rem/1.5 system-ui, sans-serif; cursor: pointer; }
-    .app-loader__retry[hidden] { display: none; }
-    body[data-app-state="error"] .app-loader .loading-spinner { display: none; }
     body[data-reduce-motion="true"] :is(.app-loader__image, .loading-spinner) { animation: none; }
     @keyframes app-loader-spin { to { transform: rotate(1turn); } }
     @keyframes app-loader-glow { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
@@ -49,8 +40,8 @@
       .app-loader__image, .loading-spinner { animation: none; }
     }
   </style>
-  <link rel="preload" href="assets/fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/poppins-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/fonts/poppins-700-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low">
   <link rel="stylesheet" href="typography.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="styles.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="wallet.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
@@ -80,15 +71,14 @@
   <link rel="stylesheet" href="mobile-dialogs.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
 </head>
 <body data-sidebar="collapsed" data-app-state="loading" data-app-starting="true" data-auth="guest" data-wallet-layout="currency-menu">
-  <div id="app-loader" class="app-loader" role="status" aria-live="polite" lang="en" dir="ltr" hidden>
-    <div id="app-loader-brand" class="app-loader__brand" data-paused="true" role="img" aria-label="COP COIN red and blue beacons">
-      <span class="app-loader__fallback" aria-hidden="true">COP COIN</span>
-      <img class="app-loader__image" data-src="assets/brand/cop-coin-beacons.webp" width="1536" height="1024" alt="" decoding="async">
+  <div id="app-loader" class="app-loader" role="status" aria-live="polite" lang="en" dir="ltr">
+    <div id="app-loader-brand" class="app-loader__brand" role="img" aria-label="COP COIN red and blue beacons">
+      <img class="app-loader__image" src="data:image/webp;base64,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" width="320" height="213" alt="" decoding="sync">
     </div>
     <p id="app-load-status" class="app-loader__message">Loading COP COIN…</p>
-    <button id="app-load-retry" class="app-loader__retry" type="button" hidden>Try again</button>
   </div>
   <noscript><p class="app-loader" lang="en" dir="ltr">Enable JavaScript to load COP COIN.</p></noscript>
+  <dialog id="session-loading" aria-labelledby="app-load-status" lang="en" dir="ltr"></dialog>
   <aside id="site-sidebar" class="site-sidebar" aria-label="Casino sidebar" lang="en" dir="ltr" hidden>
     <div id="sidebar-header" class="site-sidebar__header"></div>
     <div id="sidebar-content" class="site-sidebar__content"></div>
@@ -99,23 +89,23 @@
         <button class="icon-button menu-toggle" id="menu-toggle" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="site-menu">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="5" width="18" height="3" rx="1.5"/><rect x="3" y="10.5" width="18" height="3" rx="1.5"/><rect x="3" y="16" width="18" height="3" rx="1.5"/></svg>
         </button>
-        <a class="site-logo" href="#" aria-label="COP COIN home"><img class="site-logo__image site-logo__image--wordmark" src="assets/brand/cop-coin-wordmark.webp" width="2172" height="724" alt="COP COIN" fetchpriority="high"><img class="site-logo__image site-logo__image--mark" src="assets/brand/cop-coin-cc.webp" width="1536" height="1024" alt="COP COIN"></a>
+        <a class="site-logo" href="#" aria-label="COP COIN home"><img loading="lazy" class="site-logo__image site-logo__image--wordmark" src="assets/brand/cop-coin-wordmark.webp" width="2172" height="724" alt="COP COIN"><img loading="lazy" class="site-logo__image site-logo__image--mark" src="assets/brand/cop-coin-cc.webp" width="1536" height="1024" alt="COP COIN"></a>
       </div>
       <div id="coin-wallet" class="coin-wallet" data-currency="GC" aria-label="Demo wallet" role="group" hidden>
-        <button id="wallet-add" class="icon-button" type="button" aria-label="Open Store" aria-controls="store-view"><img id="wallet-add-art" src="assets/coins/gold-coin-front.webp" width="48" height="48" alt="" aria-hidden="true"></button>
+        <button id="wallet-add" class="icon-button" type="button" aria-label="Open Store" aria-controls="store-view"><img loading="lazy" id="wallet-add-art" src="assets/coins/gold-coin-front.webp" width="48" height="48" alt="" aria-hidden="true"></button>
       </div>
       <div id="header-wallet-controls" class="header-wallet-controls" hidden>
         <button id="coin-type-switch" class="wallet-switch wallet-balance-trigger" type="button" aria-label="Choose currency" aria-haspopup="dialog" aria-expanded="false" aria-controls="wallet-currency-menu" hidden>
-          <img id="currency-coin" class="coin-art" src="assets/coins/gold-coin-front.webp" width="20" height="20" alt="" aria-hidden="true">
+          <img loading="lazy" id="currency-coin" class="coin-art" src="assets/coins/gold-coin-front.webp" width="20" height="20" alt="" aria-hidden="true">
           <span class="wallet-balance-copy" dir="ltr" aria-hidden="true"><span id="wallet-currency-label">GC</span><strong id="wallet-balance-value">0</strong></span>
           <svg class="wallet-chevron" data-ui-icon="down" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg>
         </button>
         <section id="wallet-currency-menu" class="wallet-currency-menu" role="dialog" aria-label="Wallet currencies" hidden>
           <div id="wallet-row-GC" class="wallet-currency-row" data-active="true">
-            <button id="wallet-select-GC" class="wallet-currency-option" type="button" aria-pressed="true"><img src="assets/coins/gold-coin-front.webp" width="18" height="18" alt=""><span id="wallet-name-GC" class="wallet-currency-name">Gold Coins</span><strong id="wallet-amount-GC" class="wallet-currency-amount">0</strong></button>
+            <button id="wallet-select-GC" class="wallet-currency-option" type="button" aria-pressed="true"><img loading="lazy" src="assets/coins/gold-coin-front.webp" width="18" height="18" alt=""><span id="wallet-name-GC" class="wallet-currency-name">Gold Coins</span><strong id="wallet-amount-GC" class="wallet-currency-amount">0</strong></button>
           </div>
           <div id="wallet-row-SC" class="wallet-currency-row" data-active="false">
-            <button id="wallet-select-SC" class="wallet-currency-option" type="button" aria-pressed="false"><img src="assets/coins/super-coin-front.webp" width="18" height="18" alt=""><span id="wallet-name-SC" class="wallet-currency-name">Super Coins</span><strong id="wallet-amount-SC" class="wallet-currency-amount">0.00</strong></button>
+            <button id="wallet-select-SC" class="wallet-currency-option" type="button" aria-pressed="false"><img loading="lazy" src="assets/coins/super-coin-front.webp" width="18" height="18" alt=""><span id="wallet-name-SC" class="wallet-currency-name">Super Coins</span><strong id="wallet-amount-SC" class="wallet-currency-amount">0.00</strong></button>
           </div>
           <button id="wallet-hide-balance" class="wallet-hide-balance" type="button" role="switch" aria-checked="false"><span>Hide Balance</span><span class="wallet-setting-switch" aria-hidden="true"></span></button>
           <p id="wallet-menu-status" class="wallet-menu-status" role="status"></p>
@@ -125,7 +115,7 @@
         <button id="header-profile" class="header-member-action header-profile" type="button" popovertarget="profile-menu" aria-label="Profile menu" hidden><span id="header-avatar" class="header-avatar" aria-hidden="true">L</span></button>
         <button id="header-rewards" class="header-member-action header-member-shortcut header-rewards" type="button" popovertarget="rewards-popover" aria-label="Rewards">
           <span class="header-rewards__light" aria-hidden="true"></span>
-          <img class="header-rewards__gift" src="assets/rewards-gift.svg" width="32" height="32" alt="">
+          <img loading="lazy" class="header-rewards__gift" src="assets/rewards-gift.svg" width="32" height="32" alt="">
           <span class="header-rewards__label" aria-hidden="true">Rewards</span>
         </button>
         <button id="header-notifications" class="header-member-action header-member-shortcut" type="button" aria-label="Notifications" aria-haspopup="dialog" aria-controls="notifications-drawer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3a2 2 0 1 1 4 0 7 7 0 0 1 5 6v5l3 4H2l3-4V9a7 7 0 0 1 5-6Zm-1 17h6a3 3 0 0 1-6 0Z"/></svg></button>
@@ -137,6 +127,10 @@
     </div>
     <div id="page-loading" class="page-loading" role="progressbar" aria-label="Loading page" hidden></div>
   </header>
+  <div id="content-loading" class="content-loading" role="status" lang="en" dir="ltr" hidden>
+    <img width="320" height="213" alt="">
+    <span>Loading…</span>
+  </div>
   <nav id="profile-menu" class="profile-menu" popover="auto" aria-label="Profile shortcuts" lang="en" dir="ltr">
     <ul class="profile-menu__list">
       <li><button class="profile-menu__item" type="button" data-profile-icon="profile" data-profile-action="summary" aria-haspopup="dialog" aria-controls="profile-summary">My Profile</button></li>
@@ -166,7 +160,7 @@
         <div class="hero-carousel__track" id="hero-track">
           <article class="hero-carousel__slide" data-hero-title="Welcome Bonus" data-hero-guest hidden>
             <div class="hero-banner">
-              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-welcome-stacks-v2.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-welcome-stacks-v2.webp" data-banner-srcset="assets/hero/272/cop-coin-welcome-stacks-v2.webp 1x, assets/hero/528/cop-coin-welcome-stacks-v2.webp 2x" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy hero-banner__copy--wide">
                 <h2 class="hero-banner__title">WELCOME BONUS 500,000 GC &amp; 5 SC</h2>
                 <button class="primary-button hero-banner__button" type="button" data-auth-open="register" aria-haspopup="dialog" aria-controls="auth-dialog">Join now</button>
@@ -175,7 +169,7 @@
           </article>
           <article class="hero-carousel__slide" data-hero-title="Daily Spin &amp; Win" role="group" aria-roledescription="slide" aria-label="1 of 5: Daily Spin &amp; Win">
             <div class="hero-banner">
-              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-wheel-v3.webp" width="624" height="624" alt="" draggable="false" decoding="async">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-wheel-v3.webp" data-banner-srcset="assets/hero/272/cop-coin-wheel-v3.webp 1x, assets/hero/528/cop-coin-wheel-v3.webp 2x" width="624" height="624" alt="" draggable="false" decoding="async">
               <div class="hero-banner__copy">
                 <h2 class="hero-banner__title">SPIN &amp; WIN</h2>
                 <p class="hero-banner__description">A free spin every day.</p>
@@ -185,7 +179,7 @@
           </article>
           <article class="hero-carousel__slide" data-hero-title="Daily Login Streak" role="group" aria-roledescription="slide" aria-label="2 of 5: Daily Login Streak">
             <div class="hero-banner">
-              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-daily-streak-bell-v2.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-daily-streak-bell-v2.webp" data-banner-srcset="assets/hero/272/cop-coin-daily-streak-bell-v2.webp 1x, assets/hero/528/cop-coin-daily-streak-bell-v2.webp 2x" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy">
                 <h2 class="hero-banner__title">DAILY LOGIN STREAK</h2>
                 <p class="hero-banner__description">Log in daily. Keep your streak going.</p>
@@ -195,7 +189,7 @@
           </article>
           <article class="hero-carousel__slide" data-hero-title="First Purchase Offer" role="group" aria-roledescription="slide" aria-label="3 of 5: First Purchase Offer">
             <div class="hero-banner">
-              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-first-purchase-gift-v2.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-first-purchase-gift-v2.webp" data-banner-srcset="assets/hero/272/cop-coin-first-purchase-gift-v2.webp 1x, assets/hero/528/cop-coin-first-purchase-gift-v2.webp 2x" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy hero-banner__copy--wide">
                 <h2 class="hero-banner__title">UP TO 150% SC EXTRA VALUE</h2>
                 <p class="hero-banner__description">On your first purchase.</p>
@@ -205,7 +199,7 @@
           </article>
           <article class="hero-carousel__slide" data-hero-title="Nolimit City" data-hero-member hidden role="group" aria-roledescription="slide" aria-label="4 of 5: Nolimit City">
             <div class="hero-banner">
-              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-nolimit-character-v1.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-nolimit-character-v1.webp" data-banner-srcset="assets/hero/272/cop-coin-nolimit-character-v1.webp 1x, assets/hero/528/cop-coin-nolimit-character-v1.webp 2x" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy">
                 <h2 class="hero-banner__title">NOLIMIT CITY</h2>
                 <p class="hero-banner__description">Explore Nolimit City games.</p>
@@ -215,7 +209,7 @@
           </article>
           <article class="hero-carousel__slide" data-hero-title="Rip Packs" role="group" aria-roledescription="slide" aria-label="5 of 5: Rip Packs">
             <div class="hero-banner">
-              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-rip-packs-v1.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-rip-packs-v1.webp" data-banner-srcset="assets/hero/272/cop-coin-rip-packs-v1.webp 1x, assets/hero/528/cop-coin-rip-packs-v1.webp 2x" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy">
                 <h2 class="hero-banner__title">RIP PACKS</h2>
                 <p class="hero-banner__description">Pack opening is on the way.</p>
@@ -281,8 +275,8 @@
             </span>
           </div>
           <div class="game-preplay__actions" role="group" aria-label="Play currency">
-            <button id="game-play-gc" type="button" aria-pressed="true"><img src="assets/coins/gold-coin-front.webp" alt="" aria-hidden="true">Gold Coins</button>
-            <button id="game-play-sc" type="button" aria-pressed="false"><img src="assets/coins/super-coin-front.webp" alt="" aria-hidden="true">Super Coins</button>
+            <button id="game-play-gc" type="button" aria-pressed="true"><img loading="lazy" src="assets/coins/gold-coin-front.webp" alt="" aria-hidden="true">Gold Coins</button>
+            <button id="game-play-sc" type="button" aria-pressed="false"><img loading="lazy" src="assets/coins/super-coin-front.webp" alt="" aria-hidden="true">Super Coins</button>
           </div>
           <button id="game-play-confirm" type="button" class="primary-button">Play with Gold Coins</button>
             <p id="game-coin-feedback" role="status" aria-atomic="true"></p>
@@ -363,17 +357,17 @@
       <section id="redeem-details" hidden aria-label="Redemption details">
         <div class="redeem-selected"><strong id="redeem-method-name">Bank Transfer</strong><button id="redeem-change" class="redeem-change" type="button">Change method</button></div>
         <div class="redeem-balance">
-          <div class="redeem-balance__total"><span>Your Super Coins</span><strong class="redeem-coin-value"><img src="assets/coins/super-coin-front.webp" width="24" height="24" alt=""><span data-redeem-balance>0.00</span></strong></div>
+          <div class="redeem-balance__total"><span>Your Super Coins</span><strong class="redeem-coin-value"><img loading="lazy" src="assets/coins/super-coin-front.webp" width="24" height="24" alt=""><span data-redeem-balance>0.00</span></strong></div>
           <div class="redeem-balance__line"><span>Available in preview</span><strong data-redeem-balance>0.00</strong></div>
           <div class="redeem-balance__line redeem-balance__line--playthrough"><span>Playthrough required</span><span>Not connected</span></div>
           <div class="redeem-playthrough-track" aria-hidden="true"></div>
         </div>
         <p class="redeem-explanation">Use your demo balance to preview a redemption. Playthrough and cash payouts aren't available yet.</p>
-        <div class="redeem-rate"><span>Preview exchange rate</span><strong class="redeem-coin-value"><img src="assets/coins/super-coin-front.webp" width="18" height="18" alt="">1 SC = $1.00</strong></div>
+        <div class="redeem-rate"><span>Preview exchange rate</span><strong class="redeem-coin-value"><img loading="lazy" src="assets/coins/super-coin-front.webp" width="18" height="18" alt="">1 SC = $1.00</strong></div>
         <form id="redeem-form" class="redeem-form" novalidate>
           <label class="redeem-amount-label" for="redeem-amount">Redemption amount</label>
           <div class="redeem-amount-box">
-            <img src="assets/coins/super-coin-front.webp" width="32" height="32" alt="">
+            <img loading="lazy" src="assets/coins/super-coin-front.webp" width="32" height="32" alt="">
             <div class="redeem-amount-copy"><span>Super Coins</span><input id="redeem-amount" name="amount" type="text" inputmode="decimal" maxlength="16" placeholder="0.00" autocomplete="off" aria-describedby="redeem-error" aria-invalid="false"></div>
             <button id="redeem-max" class="redeem-max" type="button" aria-label="Use maximum preview amount">Max</button>
           </div>
@@ -615,36 +609,19 @@
   <script>
     // This recovery path must work even when the bootstrap module cannot download.
     (() => {
-      const loader = document.querySelector('#app-loader');
       const brand = document.querySelector('#app-loader-brand');
-      const image = brand.querySelector('img');
       const status = document.querySelector('#app-load-status');
-      const retry = document.querySelector('#app-load-retry');
-      const showSplash = () => {
-        loader.hidden = false;
-        if (!image.hasAttribute('src')) image.src = image.dataset.src;
-      };
-      const showStatus = message => {
-        showSplash();
-        status.textContent = message;
-        retry.hidden = false;
-      };
-      const showArt = () => { brand.dataset.artReady = String(image.naturalWidth > 0); };
-      image.addEventListener('load', showArt);
-      image.addEventListener('error', showArt);
-      retry.onclick = () => location.reload();
-      const delayed = setTimeout(showSplash, 250);
-      const slow = setTimeout(() => {
-        if (document.body.dataset.appState === 'loading') showStatus('Taking longer than usual. Still loading…');
-      }, 15_000);
-      return import('./bootstrap.js').then(module => module.bootApplication()).catch(error => {
+      let minimum;
+      const splashVisible = document.hidden ? Promise.resolve() : new Promise(resolve => {
+        minimum = setTimeout(resolve, 650);
+      });
+      return import('./bootstrap.js').then(module => module.bootApplication({ splashVisible })).catch(error => {
         document.body.dataset.appState = 'error';
         brand.dataset.paused = 'true';
-        showStatus('Unable to load COP COIN. Check your connection and try again.');
+        status.textContent = 'Unable to load COP COIN. Check your connection and refresh the page.';
         console.error('COP COIN startup failed:', error);
       }).finally(() => {
-        clearTimeout(delayed);
-        clearTimeout(slow);
+        clearTimeout(minimum);
       });
     })();
   </script>

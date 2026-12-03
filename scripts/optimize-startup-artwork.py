@@ -5,22 +5,27 @@ Requires Pillow with WebP support. Run from any working directory:
 """
 
 from pathlib import Path
+import base64
 import json
+import re
 
 from PIL import Image, features
 
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "public" / "assets"
-DELIVERY_WIDTHS = {
-    "brand/cop-coin-beacons.png": 320,
-    "brand/cop-coin-wordmark.png": 640,
-    "brand/cop-coin-cc.png": 480,
-    "coins/gold-coin-front.png": 512,
-    "coins/super-coin-front.png": 512,
-    "hero/cop-coin-wheel-v1.png": 624,
-    "hero/cop-coin-nolimit-v2.png": 624,
-}
+# Source, displayed delivery width, WebP quality and filename suffix.
+DELIVERIES = [
+    ("brand/cop-coin-beacons.png", 320, 80, ""),
+    ("brand/cop-coin-wordmark.png", 448, 82, ""),
+    ("brand/cop-coin-cc.png", 216, 82, ""),
+    ("coins/gold-coin-front.png", 144, 82, ""),
+    ("coins/super-coin-front.png", 144, 82, ""),
+    ("coins/gold-coin-front.png", 512, 92, "-large"),
+    ("coins/super-coin-front.png", 512, 92, "-large"),
+    ("hero/cop-coin-wheel-v1.png", 624, 92, ""),
+    ("hero/cop-coin-nolimit-v2.png", 624, 92, ""),
+]
 
 
 def main():
@@ -28,15 +33,15 @@ def main():
         raise SystemExit("Pillow must have WebP support to rebuild delivery artwork.")
 
     results = []
-    for relative, max_width in DELIVERY_WIDTHS.items():
+    for relative, max_width, quality, suffix in DELIVERIES:
         original = ASSETS / relative
-        output = original.with_suffix(".webp")
+        output = original.with_name(original.stem + suffix + ".webp")
         with Image.open(original) as source:
             rgba = source.convert("RGBA")
             width = min(max_width, rgba.width)
             height = round(rgba.height * width / rgba.width)
             resized = rgba.resize((width, height), Image.Resampling.LANCZOS)
-            resized.save(output, "WEBP", quality=92, method=6, exact=True)
+            resized.save(output, "WEBP", quality=quality, method=6, exact=True)
             with Image.open(output) as decoded:
                 # WebP alpha is lossless even though its color plane is compressed.
                 if decoded.convert("RGBA").getchannel("A").tobytes() != resized.getchannel("A").tobytes():
@@ -53,6 +58,19 @@ def main():
                 "alpha_preserved": True,
             })
 
+    # The splash needs its image in the first HTML response, even on a slow connection.
+    index = ROOT / "public" / "index.html"
+    html = index.read_bytes()
+    beacons = base64.b64encode((ASSETS / "brand/cop-coin-beacons.webp").read_bytes())
+    updated, count = re.subn(
+        rb'(<img class="app-loader__image" src="data:image/webp;base64,)[^"]+',
+        lambda match: match[1] + beacons,
+        html,
+    )
+    if count != 1:
+        raise RuntimeError("Expected one embedded startup image in index.html")
+    if updated != html:
+        index.write_bytes(updated)
     print(json.dumps(results, indent=2))
 
 

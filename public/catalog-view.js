@@ -4,7 +4,7 @@ import { createShelfIcon } from './shelf-icons.js';
 import { PROVIDER_LOGOS } from './provider-assets.js';
 import { getProviderDetails } from './provider-details.js';
 import { PAGE_SIZE, LOBBY_COLLECTIONS, getCatalogPage } from './catalog-page-model.js';
-import { createGameArt } from './game-artwork-view.js';
+import { createGameArt, loadCardImage, setCardImageSource, waitForVisibleCardArtwork } from './game-artwork-view.js';
 import { enhanceCatalogSelect } from './catalog-select.js';
 import { changeCatalogGameType, resetCatalogFilters } from './catalog-filter-state.js';
 
@@ -75,7 +75,7 @@ function arrowIcon(next = false) {
   svg.append(path);
   return svg;
 }
-function gameCard(game, shelfId, { eager = false } = {}) {
+function gameCard(game, shelfId, { eager = false, observer } = {}) {
   const card = node('li', 'game-card');
   const button = node('button', 'game-launch');
   button.type = 'button';
@@ -83,20 +83,21 @@ function gameCard(game, shelfId, { eager = false } = {}) {
   button.dataset.game = game.id;
   button.dataset.provider = game.providerId;
   button.setAttribute('aria-label', `View ${game.title} by ${game.providerName}`);
-  const art = createGameArt(game, { thumbnail: true, eager });
+  const art = createGameArt(game, { thumbnail: true, eager, observer });
   button.append(art, node('span', 'game-provider-badge', game.providerName));
   card.append(button);
   return card;
 }
-function providerCard(provider) {
+function providerCard(provider, observer) {
   const card = node('li', 'provider-card');
   const button = node('button', 'provider-launch');
   button.type = 'button';
   button.dataset.openProvider = provider.id;
   button.setAttribute('aria-label', `View ${provider.name} games`);
   const logo = node('img', 'provider-logo');
-  Object.assign(logo, { src: PROVIDER_LOGOS[provider.id].src, alt: provider.name, width: 140, height: 48,
+  Object.assign(logo, { alt: provider.name, width: 140, height: 48,
     loading: 'lazy', decoding: 'async' });
+  setCardImageSource(logo, observer, PROVIDER_LOGOS[provider.id].src);
   button.append(logo);
   card.append(button);
   return card;
@@ -160,6 +161,12 @@ export function initCatalogView({ router, member } = {}) {
     section.querySelector('[data-scroll="next"]').disabled = position >= max - 1;
   }
   const pendingShelves = new WeakMap();
+  const imageObserver = typeof window.IntersectionObserver === 'function'
+    ? new window.IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.target.isConnected) loadCardImage(entry.target);
+      }
+    }) : null;
   const shelfObserver = typeof window.IntersectionObserver === 'function'
     ? new window.IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -224,7 +231,8 @@ export function initCatalogView({ router, member } = {}) {
       shelfObserver?.unobserve(section);
       pendingShelves.delete(section);
       section.removeEventListener('focusin', fillShelf);
-      track.replaceChildren(...shelfItems.map(item => providers ? providerCard(item) : gameCard(item, id)), endCard);
+      track.replaceChildren(...shelfItems.map(item => providers
+        ? providerCard(item, imageObserver) : gameCard(item, id, { observer: imageObserver })), endCard);
       updateArrows(track);
     }
     if (shelfObserver && id !== LOBBY_COLLECTIONS[0].id) {
@@ -274,8 +282,8 @@ export function initCatalogView({ router, member } = {}) {
     const { track, items, providers } = results;
     const start = track.childElementCount;
     const columns = Number(window.getComputedStyle(track).getPropertyValue('--game-columns')) || 1;
-    const cards = items.slice(start, limit).map((item, index) => providers ? providerCard(item)
-      : gameCard(item, 'results', { eager: index < columns }));
+    const cards = items.slice(start, limit).map((item, index) => providers ? providerCard(item, imageObserver)
+      : gameCard(item, 'results', { eager: index < columns, observer: imageObserver }));
     track.append(...cards);
     const shown = track.childElementCount;
     const total = items.length.toLocaleString('en-US');
@@ -357,6 +365,7 @@ export function initCatalogView({ router, member } = {}) {
     if (contentKey === renderedKey && (!results || results.track.childElementCount === Math.min(limit, results.items.length))) return;
     renderedKey = contentKey;
     shelfObserver?.disconnect();
+    imageObserver?.disconnect();
     tracks.clear();
     results = null;
     empty.className = 'catalog-empty';
@@ -529,8 +538,23 @@ export function initCatalogView({ router, member } = {}) {
     renderedKey = '';
     render(route, { focus: false });
   });
+  function prepareInitialArtwork(signal) {
+    if (root.hidden || document.hidden || signal?.aborted) return Promise.resolve([]);
+    const headerBottom = document.querySelector('.top-bar').getBoundingClientRect().bottom;
+    const bottomBar = document.querySelector('#mobile-nav').getBoundingClientRect();
+    const bounds = { left: 0, right: window.innerWidth, top: Math.max(0, headerBottom),
+      bottom: bottomBar.height ? Math.min(bottomBar.top, window.innerHeight) : window.innerHeight };
+    // Scroll restoration can land on a placeholder shelf before its observer fires.
+    for (const section of shelves.children) {
+      const fill = pendingShelves.get(section);
+      if (!fill) continue;
+      const rect = section.getBoundingClientRect();
+      if (rect.bottom > bounds.top && rect.top < bounds.bottom && rect.left < bounds.right && rect.right > bounds.left) fill();
+    }
+    return waitForVisibleCardArtwork(root, { signal, bounds, timeoutMs: 1500 });
+  }
   router.subscribe(render);
   render(router.getRoute(), { source: 'initial', focus: false });
-  controller = { openHome, openRecentGames, openCategory, openFavorites, openProviders, openProvider, openStore, openSearch, searchGames };
+  controller = { openHome, openRecentGames, openCategory, openFavorites, openProviders, openProvider, openStore, openSearch, searchGames, prepareInitialArtwork };
   return controller;
 }

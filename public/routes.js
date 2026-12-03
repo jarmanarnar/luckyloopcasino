@@ -150,6 +150,7 @@ export function initRouter({ window: scope = window, popupNavigation } = {}) {
   let currentRoute = parseRoute(location.hash);
   let currentUrl = location.href;
   let frame = 0;
+  let rendered = Promise.resolve();
   const position = () => ({ x: scope.scrollX || 0, y: scope.scrollY || 0 });
   let entry = history.state?.loopRoute || { id: ++serial, index: 0, scroll: position() };
   const scrollStorageKey = 'luckyloop-scroll-v1';
@@ -188,6 +189,7 @@ export function initRouter({ window: scope = window, popupNavigation } = {}) {
       if (currentRoute !== destination) return;
       if (work && typeof work.then === 'function') pending.push(work);
     }
+    rendered = Promise.allSettled(pending);
     if (currentRoute.type === 'game') return;
     const target = options.restore ? positions.get(entry.id) || entry.scroll || { x: 0, y: 0 }
       : options.preserveScroll ? position() : { x: 0, y: 0 };
@@ -197,7 +199,7 @@ export function initRouter({ window: scope = window, popupNavigation } = {}) {
         scope.scrollTo({ left: target.x, top: target.y, behavior: 'instant' });
       });
     };
-    if (options.restore && pending.length) Promise.allSettled(pending).then(restore);
+    if (options.restore && pending.length) rendered.then(restore);
     else restore();
   }
   function navigate(route, options = {}) {
@@ -233,6 +235,7 @@ export function initRouter({ window: scope = window, popupNavigation } = {}) {
   popupNavigation?.attachRouter();
   return {
     getRoute: () => currentRoute,
+    whenRendered: () => rendered,
     getCatalogLimit: () => Number.isSafeInteger(entry.catalogLimit) && entry.catalogLimit > 0 ? entry.catalogLimit : undefined,
     saveCatalogLimit(limit) {
       entry = { ...entry, catalogLimit: limit, scroll: position() };

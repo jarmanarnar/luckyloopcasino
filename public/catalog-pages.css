@@ -396,3 +396,10 @@ body:is([data-page="favorites"], [data-page="recent-games"], [data-page="provide
 }
 .game-track > .shelf-placeholder { aspect-ratio: 8 / 11; }
 .provider-track > .shelf-placeholder { height: 4.5rem; border-radius: .625rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not([data-reduce-motion="true"]) .game-card .game-launch__art[data-artwork="ready"] > .game-cover {
+    animation: card-cover-appear 150ms ease-out;
+  }
+}
+@keyframes card-cover-appear { from { opacity: 0; } to { opacity: 1; } }

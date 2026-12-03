@@ -58,6 +58,25 @@ function browser(hash = '', state = null, storage = new Map()) {
   };
 }
 
+test('session readiness follows the current destination when a previous page is still rendering', async () => {
+  const page = browser('#/');
+  const router = initRouter({ window: page.scope });
+  const first = Promise.withResolvers(), second = Promise.withResolvers();
+  router.subscribe(route => route.type === 'favorites' ? first.promise : second.promise);
+  router.navigate({ type: 'favorites' });
+  const firstRender = router.whenRendered();
+  router.navigate({ type: 'recent-games' });
+  const secondRender = router.whenRendered();
+  let ready = false;
+  secondRender.then(() => { ready = true; });
+  first.resolve();
+  await firstRender;
+  assert.equal(ready, false);
+  second.resolve();
+  await secondRender;
+  assert.equal(ready, true);
+});
+
 test('reload restores the last page position after rendering without changing the route', () => {
   const first = browser('#/fruit');
   initRouter({ window: first.scope });

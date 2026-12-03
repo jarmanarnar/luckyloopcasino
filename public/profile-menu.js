@@ -266,15 +266,23 @@ export function initProfileMenu({ router, account, auth, popupNavigation, openNo
   }
   const logout = menu.querySelector('[data-profile-action="logout"]');
   logout.addEventListener('click', async () => {
+    if (logout.disabled) return;
+    const wasOpen = isMenuOpen();
     logout.disabled = true;
     status.textContent = '';
+    let errorMessage;
     try {
-      const result = await account.logout();
-      if (!result.ok) status.textContent = result.reason || 'Unable to log out.';
+      const result = await (auth ? auth.logout() : account.logout());
+      if (!result.ok) errorMessage = result.reason || 'Unable to log out.';
     } catch {
-      status.textContent = 'Unable to log out.';
+      errorMessage = 'Unable to log out.';
     } finally {
       logout.disabled = false;
+    }
+    if (errorMessage && account.isSignedIn()) {
+      if (wasOpen && !isMenuOpen() && !document.querySelector('dialog[open]')) menu.showPopover();
+      status.textContent = errorMessage;
+      if (isMenuOpen()) logout.focus({ preventScroll: true });
     }
   });
 

@@ -27,6 +27,7 @@ export function initPopupNavigation({ window: scope = window, document: doc = sc
   const session = `popup-${Date.now()}-${++nextSession}`;
   const records = new Map();
   const dismissing = new Set();
+  const navigationWaiters = new Set();
   const restorers = [];
   let layers = [], sequence = 0, scheduled = false, traversing = false;
   let pendingNavigation = null, navigating = false, disposed = false, routerReady = false;
@@ -41,10 +42,32 @@ export function initPopupNavigation({ window: scope = window, document: doc = sc
     while (count < left.length && count < right.length && left[count] === right[count]) count++;
     return count;
   }
+  function isNavigationPending() {
+    return !disposed && (pendingNavigation !== null || traversing || navigating);
+  }
+  function settleNavigationWaiters() {
+    if (!isNavigationPending()) for (const finish of navigationWaiters) finish();
+  }
+  function whenNavigationSettles(signal) {
+    if (signal?.aborted || !isNavigationPending()) return Promise.resolve();
+    return new Promise(resolve => {
+      function finish() {
+        navigationWaiters.delete(finish);
+        signal?.removeEventListener('abort', finish);
+        resolve();
+      }
+      navigationWaiters.add(finish);
+      signal?.addEventListener('abort', finish, { once: true });
+    });
+  }
   function schedule() {
     if (scheduled || disposed) return;
     scheduled = true;
-    enqueue(() => { scheduled = false; if (!disposed) reconcile(); });
+    enqueue(() => {
+      scheduled = false;
+      if (disposed) return;
+      try { reconcile(); } finally { settleNavigationWaiters(); }
+    });
   }
   function restoreScroll() {
     scope.cancelAnimationFrame?.(restoreFrame);
@@ -155,7 +178,7 @@ export function initPopupNavigation({ window: scope = window, document: doc = sc
     return handle;
   }
   function nativeRecord(dialog) {
-    if (!dialog || dialog.id === 'site-menu') return null;
+    if (!dialog || dialog.id === 'site-menu' || dialog.id === 'session-loading') return null;
     if (!records.has(dialog)) records.set(dialog, {
       id: dialog.id || 'dialog', owner: dialog, isOpen: () => dialog.open,
       close: () => dialog.close(),
@@ -195,6 +218,7 @@ export function initPopupNavigation({ window: scope = window, document: doc = sc
 
   const controller = {
     register,
+    whenNavigationSettles,
     attachRouter() {
       routerReady = true;
       if (baseRouteId === undefined && baseUrl === location.href) baseRouteId = history.state?.loopRoute?.id;
@@ -270,10 +294,13 @@ export function initPopupNavigation({ window: scope = window, document: doc = sc
       }
       if (layers.length) removeFrom(0);
       pendingNavigation = null;
+      settleNavigationWaiters();
       return (lastResult = false);
     },
     dispose() {
       disposed = true;
+      pendingNavigation = null;
+      settleNavigationWaiters();
       scope.cancelAnimationFrame?.(restoreFrame);
       doc?.removeEventListener('close', nativeClosed, true);
       for (const restore of restorers.reverse()) restore();

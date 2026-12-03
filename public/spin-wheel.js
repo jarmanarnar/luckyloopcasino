@@ -6,7 +6,7 @@ import { createWalletCounter } from './wallet-counter.js';
 import { CURRENCIES, formatBalance } from './wallet-state.js';
 import { initWalletMenu } from './wallet-menu.js';
 
-const coinPath = currency => `assets/coins/${currency === 'GC' ? 'gold' : 'super'}-coin-front.webp`;
+const coinPath = (currency, large = false) => `assets/coins/${currency === 'GC' ? 'gold' : 'super'}-coin-front${large ? '-large' : ''}.webp`;
 const node = (tag, className, text) => {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -72,9 +72,11 @@ function createDial(mini = false) {
   viewport.append(rotor);
   const reflection = node('div', 'spin-dial__reflection');
   const hub = node('div', 'spin-dial__hub');
-  const logo = node('img');
-  logo.src = 'assets/brand/cop-coin-cc.webp'; logo.alt = ''; logo.width = 80; logo.height = 46;
-  hub.append(logo);
+  if (!mini) {
+    const logo = node('img');
+    logo.src = 'assets/brand/cop-coin-cc.webp'; logo.alt = ''; logo.width = 80; logo.height = 46;
+    hub.append(logo);
+  }
   const pointer = node('span', 'spin-dial__pointer');
   dial.append(frame, viewport, reflection, hub, pointer);
   return { dial, rotor, pointer };
@@ -117,8 +119,8 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
   const wheelView = node('section', 'spin-wheel__play');
   const intro = node('div', 'spin-wheel__intro');
   intro.append(node('h2', '', 'Make it your lucky day.'));
-  const { dial, rotor, pointer } = createDial();
-  const stage = node('div', 'spin-wheel__stage'); stage.append(dial);
+  let wheel;
+  const stage = node('div', 'spin-wheel__stage');
   const actions = node('div', 'spin-wheel__actions');
   const statusRow = node('div', 'spin-wheel__status');
   const availability = node('p', 'spin-wheel__availability');
@@ -137,7 +139,7 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
   const list = node('ul', 'spin-wheel__prize-list');
   for (const prize of SPIN_PRIZES) {
     const row = node('li'); row.dataset.currency = prize.currency;
-    const image = node('img'); image.src = coinPath(prize.currency); image.alt = ''; image.width = image.height = 40;
+    const image = node('img'); image.loading = 'lazy'; image.src = coinPath(prize.currency); image.alt = ''; image.width = image.height = 40;
     const copy = node('div'); copy.append(node('strong', '', new Intl.NumberFormat('en-US').format(prize.amount / (prize.currency === 'SC' ? 100 : 1))), node('span', '', prize.name));
     row.append(image, copy, node('span', 'spin-wheel__chance', '12.5%'));
     list.append(row);
@@ -174,7 +176,7 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
     const row = node('div', 'wallet-currency-row');
     const button = node('button', 'wallet-currency-option');
     button.type = 'button'; button.id = `spin-win-wallet-select-${code}`;
-    const coin = node('img'); coin.src = coinPath(code); coin.alt = ''; coin.width = coin.height = 18;
+    const coin = node('img'); coin.loading = 'lazy'; coin.src = coinPath(code); coin.alt = ''; coin.width = coin.height = 18;
     const name = node('span', 'wallet-currency-name');
     const amount = node('strong', 'wallet-currency-amount');
     button.append(coin, name, amount); row.append(button); winWalletPanel.append(row);
@@ -324,9 +326,9 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
     }
     if (spinning) return;
     const lastIndex = SPIN_PRIZES.findIndex(prize => prize.id === status.last?.sourceId);
-    if (lastIndex >= 0) {
+    if (lastIndex >= 0 && wheel) {
       angle = (360 - lastIndex * 45) % 360;
-      rotor.style.transform = `rotate(${angle}deg)`;
+      wheel.rotor.style.transform = `rotate(${angle}deg)`;
     }
     availability.textContent = status.available ? `${status.spinsAvailable} ${status.spinsAvailable === 1 ? 'spin' : 'spins'} left` : 'No spins left';
     availability.setAttribute('aria-label', status.available ? `${availableLabel} available` : `No spins left. Next free spin in ${spinCountdown(status.remaining)}`);
@@ -349,7 +351,7 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
   function showResult(prize, transactionId) {
     if (!dialog.open || winDialog.open) return;
     resultView.dataset.currency = prize.currency;
-    resultCoin.src = coinPath(prize.currency);
+    resultCoin.src = coinPath(prize.currency, true);
     resultAmount.textContent = new Intl.NumberFormat('en-US').format(prize.amount / (prize.currency === 'SC' ? 100 : 1));
     resultCurrency.textContent = prize.name;
     const snapshot = account.getSnapshot();
@@ -385,7 +387,7 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
       tickSegment = segment;
       tone(660, .025, .02);
       pointerAnimation?.cancel();
-      pointerAnimation = pointer.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-17deg)', offset: .3 }, { transform: 'rotate(0deg)' }], { duration: 140, easing: 'ease-out' });
+      pointerAnimation = wheel.pointer.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-17deg)', offset: .3 }, { transform: 'rotate(0deg)' }], { duration: 140, easing: 'ease-out' });
     }
     ticking = requestAnimationFrame(tick);
   }
@@ -398,7 +400,7 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
     spin.textContent = 'Spinning…'; availability.textContent = 'A little luck is on its way'; message.textContent = '';
     availability.setAttribute('aria-label', 'Spinning the wheel'); availability.dataset.ready = 'false';
     dialog.dataset.spinning = 'true';
-    delete dial.dataset.landed;
+    delete wheel.dial.dataset.landed;
     try {
       const result = await account.spinWheel();
       if (!result.ok) { message.textContent = result.reason; return; }
@@ -415,15 +417,15 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
         const frames = Array.from({ length: 121 }, (_, index) => ({
           offset: index / 120, transform: `rotate(${angle + (target - angle) * spinProgress(index / 120)}deg)`,
         }));
-        animation = rotor.animate(frames, { duration: reduced() ? 150 : spinDuration, easing: 'linear', fill: 'forwards' });
+      animation = wheel.rotor.animate(frames, { duration: reduced() ? 150 : spinDuration, easing: 'linear', fill: 'forwards' });
         if (!reduced()) tick();
         await animation.finished.catch(() => {});
       }
       if (!stillOpen()) return;
-      angle = target % 360; rotor.style.transform = `rotate(${angle}deg)`;
+      angle = target % 360; wheel.rotor.style.transform = `rotate(${angle}deg)`;
       animation?.cancel(); animation = null;
       stopTicks();
-      dial.dataset.landed = 'true';
+      wheel.dial.dataset.landed = 'true';
       if (stillOpen()) {
         tone(1047, .35, .045);
         if (!reduced()) await new Promise(resolve => setTimeout(resolve, 220));
@@ -480,6 +482,10 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
       if (dialog.open || document.querySelector('dialog[open]')) return;
       opener = returnFocusTo;
       dialogSession++;
+      if (!wheel) {
+        wheel = createDial();
+        stage.append(wheel.dial);
+      }
       view('wheel');
       message.textContent = ''; dialog.showModal();
       if (pendingWin?.playerId === account.getSnapshot().playerId) showResult(pendingWin.prize, pendingWin.transactionId);

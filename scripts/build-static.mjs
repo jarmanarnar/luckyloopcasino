@@ -10,7 +10,7 @@ function attribute(tag, name) {
   return tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`, 'i'))?.[1];
 }
 
-async function bundleIndexStyles(html, source, output) {
+export async function bundleIndexStyles(html, source, output) {
   const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head\s*>/i)?.[1] || '';
   const parts = [], links = [], inline = new Map();
   for (const match of head.matchAll(/<link\b[^>]*>|<style\b[^>]*>[\s\S]*?<\/style\s*>/gi)) {
@@ -28,11 +28,11 @@ async function bundleIndexStyles(html, source, output) {
     parts.push(`@import ${JSON.stringify(`./${href}`)}${media ? ` ${media}` : ''};`);
     links.push(tag);
   }
-  if (links.length < 2) return { html, stylesheets: 0, bytes: 0 };
+  if (links.length < 2) return { html, stylesheets: 0, bytes: 0, inputs: [] };
   const result = await build({
     absWorkingDir: source,
     stdin: { contents: parts.join('\n'), loader: 'css', resolveDir: source, sourcefile: 'index-styles.css' },
-    outfile: path.join(output, 'app-styles.css'), bundle: true, minify: true,
+    outfile: path.join(output, 'app-styles.css'), bundle: true, minify: true, write: false,
     target: browserTargets, metafile: true, logLevel: 'silent',
     plugins: [{
       name: 'preserve-public-style-assets',
@@ -53,12 +53,40 @@ async function bundleIndexStyles(html, source, output) {
   // Repeating them in the bundle preserves their original place in the full cascade.
   const applicationStyles = links.some(tag => /\bdata-app-styles\b/i.test(tag));
   const bundleLink = applicationStyles
-    ? `<link rel="stylesheet" href="app-styles.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">`
+    ? `<link rel="stylesheet" href="app-styles.css" fetchpriority="high" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">`
     : '<link rel="stylesheet" href="app-styles.css">';
   for (const [index, tag] of links.entries()) {
     html = html.replace(tag, index === links.length - 1 ? bundleLink : '');
   }
-  return { html, stylesheets: links.length, bytes: Object.values(result.metafile.outputs)[0].bytes };
+  return {
+    html, stylesheets: links.length, bytes: result.outputFiles[0].contents.length,
+    file: result.outputFiles[0], inputs: Object.keys(result.metafile.inputs).filter(name => !name.startsWith('inline-style:')),
+  };
+}
+
+export async function bundleApplication(source, output) {
+  const result = await build({
+    absWorkingDir: source, entryPoints: ['bootstrap.js'], outdir: output, chunkNames: 'lazy-[name]-[hash]',
+    bundle: true, splitting: true, format: 'esm', platform: 'browser', write: false,
+    target: browserTargets, minify: true, metafile: true, logLevel: 'silent', legalComments: 'inline',
+  });
+  const inputs = Object.values(result.metafile.inputs);
+  const entry = Object.entries(result.metafile.outputs).find(([, module]) => module.entryPoint === 'app.js');
+  return {
+    files: result.outputFiles,
+    inputs: Object.keys(result.metafile.inputs),
+    appChunk: entry && path.basename(entry[0]),
+    stats: {
+      modules: inputs.length,
+      sourceBytes: inputs.reduce((total, input) => total + input.bytes, 0),
+      bytes: result.outputFiles.reduce((total, file) => total + file.contents.length, 0),
+    },
+  };
+}
+
+export function preloadApplication(html, chunk) {
+  if (!chunk) return html;
+  return html.replace('</head>', `  <link rel="modulepreload" href="${chunk}">\n</head>`);
 }
 
 export async function buildStatic(rootDirectory, version) {
@@ -82,19 +110,10 @@ export async function buildStatic(rootDirectory, version) {
   await cp(source, output, { recursive: true });
   let applicationBundle, applicationChunk;
   if (files.includes('bootstrap.js')) {
-    const result = await build({
-      absWorkingDir: source, entryPoints: ['bootstrap.js'], outdir: output, chunkNames: 'lazy-[name]-[hash]',
-      bundle: true, splitting: true, format: 'esm', platform: 'browser',
-      target: browserTargets, minify: true, metafile: true, logLevel: 'silent', legalComments: 'inline',
-    });
-    const outputs = Object.entries(result.metafile.outputs);
-    const appEntry = outputs.find(([, module]) => module.entryPoint === 'app.js');
-    applicationChunk = appEntry && path.basename(appEntry[0]);
-    applicationBundle = {
-      modules: Object.keys(result.metafile.inputs).length,
-      sourceBytes: Object.values(result.metafile.inputs).reduce((total, input) => total + input.bytes, 0),
-      bytes: outputs.reduce((sum, [, module]) => sum + module.bytes, 0),
-    };
+    const result = await bundleApplication(source, output);
+    await Promise.all(result.files.map(file => writeFile(file.path, file.contents)));
+    applicationChunk = result.appChunk;
+    applicationBundle = result.stats;
   }
   if (files.includes('sw.js')) {
     const worker = await readFile(path.join(source, 'sw.js'), 'utf8');
@@ -106,6 +125,7 @@ export async function buildStatic(rootDirectory, version) {
     if (!/<meta\s+charset=["']utf-8["'][^>]*>/i.test(html)) throw new Error(`Missing UTF-8 charset in ${file}`);
     if (file === 'index.html') {
       const result = await bundleIndexStyles(html, source, output);
+      if (result.file) await writeFile(result.file.path, result.file.contents);
       html = result.html;
       styleBundle = { stylesheets: result.stylesheets, bytes: result.bytes };
     }
@@ -114,7 +134,7 @@ export async function buildStatic(rootDirectory, version) {
     html = html.replace(/((?:src|href)=["'])([^"':?]+\.(?:js|css))(["'])/g,
       (_, start, url, end) => `${start}${url}?v=${version}${end}`);
     if (file === 'index.html' && applicationChunk) {
-      html = html.replace('</head>', `  <link rel="modulepreload" href="${applicationChunk}">\n</head>`);
+      html = preloadApplication(html, applicationChunk);
     }
     await writeFile(path.join(output, file), html);
   }

@@ -17,6 +17,7 @@ function coin(code, size = 32) {
   return img;
 }
 function renderPackages(list, headingTag) {
+  if (list.firstElementChild) return;
   for (const packageInfo of STORE_PACKAGES) {
     const card = node('li', 'store-package');
     card.dataset.packageId = packageInfo.id;
@@ -56,9 +57,6 @@ export function initStoreView({ router, account, auth, verifyPhone } = {}) {
   const dialogList = document.querySelector('#store-dialog-packages');
   if (![view, pageList, storeDialog, dialogList].every(Boolean)) return;
 
-  renderPackages(pageList, 'h2');
-  renderPackages(dialogList, 'h3');
-
   function buyPackage(event) {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest('[data-package]');
@@ -82,6 +80,7 @@ export function initStoreView({ router, account, auth, verifyPhone } = {}) {
   function openStore() {
     return auth.require(() => {
       if (document.querySelector('dialog[open]')) return;
+      renderPackages(dialogList, 'h3');
       storeDialog.showModal();
       storeDialog.scrollTop = 0;
     });
@@ -93,6 +92,7 @@ export function initStoreView({ router, account, auth, verifyPhone } = {}) {
     storeDialog.close();
     view.hidden = route.type !== 'store';
     if (!view.hidden) {
+      renderPackages(pageList, 'h2');
       document.body.dataset.page = 'store';
       document.title = 'Store · COP COIN';
       if (meta.source === 'navigate' && meta.focus !== false) view.querySelector('h1').focus({ preventScroll: true });

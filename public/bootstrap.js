@@ -1,28 +1,20 @@
-import { waitForAppStyles } from './app-readiness.js';
+import { prepareFirstScreen, waitForAppStyles } from './app-readiness.js';
 import { initLogoLoader } from './logo-loader.js';
 
 export async function bootApplication({ document: doc = document, window: scope = window,
-  load = () => import('./app.js'), createLogo = initLogoLoader } = {}) {
+  load = () => import('./app.js'), createLogo = initLogoLoader, splashVisible } = {}) {
   const logo = createLogo({ document: doc, window: scope });
-  const header = doc.querySelector('.top-bar');
   try {
-    const styles = waitForAppStyles(doc).then(() => {
-      // Expose the brand once styled, while account and private routes are resolved.
-      if (doc.body.dataset.appState !== 'loading') return;
-      header.inert = true;
-      doc.body.dataset.shellReady = '';
-    });
-    const [application] = await Promise.all([load(), styles]);
+    const [application] = await Promise.all([load(), waitForAppStyles(doc)]);
     const router = await application.initApplication();
     router.prepareLayout();
     router.restoreInitialScroll();
+    await Promise.all([splashVisible, prepareFirstScreen(router.prepareInitialArtwork, doc, scope)]);
     doc.body.dataset.appState = 'ready';
     doc.querySelector('#app-loader').hidden = true;
-    doc.querySelector('#app-load-retry').hidden = true;
-    header.inert = false;
     delete doc.body.dataset.appStarting;
+    doc.dispatchEvent(new Event('loop:app-ready'));
   } finally {
-    delete doc.body.dataset.shellReady;
     logo.stop();
   }
 }

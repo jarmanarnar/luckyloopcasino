@@ -7,7 +7,7 @@ import { resizeHeroCarousel } from '../public/hero-resize.js';
 const source = (await readFile(new URL('../public/hero-carousel.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '').replace('export function initHeroCarousel', 'function initHeroCarousel');
 
-function heroPage({ reduced = false, intersection = true, starting = false, welcomeGuest = false, nolimitMember = false, signedIn = false, nativeScrollLeft = 0 } = {}) {
+function heroPage({ reduced = false, intersection = true, starting = false, welcomeGuest = false, nolimitMember = false, signedIn = false, nativeScrollLeft = 0, bannerColumns } = {}) {
   const calls = [], timers = new Map(), mutations = [], intersections = [], animations = [], providerCalls = [];
   const accountListeners = new Set();
   let authenticated = signedIn;
@@ -20,7 +20,7 @@ function heroPage({ reduced = false, intersection = true, starting = false, welc
     replaceChildren() { for (const child of this.children) child.parent = null; this.children = []; }
     setAttribute(name, value) { this.attributes.set(name, value); }
     getAttribute(name) { return this.attributes.get(name) ?? null; }
-    querySelector(selector) { return selector === 'img[data-banner-src]' ? this.children.find(node => node.dataset.bannerSrc) : null; }
+    querySelector(selector) { return selector === '.hero-banner__art' ? this.children.find(node => node.className === 'hero-banner__art') : null; }
     addEventListener(type, callback) {
       if (!this.listeners.has(type)) this.listeners.set(type, []);
       this.listeners.get(type).push(callback);
@@ -64,6 +64,7 @@ function heroPage({ reduced = false, intersection = true, starting = false, welc
     'hero-status', 'hero-controls', 'catalog-categories', 'catalog-shelves'];
   const nodes = Object.fromEntries(ids.map(id => [id, new Node()]));
   nodes['hero-viewport'].scrollLeft = nativeScrollLeft;
+  nodes['hero-viewport'].getBoundingClientRect = () => ({ left: 24, right: 1044, top: 72, bottom: 328, width: 1020, height: 256 });
   const root = nodes['hero-carousel'];
   root.append(nodes['hero-viewport'], nodes['hero-controls']);
   nodes['hero-viewport'].append(nodes['hero-track']);
@@ -92,6 +93,17 @@ function heroPage({ reduced = false, intersection = true, starting = false, welc
     slides.unshift(welcome);
   }
   nodes['hero-track'].append(...slides);
+  if (bannerColumns) {
+    nodes['hero-viewport'].clientWidth = bannerColumns * 340;
+    slides.forEach((slide, index) => {
+      slide.offsetWidth = 340;
+      const art = new Node();
+      art.className = 'hero-banner__art';
+      art.dataset.bannerSrc = `banner-${index}.webp`;
+      art.dataset.bannerSrcset = `small-${index}.webp 1x, large-${index}.webp 2x`;
+      slide.append(art);
+    });
+  }
   nodes['hero-track'].querySelectorAll = selector => { assert.equal(selector, '.hero-carousel__slide'); return slides; };
   const firstShelf = new Node();
   nodes['catalog-shelves'].querySelector = selector => { assert.equal(selector, '.game-shelf'); return firstShelf; };
@@ -132,6 +144,7 @@ function heroPage({ reduced = false, intersection = true, starting = false, welc
   };
   const motion = new Node(); motion.matches = reduced;
   const window = new Node();
+  Object.assign(window, { innerWidth: 1200, innerHeight: 900 });
   window.matchMedia = query => { assert.equal(query, '(prefers-reduced-motion: reduce)'); return motion; };
   window.performance = { now: () => now };
   window.setTimeout = (callback, duration) => { const id = ++timerId; timers.set(id, { callback, duration, due: now + duration }); return id; };
@@ -171,9 +184,9 @@ function heroPage({ reduced = false, intersection = true, starting = false, welc
   const context = { document, window, Element: Node, MutationObserver, IntersectionObserver,
     catalog, resizeHeroCarousel,
     EmblaCarousel(viewport, options) { factories++; assert.equal(viewport, nodes['hero-viewport']); activeSlides = [...(options.slides || slides)]; calls.push({ action: 'init', options, nativeScrollLeft: viewport.scrollLeft, ready: root.dataset.ready }); return api; } };
-  vm.runInNewContext(`${source}\ninitHeroCarousel(catalog);`, context);
+  const hero = vm.runInNewContext(`${source}\ninitHeroCarousel(catalog);`, context);
   return {
-    nodes, slides, calls, timers, api, document, firstShelf, categoryButtons, motion, window, mutations, intersections, animations, context, providerCalls,
+    hero, nodes, slides, calls, timers, api, document, firstShelf, categoryButtons, motion, window, mutations, intersections, animations, context, providerCalls,
     get factories() { return factories; }, get provider() { return provider; }, get category() { return category; },
     get accountSubscriptionCount() { return accountListeners.size; },
     setSignedIn(value) { authenticated = value; for (const listener of accountListeners) listener(); },
@@ -198,6 +211,75 @@ test('banner autoplay waits until the loader and first revealed paint finish', (
   delete page.document.body.dataset.appStarting; page.mutations[0].callback();
   assert.equal(page.timers.size, 1);
   assert.equal([...page.timers.values()][0].duration, 6000);
+});
+
+test('initial banner requests match the restored visible lane and resolve a responsive source', async () => {
+  for (const columns of [1, 2, 3]) {
+    const page = heroPage({ starting: true, bannerColumns: columns });
+    const images = page.slides.map(slide => slide.children.at(-1));
+    assert.ok(images.every(image => !image.src), 'a hidden or offscreen carousel requests no banner art');
+    page.visible();
+    assert.ok(images.every(image => !image.src), 'the first intersection may precede scroll restoration');
+    await page.hero.prepareInitialArtwork();
+    assert.deepEqual(images.map(image => Boolean(image.src)), images.map((_, i) => i < columns));
+    assert.equal(images[0].srcset, 'small-0.webp 1x, large-0.webp 2x');
+    assert.equal(images[0].fetchPriority, 'high');
+    assert.equal(page.timers.size, 0, 'offscreen banners do not compete during startup');
+  }
+});
+
+test('the initial artwork gate awaits visible decodes, tolerates broken artwork and releases on abort', async () => {
+  const page = heroPage({ starting: true, bannerColumns: 2 });
+  const images = page.slides.map(slide => slide.children.at(-1));
+  const first = Promise.withResolvers(), second = Promise.withResolvers();
+  let settled = false;
+  images[0].decode = () => first.promise;
+  images[1].decode = () => second.promise;
+  images[2].decode = () => assert.fail('offscreen banner entered the startup gate');
+  const pending = page.hero.prepareInitialArtwork(new AbortController().signal).then(() => { settled = true; });
+  first.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(settled, false);
+  second.reject(new Error('missing artwork'));
+  await pending;
+  const controller = new AbortController();
+  images[0].decode = () => new Promise(() => {});
+  const slow = page.hero.prepareInitialArtwork(controller.signal);
+  controller.abort();
+  await slow;
+});
+
+test('a hidden hero or one above the restored scroll position enters no images into the startup gate', async () => {
+  const page = heroPage({ starting: true, bannerColumns: 2 });
+  const root = page.nodes['hero-carousel'], view = page.nodes['hero-viewport'];
+  root.hidden = true;
+  await page.hero.prepareInitialArtwork();
+  root.hidden = false;
+  page.visible();
+  view.getBoundingClientRect = () => ({ width: 340, height: 256, top: -800, bottom: -544, left: 0, right: 340 });
+  await page.hero.prepareInitialArtwork();
+  delete page.document.body.dataset.appStarting;
+  page.document.body.dataset.appState = 'ready';
+  page.mutations[0].callback();
+  assert.ok(page.slides.every(slide => !slide.children.at(-1).src));
+});
+
+test('autoplay warms only the next entering banner, and pauses cancel speculative requests', () => {
+  const page = heroPage({ bannerColumns: 2 });
+  const images = page.slides.map(slide => slide.children.at(-1));
+  page.visible();
+  const warmup = () => [...page.timers.values()].find(timer => timer.duration === 3000);
+  assert.ok(warmup());
+  assert.ok(!images[2].src && !images[3].src);
+  page.nodes['hero-carousel'].emit('pointerenter', { pointerType: 'mouse' });
+  assert.equal(page.timers.size, 0);
+  page.nodes['hero-carousel'].emit('pointerleave');
+  warmup().callback();
+  assert.equal(images[2].fetchPriority, 'low');
+  assert.equal(images[2].src, 'banner-2.webp');
+  assert.equal(images[3].src, undefined, 'the previous slide does not consume network bandwidth');
+  page.select(3);
+  assert.equal(images[3].src, 'banner-3.webp', 'manual selection requests the destination immediately');
 });
 
 test('initializes once, reveals controls, and labels the four promotions with one selected dot', () => {

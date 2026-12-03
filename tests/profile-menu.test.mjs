@@ -11,7 +11,7 @@ import { ALL_GAMES, GAMES } from '../public/catalog.js';
 const source = (await readFile(new URL('../public/profile-menu.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '').replace('export function initProfileMenu', 'function initProfileMenu');
 
-function profilePage({ preparePhoto = async () => 'test-photo', popupNavigation } = {}) {
+function profilePage({ preparePhoto = async () => 'test-photo', popupNavigation, auth } = {}) {
   let focused;
   class Node {
     constructor() { this.listeners = new Map(); this.attributes = new Map(); this.dataset = {}; this.open = false; this.hidden = false; }
@@ -21,12 +21,13 @@ function profilePage({ preparePhoto = async () => 'test-photo', popupNavigation 
     getAttribute(name) { return this.attributes.get(name); }
     querySelector(selector) { return nodes[selector]; }
     querySelectorAll(selector) { return selector === '[data-avatar]' ? choices : []; }
-    matches() { return false; }
+    matches(selector) { return selector === ':popover-open' && this.popoverOpen === true; }
     focus() { focused = this; }
     reportValidity() { return true; }
     showModal() { this.open = true; }
     close() { this.open = false; void this.fire('close'); }
-    showPopover() {}
+    showPopover() { this.popoverOpen = true; }
+    hidePopover() { this.popoverOpen = false; }
   }
   const selectors = ['#header-profile', '#profile-menu', '#profile-summary', '#profile-menu-status',
     '#profile-summary-title', '#profile-summary-overview', '.profile-summary__body', '.profile-summary__edit', '.profile-summary__close',
@@ -50,12 +51,37 @@ function profilePage({ preparePhoto = async () => 'test-photo', popupNavigation 
   };
   const document = { querySelector: selector => selector === 'dialog[open]' ? nodes['#profile-summary'].open ? nodes['#profile-summary'] : null : nodes[selector] };
   const router = { subscribe() {}, getRoute: () => ({ type: 'category', categoryId: 'fruit' }), navigate: route => navigations.push(route) };
-  const context = { GAMES, initPopoverMotion, requestDialogClose, document, window: { addEventListener() {} }, router, account, popupNavigation, getDiscoveredGameCount, createShelfIcon() {},
+  const context = { GAMES, initPopoverMotion, requestDialogClose, document, window: { addEventListener() {} }, router, account, auth, popupNavigation, getDiscoveredGameCount, createShelfIcon() {},
     prepareProfilePhoto: preparePhoto,
     renderProfileAvatar(element, profile) { element.textContent = profile.avatar; element.photo = profile.photo || null; } };
-  const api = vm.runInNewContext(`${source}\ninitProfileMenu({router, account, popupNavigation});`, context);
+  const api = vm.runInNewContext(`${source}\ninitProfileMenu({router, account, auth, popupNavigation});`, context);
   return { api, nodes, choices, snapshot, account, writes, navigations, subscribers, focused: () => focused };
 }
+
+test('a failed sign-out restores the profile menu error and focus unless another dialog has opened', async () => {
+  for (const otherDialog of [false, true]) {
+    const pending = Promise.withResolvers();
+    let calls = 0;
+    const page = profilePage({ auth: { logout() {
+      calls++;
+      page.nodes['#profile-menu'].hidePopover();
+      return pending.promise;
+    } } });
+    const menu = page.nodes['#profile-menu'], logout = page.nodes['[data-profile-action="logout"]'];
+    menu.showPopover();
+    const action = logout.fire('click');
+    assert.equal(logout.disabled, true);
+    await logout.fire('click');
+    assert.equal(calls, 1);
+    if (otherDialog) page.nodes['#profile-summary'].showModal();
+    pending.resolve({ ok: false, reason: 'Connection unavailable.' });
+    await action;
+    assert.equal(logout.disabled, false);
+    assert.equal(page.nodes['#profile-menu-status'].textContent, 'Connection unavailable.');
+    assert.equal(menu.matches(':popover-open'), !otherDialog);
+    assert.equal(page.focused(), otherDialog ? undefined : logout);
+  }
+});
 
 test('profile edit and cancel stay in the same popup without changing the account or route', async () => {
   const page = profilePage(), n = page.nodes;

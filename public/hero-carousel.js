@@ -39,6 +39,7 @@ export function initHeroCarousel({ account, openHome, openCategory, openProvider
   });
   const rotationDuration = 6000;
   let timer = null;
+  let nextArtTimer = null;
   let resizeTimer = null;
   let resizing = false;
   let remaining = rotationDuration;
@@ -104,6 +105,8 @@ export function initHeroCarousel({ account, openHome, openCategory, openProvider
   const unsubscribeAccount = account?.subscribe(syncAudience);
 
   function stopTimer() {
+    window.clearTimeout(nextArtTimer);
+    nextArtTimer = null;
     if (timer !== null) {
       window.clearTimeout(timer);
       timer = null;
@@ -145,7 +148,7 @@ export function initHeroCarousel({ account, openHome, openCategory, openProvider
 
   function scheduleRotation() {
     if (destroyed) return;
-    if (!root.hidden) loadBannerArt();
+    if (visible && !root.hidden && !document.hidden && !document.body.dataset.appStarting) loadBannerArt();
     if (progressIndex !== carousel.selectedScrollSnap() || progressReduced !== motionReduced()) resetProgress();
     if (!canRotate()) { stopTimer(); return; }
     // Observers and overlapping pause reasons must not restart the countdown.
@@ -154,6 +157,14 @@ export function initHeroCarousel({ account, openHome, openCategory, openProvider
     if (progressAnimation) {
       progressAnimation.currentTime = rotationDuration - remaining;
       progressAnimation.play();
+    }
+    const upcoming = bannerImage(carousel.selectedScrollSnap() + visibleSlideCount());
+    if (upcoming?.dataset.bannerSrc) {
+      // Give the first screen the connection before warming the next promotion.
+      nextArtTimer = window.setTimeout(() => {
+        nextArtTimer = null;
+        requestBanner(upcoming, 'low');
+      }, Math.max(0, remaining - rotationDuration / 2));
     }
     timer = window.setTimeout(() => {
       remaining = 0;
@@ -164,18 +175,50 @@ export function initHeroCarousel({ account, openHome, openCategory, openProvider
     }, remaining);
   }
 
+  function visibleSlideCount() {
+    const width = slides[carousel.selectedScrollSnap()].offsetWidth;
+    return width ? Math.max(1, Math.min(slides.length, Math.round(viewport.clientWidth / width))) : 1;
+  }
+
+  function bannerImage(index) {
+    return slides[index % slides.length].querySelector('.hero-banner__art');
+  }
+
+  function requestBanner(image, priority) {
+    if (!image?.dataset.bannerSrc) return;
+    image.loading = 'eager';
+    image.fetchPriority = priority;
+    if (image.dataset.bannerSrcset) image.srcset = image.dataset.bannerSrcset;
+    image.src = image.dataset.bannerSrc;
+    delete image.dataset.bannerSrc;
+  }
+
   function loadBannerArt() {
     const selected = carousel.selectedScrollSnap();
-    const near = new Set([selected, ...(carousel.slidesInView?.() || []),
-      (selected + 1) % slides.length, (selected + slides.length - 1) % slides.length]);
-    for (const index of near) {
-      const image = slides[index]?.querySelector('img[data-banner-src]');
-      if (!image) continue;
-      image.loading = 'eager';
-      image.fetchPriority = index === selected ? 'high' : 'low';
-      image.src = image.dataset.bannerSrc;
-      delete image.dataset.bannerSrc;
-    }
+    const images = Array.from({ length: visibleSlideCount() }, (_, offset) => bannerImage(selected + offset));
+    images.forEach((image, offset) => requestBanner(image, offset === 0 ? 'high' : 'auto'));
+    return images.filter(Boolean);
+  }
+
+  function prepareInitialArtwork(signal) {
+    if (destroyed || root.hidden || document.hidden || signal?.aborted) return;
+    const rect = viewport.getBoundingClientRect();
+    const top = document.querySelector('.top-bar')?.getBoundingClientRect().bottom || 0;
+    const nav = document.querySelector('#mobile-nav')?.getBoundingClientRect();
+    const bottom = nav?.height ? nav.top : window.innerHeight;
+    const onScreen = rect.width > 0 && rect.height > 0 && rect.bottom > top && rect.top < bottom &&
+      rect.right > 0 && rect.left < window.innerWidth;
+    // Scroll restoration may precede the carousel's first updated intersection.
+    if (visibilityObserver) visible = onScreen;
+    if (!onScreen) return;
+
+    const decoded = Promise.allSettled(loadBannerArt().map(image => image.decode?.()));
+    if (!signal) return decoded;
+    return new Promise(resolve => {
+      const finish = () => { signal.removeEventListener('abort', finish); resolve(); };
+      signal.addEventListener('abort', finish, { once: true });
+      decoded.then(finish);
+    });
   }
 
   function updateSelection() {
@@ -295,4 +338,5 @@ export function initHeroCarousel({ account, openHome, openCategory, openProvider
   updateSelection();
   controls.hidden = false;
   scheduleRotation();
+  return { prepareInitialArtwork };
 }

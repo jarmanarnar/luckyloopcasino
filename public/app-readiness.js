@@ -1,3 +1,21 @@
+export async function prepareFirstScreen(prepareArtwork, doc, scope) {
+  if (doc.hidden || !prepareArtwork) return;
+  const controller = new AbortController();
+  const stop = () => { if (doc.hidden) controller.abort(); };
+  doc.addEventListener('visibilitychange', stop);
+  const timer = scope.setTimeout(() => controller.abort(new DOMException('Initial artwork deadline', 'TimeoutError')), 2000);
+  try {
+    const interrupted = new Promise(resolve => controller.signal.addEventListener('abort', resolve, { once: true }));
+    await Promise.race([interrupted, prepareArtwork(controller.signal)]);
+  } catch {
+    // Missing artwork must not block access to the site.
+  } finally {
+    scope.clearTimeout(timer);
+    doc.removeEventListener('visibilitychange', stop);
+    controller.abort();
+  }
+}
+
 export function waitForAppStyles(doc) {
   const pending = new Set(doc.querySelectorAll('link[data-app-styles]'));
   if (!pending.size) return Promise.resolve();

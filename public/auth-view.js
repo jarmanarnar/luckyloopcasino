@@ -2,7 +2,7 @@ import { requestDialogClose } from './dialog-motion.js';
 
 import { createAuthRouter, requiresAccount } from './auth-routing.js';
 
-export function initAuthView({ account, router, popupNavigation } = {}) {
+export function initAuthView({ account, router, popupNavigation, runSessionChange = (_, operation) => operation() } = {}) {
   const dialog = document.querySelector('#auth-dialog');
   const form = document.querySelector('#auth-form');
   const email = document.querySelector('#auth-email');
@@ -65,8 +65,14 @@ export function initAuthView({ account, router, popupNavigation } = {}) {
     button.setAttribute('aria-busy', 'true');
     message(progress);
     try {
-      const result = await operation();
-      if (result.ok) finish();
+      const result = await runSessionChange(progress, async () => {
+        const outcome = await operation();
+        // Mount a requested page under the existing session loader. A callback
+        // may open another modal, so it must wait until the loader has closed.
+        if (outcome.ok && account.isSignedIn() && version === dialogVersion && pending?.route) finish();
+        return outcome;
+      });
+      if (result.ok && account.isSignedIn()) finish();
       else if (dialog.open && version === dialogVersion) message(result.reason || failureMessage, true);
     } catch {
       if (dialog.open && version === dialogVersion) message(failureMessage, true);
@@ -75,6 +81,8 @@ export function initAuthView({ account, router, popupNavigation } = {}) {
       button.removeAttribute('aria-busy');
       label.textContent = button === submit ? (mode === 'register' ? 'Register' : 'Login') : originalLabel;
       syncControls();
+      // A different tab may have signed in while this operation was pending.
+      if (dialog.open && account.isSignedIn()) finish();
     }
   }
   function resumeDemo(button) {
@@ -86,7 +94,7 @@ export function initAuthView({ account, router, popupNavigation } = {}) {
       accepted.focus();
       return;
     }
-    return authenticate(button, newDemo ? 'Creating account…' : 'Opening account…',
+    return authenticate(button, newDemo ? 'Creating account…' : 'Signing in…',
       () => account.resumeDemo({ createIfMissing: newDemo, accepted: accepted.checked === true }),
       'Your demo account could not be opened. Please try again.');
   }
@@ -117,30 +125,34 @@ export function initAuthView({ account, router, popupNavigation } = {}) {
   }
   function open(next = 'login', action = null) {
     if (account.isSignedIn()) { action?.(); return; }
+    show(next, action ? { action } : null);
+  }
+  function show(next, intent) {
     if (!dialog.open) {
       dialogVersion++;
       sessionStatus.textContent = '';
       opener = document.activeElement;
       completed = false;
-      pending = action;
+      pending = intent;
       for (const other of document.querySelectorAll('dialog[open]')) other.close();
       select(next);
       dialog.showModal();
       document.body.dataset.authDialog = 'open';
     } else {
-      if (action) pending = action;
+      if (intent) pending = intent;
       if (activeVersion === null) select(next, true);
     }
   }
-  const guardedRouter = createAuthRouter(router, account, route => open('login', () => router.navigate(route)));
+  const guardedRouter = createAuthRouter(router, account, route => show('login', { route }));
   function finish() {
     if (!dialog.open) return;
-    const action = pending;
+    const intent = pending;
     const localSuccess = activeVersion === dialogVersion;
     pending = null;
-    completed = activeVersion === null || localSuccess || Boolean(action);
+    completed = activeVersion === null || localSuccess || Boolean(intent);
     dialog.close();
-    if (action) action();
+    if (intent?.route) router.navigate(intent.route);
+    else if (intent?.action) intent.action();
     else if (localSuccess) {
       sessionStatus.textContent = 'Signed in.';
       document.dispatchEvent(new Event('loop:sign-in'));
@@ -171,7 +183,7 @@ export function initAuthView({ account, router, popupNavigation } = {}) {
     if (rewards && rewards.parentElement !== rewardsHost) {
       rewardsHost.insertBefore(rewards, next ? document.querySelector('#header-notifications') : rewardsHost.firstElementChild);
     }
-    if (next && !signedIn) queueMicrotask(finish);
+    if (next && !signedIn && activeVersion === null) queueMicrotask(finish);
     if (!next && signedIn) {
       sessionStatus.textContent = '';
       pending = null;
@@ -242,13 +254,14 @@ export function initAuthView({ account, router, popupNavigation } = {}) {
     event.preventDefault();
     if (activeVersion !== null || !form.reportValidity()) return;
     const registering = mode === 'register';
-    return authenticate(submit, registering ? 'Creating account…' : 'Logging in…',
+    return authenticate(submit, registering ? 'Creating account…' : 'Signing in…',
       () => registering
         ? account.register({ email: email.value, password: password.value, accepted: accepted.checked })
         : account.login({ email: email.value, password: password.value }),
       'Your account could not be saved. Please try again.');
   });
   return { router: guardedRouter, open,
+    logout: () => runSessionChange('Signing out…', () => account.logout()),
     require(action) { if (account.isSignedIn()) return action(); open('login', action); return false; },
   };
 }

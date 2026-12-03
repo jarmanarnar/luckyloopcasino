@@ -5,7 +5,10 @@ import vm from 'node:vm';
 import { bootApplication } from '../public/bootstrap.js';
 
 const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
-const entry = html.match(/<script>\s*(\/\/ This recovery path[\s\S]*?)<\/script>/)[1]
+const splashMarkup = html.match(/<div\b[^>]*\bid="app-loader"[^>]*>[\s\S]*?(?=<noscript>)/)[0];
+const loadingMessage = splashMarkup.match(/<p\b[^>]*\bid="app-load-status"[^>]*>([^<]+)<\/p>/)[1];
+const entry = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map(match => match[1]).find(script => script.includes("import('./bootstrap.js')"))
   .replace("import('./bootstrap.js')", 'loadBootstrap()');
 const deferred = () => {
   let resolve, reject;
@@ -26,15 +29,17 @@ function stylesheet({ state, cached = false } = {}) {
   };
 }
 
-function startup({ styles = [], bundle, application, account, hidden = false } = {}) {
+function startup({ styles = [], bundle, application, account, artwork, hidden = false } = {}) {
   const calls = [], timers = new Map();
   let id = 0;
-  const image = { dataset: { src: 'beacons.webp' }, hasAttribute() { return Boolean(this.src); }, addEventListener() {} };
-  const brand = { dataset: {}, querySelector: () => image };
-  const loader = { hidden: true }, retry = { hidden: true }, header = { inert: false }, status = {};
-  const nodes = { '#app-loader': loader, '#app-loader-brand': brand, '.top-bar': header,
-    '#app-load-status': status, '#app-load-retry': retry };
+  const brand = { dataset: {} };
+  const loader = { hidden: false }, status = { textContent: loadingMessage };
+  const nodes = { '#app-loader': loader, '#app-loader-brand': brand, '#app-load-status': status };
+  const events = new EventTarget();
   const doc = {
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+    dispatchEvent: events.dispatchEvent.bind(events),
     body: { dataset: { appState: 'loading', appStarting: 'true' } }, hidden,
     get fonts() { throw new Error('Fonts are not required to start the application'); },
     get images() { throw new Error('Startup must leave lazy image requests alone'); },
@@ -45,16 +50,16 @@ function startup({ styles = [], bundle, application, account, hidden = false } =
     },
   };
   const scope = {
-    location: { reload() { calls.push('reload'); } },
     console: { error() { calls.push('error'); } },
     setTimeout(fn, delay) { timers.set(++id, { fn, delay }); return id; },
     clearTimeout(id) { timers.delete(id); },
   };
   const router = {
+    prepareInitialArtwork: artwork,
     prepareLayout() { calls.push('layout'); },
     restoreInitialScroll() { calls.push('scroll'); },
   };
-  const module = { bootApplication: () => bootApplication({ document: doc, window: scope,
+  const module = { bootApplication: options => bootApplication({ ...options, document: doc, window: scope,
     load: () => application || Promise.resolve({ async initApplication() {
       calls.push('initialize');
       if (account) await account;
@@ -67,7 +72,14 @@ function startup({ styles = [], bundle, application, account, hidden = false } =
   }) };
   const ready = vm.runInNewContext(entry, { ...scope, document: doc,
     loadBootstrap: () => bundle ? bundle.then(() => module) : Promise.resolve(module) });
-  return { ready, calls, timers, image, loader, retry, header, status, dataset: doc.body.dataset,
+  return { ready, calls, timers, loader, status, document: doc, dataset: doc.body.dataset,
+    elapse(delay) {
+      for (const [timerId, timer] of [...timers]) {
+        if (timer.delay > delay) continue;
+        timers.delete(timerId);
+        timer.fn();
+      }
+    },
     fire(delay) {
       const found = [...timers].find(([, timer]) => timer.delay === delay);
       assert.ok(found, `expected a ${delay}ms timer`);
@@ -77,22 +89,77 @@ function startup({ styles = [], bundle, application, account, hidden = false } =
   };
 }
 
-test('fast startup skips splash art, font and image waits, and full-document layout polling', async () => {
+test('the startup splash contains one embedded beacon image and its status from the initial document', async () => {
+  const loaderTag = splashMarkup.match(/^<div\b[^>]*>/)[0];
+  const images = [...splashMarkup.matchAll(/<img\b[^>]*>/g)];
+  assert.equal(images.length, 1);
+  assert.doesNotMatch(loaderTag, /\shidden\b/);
+  assert.doesNotMatch(images[0][0], /\s(?:hidden\b|onload=)/i);
+  assert.doesNotMatch(html, /\.app-loader__image\s*\{[^}]*visibility\s*:\s*hidden/i);
+  assert.doesNotMatch(splashMarkup, /app-loader__fallback|>\s*COP COIN\s*<|<button\b/i);
+  assert.match(loadingMessage, /loading/i);
+  const encoded = images[0][0].match(/\bsrc="data:image\/webp;base64,([A-Za-z0-9+/=]+)"/)?.[1];
+  assert.ok(encoded, 'the splash must not wait for a separate image request');
+  const bytes = Buffer.from(encoded, 'base64');
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
+  assert.equal(bytes.readUInt32LE(4) + 8, bytes.length);
+  assert.deepEqual(bytes, await readFile(new URL('../public/assets/brand/cop-coin-beacons.webp', import.meta.url)));
+});
+
+test('a fast foreground startup initializes behind the splash and reveals the lobby after its minimum duration', async () => {
   const page = startup();
-  assert.match(html, /id="app-loader"[^>]*\bhidden/);
-  assert.doesNotMatch(html.match(/<img class="app-loader__image"[^>]*>/)[0], /\ssrc=/);
+  await settle();
+  assert.ok(page.calls.includes('initialize'));
+  assert.equal(page.dataset.appState, 'loading');
+  assert.equal(page.loader.hidden, false);
+  page.fire(650);
   await page.ready;
   assert.equal(page.dataset.appState, 'ready');
   assert.equal(page.dataset.appStarting, undefined);
   assert.equal(page.dataset.shellReady, undefined);
-  assert.equal(page.header.inert, false);
   assert.deepEqual(page.calls, ['logo-start', 'initialize', 'layout', 'scroll', 'logo-stop']);
   assert.equal(page.loader.hidden, true);
-  assert.equal(page.image.src, undefined);
   assert.equal(page.timers.size, 0);
 });
 
-test('the shell waits for styles and privacy-sensitive controls wait for account initialization', async () => {
+test('the first visible artwork starts behind the splash and is ready on reveal', async () => {
+  const artwork = deferred();
+  let started = false, notified = 0;
+  const page = startup({ artwork: () => { started = true; return artwork.promise; } });
+  page.document.addEventListener('loop:app-ready', () => { notified++; });
+  await settle();
+  assert.equal(started, true);
+  page.fire(650);
+  await settle();
+  assert.equal(notified, 0);
+  assert.equal(page.loader.hidden, false);
+  artwork.resolve();
+  await page.ready;
+  assert.equal(notified, 1);
+  assert.equal(page.loader.hidden, true);
+  assert.equal(page.timers.size, 0);
+});
+
+test('artwork cannot hold up startup past the deadline or after switching tabs', async () => {
+  for (const hide of [true, false]) {
+    let signal;
+    const page = startup({ artwork: value => { signal = value; return new Promise(() => {}); } });
+    await settle();
+    page.fire(650);
+    if (hide) {
+      page.document.hidden = true;
+      page.document.dispatchEvent(new Event('visibilitychange'));
+    } else page.fire(2000);
+    await page.ready;
+    assert.equal(signal.aborted, true);
+    assert.equal(signal.reason.name, hide ? 'AbortError' : 'TimeoutError');
+    assert.equal(page.loader.hidden, true);
+    assert.equal(page.timers.size, 0);
+  }
+});
+
+test('the full-screen splash stays up until styles and account initialization finish', async () => {
   const cached = stylesheet({ cached: true }), pending = stylesheet(), account = deferred();
   const page = startup({ styles: [cached, pending], account: account.promise });
   await settle();
@@ -100,44 +167,41 @@ test('the shell waits for styles and privacy-sensitive controls wait for account
   assert.equal(page.dataset.shellReady, undefined);
   assert.equal(cached.listening, 0);
   assert.equal(cached.media, 'all');
+  page.fire(650);
+  assert.equal(page.loader.hidden, false);
   pending.emit('load');
   await settle();
   assert.equal(pending.listening, 0);
-  assert.equal(page.dataset.shellReady, '');
-  assert.equal(page.header.inert, true);
+  assert.equal(page.dataset.shellReady, undefined);
   assert.equal(page.dataset.appState, 'loading');
-  page.fire(250);
   assert.equal(page.loader.hidden, false);
-  assert.equal(page.image.src, 'beacons.webp');
   account.resolve();
   await page.ready;
-  assert.equal(page.header.inert, false);
   assert.equal(page.loader.hidden, true);
   assert.equal(page.dataset.appState, 'ready');
   assert.equal(page.timers.size, 0);
 });
 
-test('the same slow-load clock spans module download and account initialization', async () => {
+test('slow module downloads and account initialization keep the same startup splash', async () => {
   const bundle = deferred(), account = deferred();
   const page = startup({ bundle: bundle.promise, account: account.promise });
-  page.fire(250);
+  page.elapse(30_000);
   assert.equal(page.loader.hidden, false);
-  assert.equal(page.image.src, 'beacons.webp');
+  assert.equal(page.status.textContent, loadingMessage);
+  assert.equal(page.dataset.appState, 'loading');
   bundle.resolve();
   await settle();
-  page.fire(15_000);
-  assert.match(page.status.textContent, /Taking longer than usual/);
-  assert.equal(page.retry.hidden, false);
-  page.retry.onclick();
-  assert.equal(page.calls.at(-1), 'reload');
+  page.elapse(30_000);
+  assert.equal(page.loader.hidden, false);
+  assert.equal(page.status.textContent, loadingMessage);
+  assert.equal(page.dataset.appState, 'loading');
   account.resolve();
   await page.ready;
-  assert.equal(page.retry.hidden, true);
   assert.equal(page.dataset.appState, 'ready');
   assert.equal(page.loader.hidden, true);
 });
 
-test('failed bootstrap download or account initialization immediately displays a working retry', async () => {
+test('failed bootstrap download or account initialization shows an error in the existing splash', async () => {
   for (const kind of ['bundle', 'account']) {
     const problem = deferred();
     const page = startup({ [kind]: problem.promise });
@@ -146,15 +210,12 @@ test('failed bootstrap download or account initialization immediately displays a
     await page.ready;
     assert.equal(page.loader.hidden, false);
     assert.equal(page.dataset.appState, 'error');
-    assert.equal(page.retry.hidden, false);
-    assert.match(page.status.textContent, /Unable to load/);
-    page.retry.onclick();
-    assert.equal(page.calls.at(-1), 'reload');
+    assert.match(page.status.textContent, /unable to load|could not load|couldn.t load/i);
     assert.equal(page.timers.size, 0);
   }
 });
 
-test('early and late stylesheet failures show retry before an unstyled page is initialized', async () => {
+test('early and late stylesheet failures show an error before an unstyled page is initialized', async () => {
   for (const early of [true, false]) {
     const failed = stylesheet({ state: early ? 'error' : undefined }), pending = stylesheet();
     const page = startup({ styles: [failed, pending] });
@@ -164,15 +225,15 @@ test('early and late stylesheet failures show retry before an unstyled page is i
     assert.equal(page.dataset.appState, 'error');
     assert.equal(page.calls.includes('initialize'), false);
     assert.equal(pending.listening, 0);
-    assert.equal(page.retry.hidden, false);
+    assert.equal(page.loader.hidden, false);
+    assert.match(page.status.textContent, /unable to load|could not load|couldn.t load/i);
   }
 });
 
-test('a background tab finishes without waiting on animation frames', async () => {
+test('a background tab finishes without waiting for the foreground splash duration', async () => {
   const page = startup({ hidden: true });
   await page.ready;
   assert.equal(page.dataset.appState, 'ready');
   assert.equal(page.dataset.appStarting, undefined);
   assert.equal(page.timers.size, 0);
 });
-

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
-import { registerPwa } from '../public/pwa.js';
+import { registerPwa, schedulePwa } from '../public/pwa.js';
 
 const root = new URL('../public/', import.meta.url);
 const workerSource = await readFile(new URL('sw.js', root), 'utf8');
@@ -39,6 +39,34 @@ test('Registration is scoped, bypasses stale worker caches and fails without blo
   assert.equal(calls[0][1].updateViaCache, 'none');
   win.navigator.serviceWorker.register = async () => { throw new Error('Unavailable'); };
   assert.equal(await registerPwa(win), null);
+});
+
+test('offline installation waits for the visible app and document load in either order', () => {
+  function page(readyState, appState) {
+    let installs = 0;
+    const doc = Object.assign(new EventTarget(), { readyState, body: { dataset: { appState } } });
+    const win = Object.assign(new EventTarget(), {
+      document: doc, isSecureContext: true, navigator: { serviceWorker: { register() { installs++; } } }
+    });
+    schedulePwa(win);
+    return {
+      get installs() { return installs; },
+      reveal() { doc.body.dataset.appState = 'ready'; doc.dispatchEvent(new Event('loop:app-ready')); },
+      load() { doc.readyState = 'complete'; win.dispatchEvent(new Event('load')); },
+    };
+  }
+  const beforeLoad = page('interactive', 'loading');
+  beforeLoad.reveal();
+  assert.equal(beforeLoad.installs, 0);
+  beforeLoad.load();
+  assert.equal(beforeLoad.installs, 1);
+  const afterLoad = page('complete', 'loading');
+  assert.equal(afterLoad.installs, 0);
+  afterLoad.reveal();
+  afterLoad.reveal();
+  assert.equal(afterLoad.installs, 1);
+  assert.equal(page('complete', 'ready').installs, 1);
+  assert.equal(page('complete', undefined).installs, 1);
 });
 
 function worker() {

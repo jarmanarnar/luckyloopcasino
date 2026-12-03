@@ -9,10 +9,12 @@ const source = (await readFile(new URL('../public/store-view.js', import.meta.ur
   .replace(/^import .*;\r?\n/gm, '')
   .replace('export function initStoreView', 'function initStoreView');
 
-function storePage({ signedIn = true } = {}) {
+function storePage({ signedIn = true, route = { type: 'provider', providerId: 'netent' } } = {}) {
   const navigation = [], pending = [], subscribers = [];
   class Node {
-    constructor(id) { this.id = id; this.open = false; this.attributes = new Map(); }
+    constructor(id) { this.id = id; this.open = false; this.attributes = new Map(); this.children = []; this.dataset = {}; }
+    get firstElementChild() { return this.children[0] || null; }
+    append(...children) { this.children.push(...children); }
     addEventListener() {}
     setAttribute(name, value) { this.attributes.set(name, value); }
     showModal() { this.open = true; }
@@ -21,7 +23,6 @@ function storePage({ signedIn = true } = {}) {
   const nodes = Object.fromEntries(['store-view', 'store-packages', 'store-dialog', 'store-dialog-packages',
     'menu-buy', 'wallet-add', 'mobile-nav-store', 'other-dialog'].map(id => [id, new Node(id)]));
   const entries = ['menu-buy', 'wallet-add', 'mobile-nav-store'].map(id => nodes[id]);
-  const route = { type: 'provider', providerId: 'netent' };
   const router = {
     getRoute: () => route,
     subscribe() {},
@@ -30,9 +31,10 @@ function storePage({ signedIn = true } = {}) {
   const account = { isSignedIn: () => signedIn, subscribe(fn) { subscribers.push(fn); } };
   const auth = { require(action) { if (signedIn) action(); else pending.push(action); } };
   const context = { requestDialogClose,
-    STORE_PACKAGES: [], router, account, auth,
+    ...packages, router, account, auth,
     document: {
       body: { dataset: {} },
+      createElement: tag => new Node(tag),
       querySelector(selector) {
         if (selector === 'dialog[open]') return [nodes['store-dialog'], nodes['other-dialog']].find(node => node.open);
         return nodes[selector.slice(1)];
@@ -78,7 +80,12 @@ test('Package rows expose full accessible amounts, real discounts and no empty f
 
 test('Store opens the shared popup without navigating away from the current page', () => {
   const page = storePage();
+  const offers = page.nodes['store-dialog-packages'];
+  assert.equal(offers.children.length, 0);
+  assert.equal(page.nodes['store-packages'].children.length, 0);
   page.store.openStore();
+  assert.equal(offers.children.length, packages.STORE_PACKAGES.length);
+  assert.equal(page.nodes['store-packages'].children.length, 0);
   assert.equal(page.nodes['store-dialog'].open, true);
   assert.equal(page.nodes['store-view'].hidden, true);
   assert.deepEqual(page.navigation, []);
@@ -87,6 +94,8 @@ test('Store opens the shared popup without navigating away from the current page
     assert.equal(entry.attributes.get('aria-haspopup'), 'dialog');
   }
   page.nodes['store-dialog'].close();
+  page.store.openStore();
+  assert.equal(offers.children.length, packages.STORE_PACKAGES.length);
   assert.deepEqual(page.navigation, [], 'dismissal preserves the underlying route and history');
 });
 
@@ -102,4 +111,11 @@ test('Store waits for login and does not open over another dialog', () => {
   page.store.openStore();
   assert.equal(page.nodes['store-dialog'].open, false);
   assert.deepEqual(page.navigation, []);
+});
+
+test('a direct store route builds its visible offers before the first paint', () => {
+  const page = storePage({ route: { type: 'store' } });
+  assert.equal(page.nodes['store-view'].hidden, false);
+  assert.equal(page.nodes['store-packages'].children.length, packages.STORE_PACKAGES.length);
+  assert.equal(page.nodes['store-dialog-packages'].children.length, 0);
 });

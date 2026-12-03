@@ -33,7 +33,7 @@ test('Show more keeps original cards, announces each batch, and preserves keyboa
   };
   const records = Array.from({ length: 72 }, (_, i) => ({ id: String(i), title: 'Game ' + i }));
   const route = { type: 'search', query: '' };
-  let limit, modelReads = 0, columns = 4;
+  let limit, modelReads = 0, columns = 4, artworkRequest;
   const priority = new Map();
   const router = { getRoute: () => route, getCatalogLimit: () => limit, saveCatalogLimit(value) { limit = value; }, subscribe() {} };
   const context = {
@@ -46,11 +46,25 @@ test('Show more keeps original cards, announces each batch, and preserves keyboa
       priority.set(game.id, options.eager);
       return new Element();
     },
+    waitForVisibleCardArtwork(root, options) { artworkRequest = { root, options }; },
     enhanceCatalogSelect: () => ({ refresh() {}, close() {} }),
     ResizeObserver: class { observe() {} },
-    window: { scrollY: 0, matchMedia: () => ({}), clearTimeout() {}, getComputedStyle: () => ({ getPropertyValue: () => String(columns) }) },
+    window: { innerWidth: 390, innerHeight: 844, scrollY: 0, matchMedia: () => ({}), clearTimeout() {}, getComputedStyle: () => ({ getPropertyValue: () => String(columns) }) },
   };
-  vm.runInNewContext(source + '\ninitCatalogView({ router });', context);
+  const catalog = vm.runInNewContext(source + '\ninitCatalogView({ router });', context);
+  const signal = new AbortController().signal;
+  document.querySelector('.top-bar').getBoundingClientRect = () => ({ bottom: 64 });
+  document.querySelector('#mobile-nav').getBoundingClientRect = () => ({ top: 781, height: 63 });
+  catalog.prepareInitialArtwork(signal);
+  assert.equal(artworkRequest.root, document.querySelector('#lobby-view'));
+  assert.deepEqual({ ...artworkRequest.options.bounds }, { left: 0, right: 390, top: 64, bottom: 781 });
+  assert.equal(artworkRequest.options.signal, signal);
+  assert.equal(artworkRequest.options.timeoutMs, 1500);
+  document.hidden = true;
+  artworkRequest = null;
+  catalog.prepareInitialArtwork(signal);
+  assert.equal(artworkRequest, null);
+  document.hidden = false;
   const shelves = elements.get('#catalog-shelves');
   const track = shelves.firstElementChild.firstElementChild;
   const count = elements.get('#catalog-count');

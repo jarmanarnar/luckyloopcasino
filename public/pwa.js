@@ -14,7 +14,19 @@ export async function registerPwa(win = window) {
   }
 }
 
-if (typeof window !== 'undefined') {
-  if (document.readyState === 'complete') void registerPwa();
-  else window.addEventListener('load', () => { void registerPwa(); }, { once: true });
+export function schedulePwa(win = window) {
+  const doc = win.document;
+  function afterLoad() {
+    const appState = doc.body?.dataset.appState;
+    // Installing the offline cache downloads icons. Give the visible app first use of the connection.
+    if (appState && appState !== 'ready') {
+      doc.addEventListener('loop:app-ready', () => { void registerPwa(win); }, { once: true });
+    } else {
+      void registerPwa(win);
+    }
+  }
+  if (doc.readyState === 'complete') afterLoad();
+  else win.addEventListener('load', afterLoad, { once: true });
 }
+
+if (typeof window !== 'undefined') schedulePwa(window);
