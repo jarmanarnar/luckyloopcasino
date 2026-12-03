@@ -238,6 +238,12 @@ body:not([data-page="home"]) .catalog-empty--favorites {
   margin-block: 1.5rem 2rem;
   color: var(--text-secondary);
   text-align: center;
+  overflow-anchor: none;
+}
+
+#catalog-count { font-size: .875rem; }
+.catalog-result-shelf .game-launch, .catalog-result-shelf .provider-launch {
+  scroll-margin-top: calc(var(--top-bar-height) + 1rem);
 }
 
 .catalog-pagination .text-control {
@@ -383,3 +389,10 @@ body:is([data-page="favorites"], [data-page="recent-games"], [data-page="provide
 @media (min-width: 48rem) {
   body:is([data-page="favorites"], [data-page="recent-games"], [data-page="providers"], [data-page="provider"]) #lobby-view { --shelf-title-size: 1.625rem; }
 }
+.game-track > .shelf-placeholder,
+.provider-track > .shelf-placeholder {
+  background: var(--game-cover-placeholder);
+  pointer-events: none;
+}
+.game-track > .shelf-placeholder { aspect-ratio: 8 / 11; }
+.provider-track > .shelf-placeholder { height: 4.5rem; border-radius: .625rem; }

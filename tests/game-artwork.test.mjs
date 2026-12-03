@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { ALL_GAMES, GAMES } from '../public/catalog.js';
 import { GAME_ARTWORK } from '../public/game-artwork.js';
 import { createGameArt } from '../public/game-artwork-view.js';
-import { waitForPageAssets } from '../public/app-readiness.js';
 
 function documentStub(imageState = {}) {
   return { createElement(tag) { return { tag, dataset: {}, children: [], events: {}, hidden: false,
@@ -35,72 +34,92 @@ test('the reviewed covers belong to available games and are valid local image fi
   }
 });
 
-test('covered games retain a title fallback and failed artwork restores the name without changing dimensions', () => {
+test('a pending cover reserves its size and only exposes the title fallback on a real error', () => {
   const game = GAMES.find(game => game.id === 'nunchucksr96f100');
   const art = createGameArt(game, { document: documentStub() });
   const [title, image] = art.children;
   assert.equal(title.textContent, game.title);
-  assert.equal(title.hidden, false);
-  assert.equal(art.dataset.artwork, undefined, 'the provider placeholder remains visible while artwork loads');
+  assert.equal(title.hidden, true);
+  assert.equal(art.dataset.artwork, 'pending');
+  assert.equal(art['aria-hidden'], 'true', 'the card button and game headings already supply the accessible name');
   assert.equal(image.src, GAME_ARTWORK[game.id].src);
   assert.equal(image.alt, '');
   assert.equal(image.loading, 'lazy');
   image.events.error();
   assert.equal(title.hidden, false);
   assert.equal(image.hidden, true);
-  assert.equal(art.dataset.artwork, undefined);
-});
-
-test('slow covers retain the name and provider until the loaded image has decoded', async () => {
-  const game = GAMES.find(game => game.id === 'nunchucksr96f100');
-  let finishDecode;
-  const decoding = new Promise(resolve => { finishDecode = resolve; });
-  const art = createGameArt(game, { document: documentStub({ decode: () => decoding }) });
-  const [title, image] = art.children;
-  image.complete = true;
-  image.naturalWidth = GAME_ARTWORK[game.id].width;
-  const loading = image.events.load();
-  assert.equal(title.hidden, false);
-  assert.equal(art.dataset.artwork, undefined);
-  finishDecode();
-  await loading;
-  assert.equal(title.hidden, true);
-  assert.equal(art.dataset.artwork, 'true');
+  assert.equal(art.dataset.artwork, 'unavailable');
   assert.equal(image.width, GAME_ARTWORK[game.id].width);
   assert.equal(image.height, GAME_ARTWORK[game.id].height);
 });
 
-test('cached valid covers display even if explicit decode rejects, while broken cached images keep their fallback', async () => {
+test('catalog cards select compact WebP sources while detail art keeps its original', async () => {
+  const game = GAMES.find(game => game.id === 'nunchucksr96f100');
+  const imageFor = options => createGameArt(game, { document: documentStub(), ...options }).children[1];
+  const first = imageFor({ thumbnail: true, eager: true }), later = imageFor({ thumbnail: true });
+  assert.equal(first.loading, 'eager');
+  assert.equal(later.loading, 'lazy');
+  assert.ok(later.sizes.startsWith('auto,'));
+  assert.equal(first.srcset, later.srcset);
+  assert.equal(first.src, `assets/game-thumbnails/160/${game.id}.webp`);
+  assert.equal(first.srcset, `${first.src} 160w, assets/game-thumbnails/320/${game.id}.webp 256w`);
+  assert.equal(imageFor({ eager: true }).src, GAME_ARTWORK[game.id].src);
+  assert.equal(imageFor({ eager: true }).srcset, undefined);
+  for (const width of [160, 320]) {
+    const names = new Set(await readdir(new URL(`../public/assets/game-thumbnails/${width}/`, import.meta.url)));
+    for (const { id } of GAMES) assert.ok(names.has(`${id}.webp`), `Missing ${width}px delivery art for ${id}`);
+  }
+});
+
+test('each cover reveals independently as soon as its native image is ready', () => {
+  const game = GAMES.find(game => game.id === 'nunchucksr96f100');
+  const art = createGameArt(game, { document: documentStub() });
+  const [title, image] = art.children;
+  assert.equal(title.hidden, true);
+  assert.equal(art.dataset.artwork, 'pending');
+  const cached = createGameArt(game, { document: documentStub({ complete: true, naturalWidth: 300 }) });
+  assert.equal(cached.dataset.artwork, 'ready', 'warm cards never wait for a neighboring cover');
+  assert.equal(art.dataset.artwork, 'pending');
+  image.complete = true;
+  image.naturalWidth = GAME_ARTWORK[game.id].width;
+  image.events.load();
+  assert.equal(title.hidden, true);
+  assert.equal(art.dataset.artwork, 'ready');
+  assert.equal(image.width, GAME_ARTWORK[game.id].width);
+  assert.equal(image.height, GAME_ARTWORK[game.id].height);
+});
+
+test('a valid cached cover skips extra decoding and an unresolved responsive candidate stays pending', () => {
   const game = GAMES.find(game => game.id === 'nunchucksr96f100');
   const art = createGameArt(game, { document: documentStub({ complete: true, naturalWidth: 300,
-    decode: () => Promise.reject(new Error('Explicit decoding unavailable')) }) });
-  await Promise.resolve();
-  assert.equal(art.dataset.artwork, 'true');
+    decode: () => assert.fail('The browser can paint a complete image without a second decode promise') }) });
+  assert.equal(art.dataset.artwork, 'ready');
   assert.equal(art.children[0].hidden, true);
   assert.equal(art.children[1].hidden, false);
 
-  const broken = createGameArt(game, { document: documentStub({ complete: true, naturalWidth: 0 }) });
-  assert.equal(broken.dataset.artwork, undefined);
-  assert.equal(broken.children[0].hidden, false);
-  assert.equal(broken.children[1].hidden, true);
+  const unresolved = createGameArt(game, { document: documentStub({ complete: true, naturalWidth: 0 }) });
+  assert.equal(unresolved.dataset.artwork, 'pending');
+  assert.equal(unresolved.children[0].hidden, true);
+  unresolved.children[1].events.error();
+  assert.equal(unresolved.dataset.artwork, 'unavailable');
+  assert.equal(unresolved.children[0].hidden, false);
+  assert.equal(unresolved.children[1].hidden, true);
 });
 
-test('late decoding cannot reveal failed, replaced, or removed artwork', async () => {
+test('a responsive image recovers after a broken candidate once the replacement loads', () => {
   const game = GAMES.find(game => game.id === 'nunchucksr96f100');
-  for (const interrupt of [image => image.events.error(), image => { image.src = 'replacement.webp'; }, image => { image.parentNode = null; }]) {
-    let finishDecode;
-    const decoding = new Promise(resolve => { finishDecode = resolve; });
-    const art = createGameArt(game, { document: documentStub({ decode: () => decoding }) });
-    const [title, image] = art.children;
-    image.complete = true;
-    image.naturalWidth = 300;
-    const loading = image.events.load();
-    interrupt(image);
-    finishDecode();
-    await loading;
-    assert.equal(title.hidden, false);
-    assert.equal(art.dataset.artwork, undefined);
-  }
+  const art = createGameArt(game, { document: documentStub(), thumbnail: true });
+  const [title, image] = art.children;
+  image.events.error();
+  image.events.load();
+  assert.equal(art.dataset.artwork, 'unavailable');
+  assert.equal(title.hidden, false);
+  image.complete = true;
+  image.naturalWidth = 160;
+  image.events.load();
+  assert.equal(art.dataset.artwork, 'ready');
+  assert.equal(title.hidden, true);
+  assert.equal(image.hidden, false);
 });
 
 test('games without reviewed covers use visible names without requesting images', () => {
@@ -120,18 +139,6 @@ test('games without reviewed covers use visible names without requesting images'
     assert.equal(art.children[0].tag, 'span', id);
     assert.equal(art.children[0].textContent, game.title, id);
     assert.equal(art.children[0].hidden, false, id);
-    assert.equal(art.dataset.artwork, undefined, id);
+    assert.equal(art.dataset.artwork, 'unavailable', id);
   }
-});
-
-test('missing artwork never blocks startup or promotes lazy requests', async () => {
-  const required = { loading: 'lazy', getClientRects: () => [{}], decode: () => Promise.resolve() };
-  const optional = { dataset: { optionalArtwork: 'true' }, loading: 'lazy',
-    getClientRects: () => [{}], decode: () => Promise.reject(new Error('Missing cover')) };
-  const doc = { images: [required, optional], fonts: { ready: Promise.resolve() } };
-  await waitForPageAssets(doc);
-  assert.equal(optional.loading, 'lazy');
-  required.decode = () => Promise.reject(new Error('Missing required asset'));
-  await waitForPageAssets(doc);
-  assert.equal(required.loading, 'lazy');
 });

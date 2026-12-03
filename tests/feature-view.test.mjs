@@ -14,7 +14,7 @@ afterEach(() => accounts.splice(0).forEach(account => account.close()));
 const source = (await readFile(new URL('../public/feature-view.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '').replace('export function initFeatureView', 'function initFeatureView');
 
-async function memberPage(initialRoute, storage = new Map(), { guest = false } = {}) {
+async function memberPage(initialRoute, storage = new Map(), { guest = false, loadRenderer } = {}) {
   let route = initialRoute, pageContext, renderCount = 0;
   const subscribers = [], navigations = [], profileOpens = [], dialogOpens = [], authOpens = [];
   class Node {
@@ -22,6 +22,8 @@ async function memberPage(initialRoute, storage = new Map(), { guest = false } =
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = children; }
     addEventListener(type, listener) { this.listeners.set(type, listener); }
+    setAttribute(key, value) { this[key] = value; }
+    removeAttribute(key) { delete this[key]; }
     focus() {}
   }
   const ids = ['feature-view', 'feature-content', 'feature-header', 'feature-title', 'feature-description',
@@ -37,7 +39,7 @@ async function memberPage(initialRoute, storage = new Map(), { guest = false } =
     getRoute: () => route,
     navigate(next, meta = {}) {
       route = next; navigations.push(next);
-      subscribers.forEach(fn => fn(next, { source: 'navigate', ...meta }));
+      return Promise.all(subscribers.map(fn => fn(next, { source: 'navigate', ...meta })));
     },
     subscribe(fn) { subscribers.push(fn); },
   };
@@ -57,10 +59,10 @@ async function memberPage(initialRoute, storage = new Map(), { guest = false } =
     GAMES: [{ id: 'alpha', title: 'Alpha', providerId: 'studio', providerName: 'Studio' }],
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     CustomEvent: class { constructor(type) { this.type = type; } },
-    renderRewardsPage: () => null,
-    renderAccountPage(pageId, ctx) { pageContext = ctx; renderCount++; return new Node(); },
+    loadRenderer: loadRenderer || (async () => (pageId, ctx) => { pageContext = ctx; renderCount++; return new Node(); }),
   };
-  const api = vm.runInNewContext(`${source}\ninitFeatureView({ router, wallet, account, auth, openProfile, openRedeem, openNotifications });`, context);
+  const api = vm.runInNewContext(`${source}\ninitFeatureView({ router, wallet, account, auth, openProfile, openRedeem, openNotifications, loadRenderer });`, context);
+  await api.initialRender;
   await account.refresh();
   return { api, account, router, storage, nodes, navigations, profileOpens, dialogOpens, authOpens, context: () => pageContext, renderCount: () => renderCount };
 }
@@ -130,13 +132,27 @@ test('member pages render and remain navigable without a page Back control', asy
 test('selected page headers are hidden while Settings keeps its title', async () => {
   const page = await memberPage({ type: 'feature', pageId: 'settings' });
   for (const pageId of ['history', 'achievements']) {
-    page.router.navigate({ type: 'feature', pageId });
+    await page.router.navigate({ type: 'feature', pageId });
     assert.match(page.nodes['feature-header'].className, /visually-hidden/);
     assert.equal(page.nodes['feature-view'].hidden, false, 'the page content remains available');
   }
   page.router.navigate({ type: 'feature', pageId: 'settings' });
   assert.equal(page.nodes['feature-header'].className, 'feature-header');
   assert.equal(page.nodes['feature-title'].textContent, 'Settings');
+});
+
+test('a delayed feature keeps its accessible title and reveals it alongside its usable content', async () => {
+  const pending = Promise.withResolvers();
+  const page = await memberPage({ type: 'home' }, new Map(), { guest: true, loadRenderer: () => pending.promise });
+  const rendering = page.router.navigate({ type: 'feature', pageId: 'support' });
+  assert.equal(page.nodes['feature-title'].textContent, 'Live Support');
+  assert.match(page.nodes['feature-header'].className, /visually-hidden/);
+  assert.equal(page.nodes['feature-content']['aria-busy'], 'true');
+  pending.resolve(() => 'support form');
+  await rendering;
+  assert.equal(page.nodes['feature-header'].className, 'feature-header');
+  assert.deepEqual(page.nodes['feature-content'].children, ['support form']);
+  assert.equal(page.nodes['feature-content']['aria-busy'], undefined);
 });
 
 test('notifications and redeem shortcuts still open dialogs without navigating to removed pages', async () => {

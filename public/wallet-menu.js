@@ -4,7 +4,7 @@ import { initPopoverMotion } from './popover-motion.js';
 
 export function initWalletMenu({ account, router, selectCurrency, document: doc = document, elements,
   getCurrency = () => account.getSnapshot().wallet.currency,
-  inPlay = () => ['game', 'game-details'].includes(router?.getRoute?.().type) || doc.body?.dataset.playerActive === 'true',
+  inPlay = () => doc.body?.dataset.playerActive === 'true',
 } = {}) {
   const shell = elements?.shell ?? doc.querySelector('#header-wallet-controls');
   const panel = elements?.panel ?? doc.querySelector('#wallet-currency-menu');

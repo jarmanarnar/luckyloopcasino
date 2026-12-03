@@ -80,17 +80,20 @@ export async function buildStatic(rootDirectory, version) {
   await rm(output, { recursive: true, force: true });
   await mkdir(output, { recursive: true });
   await cp(source, output, { recursive: true });
-  let applicationBundle;
+  let applicationBundle, applicationChunk;
   if (files.includes('bootstrap.js')) {
     const result = await build({
-      absWorkingDir: source, entryPoints: ['bootstrap.js'], outfile: path.join(output, 'bootstrap.js'),
-      bundle: true, splitting: false, format: 'esm', platform: 'browser',
+      absWorkingDir: source, entryPoints: ['bootstrap.js'], outdir: output, chunkNames: 'lazy-[name]-[hash]',
+      bundle: true, splitting: true, format: 'esm', platform: 'browser',
       target: browserTargets, minify: true, metafile: true, logLevel: 'silent', legalComments: 'inline',
     });
+    const outputs = Object.entries(result.metafile.outputs);
+    const appEntry = outputs.find(([, module]) => module.entryPoint === 'app.js');
+    applicationChunk = appEntry && path.basename(appEntry[0]);
     applicationBundle = {
       modules: Object.keys(result.metafile.inputs).length,
       sourceBytes: Object.values(result.metafile.inputs).reduce((total, input) => total + input.bytes, 0),
-      bytes: Object.values(result.metafile.outputs)[0].bytes,
+      bytes: outputs.reduce((sum, [, module]) => sum + module.bytes, 0),
     };
   }
   if (files.includes('sw.js')) {
@@ -110,6 +113,9 @@ export async function buildStatic(rootDirectory, version) {
       match => `${match}\n  <script type="importmap">${JSON.stringify({ imports })}</script>`);
     html = html.replace(/((?:src|href)=["'])([^"':?]+\.(?:js|css))(["'])/g,
       (_, start, url, end) => `${start}${url}?v=${version}${end}`);
+    if (file === 'index.html' && applicationChunk) {
+      html = html.replace('</head>', `  <link rel="modulepreload" href="${applicationChunk}">\n</head>`);
+    }
     await writeFile(path.join(output, file), html);
   }
   return { version, modules: Object.keys(imports).length, output, applicationBundle, styleBundle };

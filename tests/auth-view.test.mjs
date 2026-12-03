@@ -8,7 +8,7 @@ import { createAuthRouter, requiresAccount } from '../public/auth-routing.js';
 const source = (await readFile(new URL('../public/auth-view.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '').replace('export function initAuthView', 'function initAuthView');
 
-function authPage({ savedDemo = true, signedIn = false, loginError } = {}) {
+function authPage({ savedDemo = true, signedIn = false, loginError, resumeResult } = {}) {
   let focused, onAccountChange;
   const nodes = {}, dialogs = [], writes = [], events = [], steps = new Map();
   class Node {
@@ -16,8 +16,9 @@ function authPage({ savedDemo = true, signedIn = false, loginError } = {}) {
     addEventListener(type, fn) { const list = this.listeners.get(type) || []; list.push(fn); this.listeners.set(type, list); }
     async fire(type, event = {}) { for (const fn of this.listeners.get(type) || []) await fn({ preventDefault() {}, ...event }); }
     setAttribute(name, value) { this.attributes.set(name, value); }
+    removeAttribute(name) { this.attributes.delete(name); }
     getAttribute(name) { return this.attributes.get(name); }
-    querySelector(selector) { return nodes[selector]; }
+    querySelector(selector) { return selector === '[data-auth-label]' ? this.label : nodes[selector]; }
     focus() { focused = this; }
     showModal() { this.open = true; }
     close() { this.open = false; steps.delete(this); }
@@ -25,17 +26,26 @@ function authPage({ savedDemo = true, signedIn = false, loginError } = {}) {
     reset() { nodes['#auth-email'].value = ''; nodes['#auth-password'].value = ''; }
   }
   for (const selector of ['#auth-dialog', '#auth-form', '#auth-email', '#auth-password', '#auth-accepted', '#auth-submit',
-    '#auth-feedback', '#auth-register-fields', '#auth-forgot', '#auth-recovery', '#auth-recovery-back', '#auth-resume-demo',
+    '#auth-feedback', '#auth-session-status', '#auth-register-fields', '#auth-forgot', '#auth-recovery', '#auth-recovery-back', '#auth-resume-demo',
     '#auth-password-toggle', '#auth-tab-login', '#auth-tab-register', '#auth-title', '#auth-panel', '#auth-close',
     '#auth-terms-toggle', '#auth-terms', '.auth-layout', '#guest-header-actions', '#coin-wallet', '#coin-type-switch',
     '#header-profile', '#header-wallet-controls', '#header-member-actions']) nodes[selector] = new Node();
   const opener = new Node(), otherDialog = new Node();
+  const social = Object.fromEntries(['Google', 'Facebook'].map(provider => {
+    const button = new Node();
+    button.dataset.authSocial = provider;
+    button.label = new Node();
+    button.label.textContent = provider;
+    return [provider, button];
+  }));
+  nodes['#auth-resume-demo'].textContent = 'Enter saved account';
   dialogs.push(nodes['#auth-dialog'], otherDialog);
   const document = Object.assign(new Node(), {
     body: { dataset: {} }, activeElement: opener,
     dispatchEvent(event) { events.push(event.type); return true; },
     querySelector: selector => selector === 'dialog[open]' ? dialogs.find(dialog => dialog.open) : nodes[selector],
-    querySelectorAll: selector => selector === 'dialog[open]' ? dialogs.filter(dialog => dialog.open) : [],
+    querySelectorAll: selector => selector === 'dialog[open]' ? dialogs.filter(dialog => dialog.open)
+      : selector === '[data-auth-social]' ? Object.values(social) : [],
   });
   const popupNavigation = {
     pushStep(dialog, step) { steps.set(dialog, step); },
@@ -51,7 +61,12 @@ function authPage({ savedDemo = true, signedIn = false, loginError } = {}) {
   function updateSession(next) { signedIn = next; onAccountChange(); }
   const account = {
     isSignedIn: () => signedIn, subscribe(fn) { onAccountChange = fn; }, getSnapshot: () => ({ isTest: true, identity: savedDemo ? {} : null }),
-    async resumeDemo(options) { writes.push(options); savedDemo = true; updateSession(true); return { ok: true }; },
+    async resumeDemo(options) {
+      writes.push(options);
+      const result = resumeResult ? await resumeResult : { ok: true };
+      if (result.ok) { savedDemo = true; updateSession(true); }
+      return result;
+    },
     async login(input) {
       writes.push(input);
       if (loginError) return { ok: false, reason: loginError };
@@ -63,14 +78,13 @@ function authPage({ savedDemo = true, signedIn = false, loginError } = {}) {
   const router = { subscribe() {}, getRoute: () => ({ type: 'home' }), navigate() {} };
   const context = { requestDialogClose, document, account, router, popupNavigation, createAuthRouter, requiresAccount, queueMicrotask, Event };
   const api = vm.runInNewContext(`${source}\ninitAuthView({account, router, popupNavigation});`, context);
-  return { api, nodes, popupNavigation, steps, opener, otherDialog, document, writes, events, updateSession, focused: () => focused };
+  function socialClick(provider) { return document.fire('click', { target: { closest: () => social[provider] } }); }
+  return { api, nodes, popupNavigation, steps, opener, otherDialog, document, writes, events, social, socialClick, updateSession, focused: () => focused };
 }
 
 for (const provider of ['Google', 'Facebook']) {
   test(`${provider} asks new visitors for consent and lets returning visitors log in directly`, async () => {
-    const socialClick = page => page.document.fire('click', {
-      target: { closest: () => ({ dataset: { authSocial: provider } }) },
-    });
+    const socialClick = page => page.socialClick(provider);
     const fresh = authPage({ savedDemo: false });
     fresh.api.open('login');
     await socialClick(fresh);
@@ -96,11 +110,71 @@ for (const provider of ['Google', 'Facebook']) {
   });
 }
 
+test('a pending demo login labels only the chosen provider, announces it and prevents a second submission', async () => {
+  const deferred = Promise.withResolvers();
+  const page = authPage({ resumeResult: deferred.promise });
+  page.api.open();
+  const login = page.socialClick('Facebook');
+  const button = page.social.Facebook;
+  const feedback = page.nodes['#auth-feedback'];
+  assert.equal(button.label.textContent, 'Opening account…');
+  assert.equal(button.getAttribute('aria-busy'), 'true');
+  assert.equal(feedback.textContent, button.label.textContent);
+  assert.equal(page.social.Google.label.textContent, 'Google');
+  assert.equal(page.nodes['#auth-resume-demo'].textContent, 'Enter saved account');
+  await page.socialClick('Google');
+  await page.nodes['#auth-form'].fire('submit');
+  assert.equal(page.writes.length, 1);
+  deferred.resolve({ ok: false, reason: 'Storage unavailable.' });
+  await login;
+  assert.equal(button.label.textContent, 'Facebook');
+  assert.equal(button.getAttribute('aria-busy'), undefined);
+  assert.equal(page.social.Google.disabled, false);
+  assert.equal(feedback.textContent, 'Storage unavailable.');
+  assert.equal(feedback.className, 'auth-feedback');
+});
+
+test('a late failure cannot reopen a dismissed dialog or overwrite a fresh registration form', async () => {
+  for (const reopen of [false, true]) {
+    const deferred = Promise.withResolvers();
+    const page = authPage({ resumeResult: deferred.promise });
+    page.api.open();
+    const login = page.socialClick('Google');
+    await page.nodes['#auth-close'].fire('click');
+    await page.nodes['#auth-dialog'].fire('close');
+    if (reopen) page.api.open('register');
+    deferred.reject(new Error('Delayed storage error'));
+    await login;
+    assert.equal(page.nodes['#auth-dialog'].open, reopen);
+    assert.equal(page.nodes['#auth-feedback'].textContent, '');
+    assert.equal(page.nodes['#auth-submit'].textContent, reopen ? 'Register' : 'Login');
+    assert.equal(page.social.Google.label.textContent, 'Google');
+    assert.deepEqual(page.events, []);
+  }
+});
+
+test('recovery failure stays in the same panel with an available retry', async () => {
+  const deferred = Promise.withResolvers();
+  const page = authPage({ resumeResult: deferred.promise });
+  page.api.open();
+  await page.nodes['#auth-forgot'].fire('click');
+  const button = page.nodes['#auth-resume-demo'];
+  const login = button.fire('click');
+  assert.equal(button.textContent, 'Opening account…');
+  deferred.resolve({ ok: false, reason: 'Account unavailable.' });
+  await login;
+  assert.equal(page.nodes['#auth-recovery'].hidden, false);
+  assert.equal(page.nodes['#auth-feedback'].textContent, 'Account unavailable.');
+  assert.equal(button.disabled, false);
+  assert.equal(button.textContent, 'Enter saved account');
+});
+
 test('successful email login emits one sign-in event after the dialog closes', async () => {
   const page = authPage();
   page.api.open();
   await page.nodes['#auth-form'].fire('submit');
   assert.equal(page.nodes['#auth-dialog'].open, false);
+  assert.equal(page.nodes['#auth-session-status'].textContent, 'Signed in.');
   assert.deepEqual(page.events, ['loop:sign-in']);
 });
 

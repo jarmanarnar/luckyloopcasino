@@ -91,7 +91,7 @@ export function getCatalogPage(route, { favoriteIds = [], history = [] } = {}) {
     ...(route.type === 'favorites' ? { savedCount: collection.length } : route.type === 'recent-games' ? { recentCount: collection.length } : {}) };
 }
 
-export function pageSlice(items, limit = PAGE_SIZE) {
-  const visible = items.slice(0, limit);
-  return { visible, total: items.length, hasMore: visible.length < items.length };
+export function pageSlice(items, limit = PAGE_SIZE, start = 0) {
+  const visible = items.slice(start, limit);
+  return { visible, total: items.length, hasMore: start + visible.length < items.length };
 }

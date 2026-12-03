@@ -21,8 +21,12 @@
   <style id="app-loader-styles">
     html { background: #070708; }
     body:is([data-app-state="loading"], [data-app-state="error"]) { margin: 0; }
-    body:is([data-app-state="loading"], [data-app-state="error"]) > :not(#app-loader) { visibility: hidden; }
+    body:is([data-app-state="loading"], [data-app-state="error"]) > :not(#app-loader, noscript) { visibility: hidden; }
+    body[data-app-state="loading"][data-shell-ready] > .top-bar { visibility: visible; }
+    body[data-app-state="loading"] .top-bar__inner > :not(.header-context),
+    body[data-app-state="loading"] .header-context > :not(.site-logo) { visibility: hidden; }
     .app-loader { box-sizing: border-box; position: fixed; z-index: 1000; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.25rem; padding: 1.5rem; background: #070708; color: #f3f4f6; text-align: center; touch-action: none; }
+    body[data-app-state="loading"][data-shell-ready] #app-loader { top: var(--top-bar-height); }
     .app-loader[hidden] { display: none !important; }
     .app-loader__brand { --app-loader-duration: 1800ms; position: relative; display: grid; place-items: center; width: min(10rem, calc(100vw - 3rem)); aspect-ratio: 3 / 2; }
     .app-loader__fallback { font: italic 900 1.5rem/1 system-ui, sans-serif; letter-spacing: -.05em; }
@@ -76,16 +80,15 @@
   <link rel="stylesheet" href="mobile-dialogs.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
 </head>
 <body data-sidebar="collapsed" data-app-state="loading" data-app-starting="true" data-auth="guest" data-wallet-layout="currency-menu">
-  <div id="app-loader" class="app-loader" role="status" aria-live="polite" lang="en" dir="ltr">
+  <div id="app-loader" class="app-loader" role="status" aria-live="polite" lang="en" dir="ltr" hidden>
     <div id="app-loader-brand" class="app-loader__brand" data-paused="true" role="img" aria-label="COP COIN red and blue beacons">
       <span class="app-loader__fallback" aria-hidden="true">COP COIN</span>
-      <img class="app-loader__image" src="assets/brand/cop-coin-beacons.webp" width="1536" height="1024" alt="" decoding="async">
+      <img class="app-loader__image" data-src="assets/brand/cop-coin-beacons.webp" width="1536" height="1024" alt="" decoding="async">
     </div>
-    <span class="loading-spinner" aria-hidden="true"></span>
     <p id="app-load-status" class="app-loader__message">Loading COP COIN…</p>
     <button id="app-load-retry" class="app-loader__retry" type="button" hidden>Try again</button>
-    <noscript><p>Enable JavaScript to load the site.</p></noscript>
   </div>
+  <noscript><p class="app-loader" lang="en" dir="ltr">Enable JavaScript to load COP COIN.</p></noscript>
   <aside id="site-sidebar" class="site-sidebar" aria-label="Casino sidebar" lang="en" dir="ltr" hidden>
     <div id="sidebar-header" class="site-sidebar__header"></div>
     <div id="sidebar-content" class="site-sidebar__content"></div>
@@ -163,7 +166,7 @@
         <div class="hero-carousel__track" id="hero-track">
           <article class="hero-carousel__slide" data-hero-title="Welcome Bonus" data-hero-guest hidden>
             <div class="hero-banner">
-              <img class="hero-banner__art" src="assets/hero/cop-coin-welcome-stacks-v2.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async" fetchpriority="low">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-welcome-stacks-v2.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy hero-banner__copy--wide">
                 <h2 class="hero-banner__title">WELCOME BONUS 500,000 GC &amp; 5 SC</h2>
                 <button class="primary-button hero-banner__button" type="button" data-auth-open="register" aria-haspopup="dialog" aria-controls="auth-dialog">Join now</button>
@@ -172,7 +175,7 @@
           </article>
           <article class="hero-carousel__slide" data-hero-title="Daily Spin &amp; Win" role="group" aria-roledescription="slide" aria-label="1 of 5: Daily Spin &amp; Win">
             <div class="hero-banner">
-              <img class="hero-banner__art" src="assets/hero/cop-coin-wheel-v3.webp" width="624" height="624" alt="" draggable="false" decoding="async" fetchpriority="low">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-wheel-v3.webp" width="624" height="624" alt="" draggable="false" decoding="async">
               <div class="hero-banner__copy">
                 <h2 class="hero-banner__title">SPIN &amp; WIN</h2>
                 <p class="hero-banner__description">A free spin every day.</p>
@@ -182,7 +185,7 @@
           </article>
           <article class="hero-carousel__slide" data-hero-title="Daily Login Streak" role="group" aria-roledescription="slide" aria-label="2 of 5: Daily Login Streak">
             <div class="hero-banner">
-              <img class="hero-banner__art" src="assets/hero/cop-coin-daily-streak-bell-v2.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async" fetchpriority="low">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-daily-streak-bell-v2.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy">
                 <h2 class="hero-banner__title">DAILY LOGIN STREAK</h2>
                 <p class="hero-banner__description">Log in daily. Keep your streak going.</p>
@@ -192,7 +195,7 @@
           </article>
           <article class="hero-carousel__slide" data-hero-title="First Purchase Offer" role="group" aria-roledescription="slide" aria-label="3 of 5: First Purchase Offer">
             <div class="hero-banner">
-              <img class="hero-banner__art" src="assets/hero/cop-coin-first-purchase-gift-v2.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async" fetchpriority="low">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-first-purchase-gift-v2.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy hero-banner__copy--wide">
                 <h2 class="hero-banner__title">UP TO 150% SC EXTRA VALUE</h2>
                 <p class="hero-banner__description">On your first purchase.</p>
@@ -202,7 +205,7 @@
           </article>
           <article class="hero-carousel__slide" data-hero-title="Nolimit City" data-hero-member hidden role="group" aria-roledescription="slide" aria-label="4 of 5: Nolimit City">
             <div class="hero-banner">
-              <img class="hero-banner__art" src="assets/hero/cop-coin-nolimit-character-v1.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async" fetchpriority="low">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-nolimit-character-v1.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy">
                 <h2 class="hero-banner__title">NOLIMIT CITY</h2>
                 <p class="hero-banner__description">Explore Nolimit City games.</p>
@@ -212,7 +215,7 @@
           </article>
           <article class="hero-carousel__slide" data-hero-title="Rip Packs" role="group" aria-roledescription="slide" aria-label="5 of 5: Rip Packs">
             <div class="hero-banner">
-              <img class="hero-banner__art" src="assets/hero/cop-coin-rip-packs-v1.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async" fetchpriority="low">
+              <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-rip-packs-v1.webp" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy">
                 <h2 class="hero-banner__title">RIP PACKS</h2>
                 <p class="hero-banner__description">Pack opening is on the way.</p>
@@ -255,7 +258,10 @@
     </section>
     <div id="catalog-shelves" class="catalog-shelves" lang="en" dir="ltr"></div>
     <div id="catalog-empty" class="catalog-empty" role="status" lang="en" dir="ltr" hidden>No games found. Try another search, game type or provider.</div>
-    <div id="catalog-pagination" class="catalog-pagination" lang="en" dir="ltr" hidden><button id="catalog-more" class="text-control" type="button" hidden>Show more</button></div>
+    <div id="catalog-pagination" class="catalog-pagination" lang="en" dir="ltr" hidden>
+      <span id="catalog-count" role="status" aria-atomic="true"></span>
+      <button id="catalog-more" class="text-control" type="button" aria-controls="catalog-shelves" hidden>Show more</button>
+    </div>
     <section id="catalog-provider-details" class="catalog-provider-details" lang="en" dir="ltr" hidden></section>
   </main>
   <main class="game-view" id="game-view" aria-label="Game demo" tabindex="-1" lang="en" dir="ltr" hidden>
@@ -264,7 +270,7 @@
       <div id="game-preplay" class="game-preplay" hidden>
         <div class="game-preplay__card">
           <div id="game-favorite-compact" class="game-favorite-slot game-favorite-slot--compact"></div>
-          <h2 class="game-preplay__heading">Lorem ipsum</h2>
+          <h2 class="game-preplay__heading">Choose a currency</h2>
           <div id="game-coin-info" class="game-coin-info">
             <span id="game-coin-question">What are Gold Coins?</span>
             <span class="game-coin-info__anchor" id="game-coin-info-anchor">
@@ -279,6 +285,7 @@
             <button id="game-play-sc" type="button" aria-pressed="false"><img src="assets/coins/super-coin-front.webp" alt="" aria-hidden="true">Super Coins</button>
           </div>
           <button id="game-play-confirm" type="button" class="primary-button">Play with Gold Coins</button>
+            <p id="game-coin-feedback" role="status" aria-atomic="true"></p>
         </div>
       </div>
       <div class="game-loading" id="game-loading" hidden>
@@ -286,6 +293,8 @@
           <span class="loading-spinner" aria-hidden="true"></span>
           <p class="game-load-status" id="game-load-status" role="status" aria-live="polite">Loading game…</p>
           <button class="game-loading__reveal" id="game-loading-reveal" type="button" hidden>Show game window</button>
+          <button class="game-loading__reveal" id="game-loading-retry" type="button" hidden>Try again</button>
+          <button class="game-loading__reveal" id="game-loading-back" type="button" hidden>Back to game details</button>
         </div>
       </div>
     </div>
@@ -568,6 +577,7 @@
     </footer>
     <p id="how-to-play-step" class="visually-hidden" role="status"></p>
   </dialog>
+  <span id="auth-session-status" class="visually-hidden" role="status" lang="en"></span>
   <dialog id="auth-dialog" class="auth-dialog" aria-labelledby="auth-title" lang="en" dir="ltr">
     <header class="auth-dialog__header dialog-header">
       <h2 id="auth-title" tabindex="-1" autofocus>Login</h2>
@@ -589,14 +599,14 @@
               <label class="auth-accept"><input id="auth-accepted" name="accepted" type="checkbox"><span>I confirm I am 18+ and understand the <button id="auth-terms-toggle" class="auth-inline-link" type="button" aria-expanded="false" aria-controls="auth-terms">terms of service</button>.</span></label>
               <p id="auth-terms" class="auth-terms" hidden>Coins have no cash value. Purchases and prize redemptions are not available.</p>
             </div>
-            <p id="auth-feedback" class="auth-feedback" role="status" aria-live="polite"></p>
             <button id="auth-submit" class="auth-button primary-button auth-submit" type="submit">Login</button>
           </form>
           <div id="auth-recovery" class="auth-recovery" hidden><h3>Forgot your details?</h3><p>Return to your saved account without your email or password.</p><button id="auth-resume-demo" class="auth-button primary-button" type="button" hidden>Enter saved account</button><button id="auth-recovery-back" class="auth-button auth-button--secondary" type="button">Back to Login</button></div>
+            <p id="auth-feedback" class="auth-feedback visually-hidden" role="status" aria-atomic="true"></p>
           <div class="auth-divider"><span>Or continue with</span></div>
           <div class="auth-social-row">
-            <button class="auth-social" type="button" data-auth-social="Google"><span class="auth-google" aria-hidden="true">G</span>Google</button>
-            <button class="auth-social" type="button" data-auth-social="Facebook"><span class="auth-facebook" aria-hidden="true">f</span>Facebook</button>
+              <button class="auth-social" type="button" data-auth-social="Google"><span class="auth-google" aria-hidden="true">G</span><span data-auth-label>Google</span></button>
+              <button class="auth-social" type="button" data-auth-social="Facebook"><span class="auth-facebook" aria-hidden="true">f</span><span data-auth-label>Facebook</span></button>
           </div>
         </div>
       </div>
@@ -605,33 +615,36 @@
   <script>
     // This recovery path must work even when the bootstrap module cannot download.
     (() => {
+      const loader = document.querySelector('#app-loader');
       const brand = document.querySelector('#app-loader-brand');
       const image = brand.querySelector('img');
       const status = document.querySelector('#app-load-status');
       const retry = document.querySelector('#app-load-retry');
-      const reload = () => location.reload();
+      const showSplash = () => {
+        loader.hidden = false;
+        if (!image.hasAttribute('src')) image.src = image.dataset.src;
+      };
       const showStatus = message => {
-        status.className = 'app-loader__message';
+        showSplash();
         status.textContent = message;
         retry.hidden = false;
       };
       const showArt = () => { brand.dataset.artReady = String(image.naturalWidth > 0); };
       image.addEventListener('load', showArt);
       image.addEventListener('error', showArt);
-      if (image.complete) showArt();
-      retry.onclick = reload;
+      retry.onclick = () => location.reload();
+      const delayed = setTimeout(showSplash, 250);
       const slow = setTimeout(() => {
         if (document.body.dataset.appState === 'loading') showStatus('Taking longer than usual. Still loading…');
       }, 15_000);
-      import('./bootstrap.js').then(() => {
-        clearTimeout(slow);
-        // Bootstrap replaces the single retry handler and owns the status now.
-      }).catch(error => {
-        clearTimeout(slow);
+      return import('./bootstrap.js').then(module => module.bootApplication()).catch(error => {
         document.body.dataset.appState = 'error';
         brand.dataset.paused = 'true';
-        showStatus('Unable to connect. Check your connection and try again.');
-        console.error('COP COIN startup download failed:', error);
+        showStatus('Unable to load COP COIN. Check your connection and try again.');
+        console.error('COP COIN startup failed:', error);
+      }).finally(() => {
+        clearTimeout(delayed);
+        clearTimeout(slow);
       });
     })();
   </script>

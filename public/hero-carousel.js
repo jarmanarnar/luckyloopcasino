@@ -145,6 +145,7 @@ export function initHeroCarousel({ account, openHome, openCategory, openProvider
 
   function scheduleRotation() {
     if (destroyed) return;
+    if (!root.hidden) loadBannerArt();
     if (progressIndex !== carousel.selectedScrollSnap() || progressReduced !== motionReduced()) resetProgress();
     if (!canRotate()) { stopTimer(); return; }
     // Observers and overlapping pause reasons must not restart the countdown.
@@ -161,6 +162,20 @@ export function initHeroCarousel({ account, openHome, openCategory, openProvider
       if (!canRotate()) { stopTimer(); return; }
       carousel.scrollNext();
     }, remaining);
+  }
+
+  function loadBannerArt() {
+    const selected = carousel.selectedScrollSnap();
+    const near = new Set([selected, ...(carousel.slidesInView?.() || []),
+      (selected + 1) % slides.length, (selected + slides.length - 1) % slides.length]);
+    for (const index of near) {
+      const image = slides[index]?.querySelector('img[data-banner-src]');
+      if (!image) continue;
+      image.loading = 'eager';
+      image.fetchPriority = index === selected ? 'high' : 'low';
+      image.src = image.dataset.bannerSrc;
+      delete image.dataset.bannerSrc;
+    }
   }
 
   function updateSelection() {

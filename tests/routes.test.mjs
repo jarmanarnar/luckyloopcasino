@@ -80,6 +80,34 @@ test('initial game routes do not restore shell scrolling over the game viewport'
   assert.equal(page.scope.scrollY, 0);
 });
 
+test('expanded catalog limits survive Back and reload before scroll restoration, but are scoped to the history entry', () => {
+  const page = browser('#/search');
+  const router = initRouter({ window: page.scope });
+  assert.equal(router.getCatalogLimit(), undefined);
+  router.saveCatalogLimit(105);
+  page.scroll(1370);
+  router.navigate({ type: 'game-details', gameId: 'alpha', from: '#/search' }); page.flush();
+  assert.equal(router.getCatalogLimit(), undefined);
+  let limitDuringRender;
+  router.subscribe(() => { limitDuringRender = router.getCatalogLimit(); });
+  router.back();
+  assert.equal(limitDuringRender, 105);
+  page.flush();
+  assert.equal(page.scope.scrollY, 1370);
+
+  const restored = browser(page.scope.location.hash, page.scope.history.state);
+  const reloaded = initRouter({ window: restored.scope });
+  assert.equal(reloaded.getCatalogLimit(), 105);
+  reloaded.restoreInitialScroll();
+  assert.equal(restored.scope.scrollY, 1370);
+  reloaded.navigate({ type: 'search', query: 'gold' }, { replace: true });
+  assert.equal(reloaded.getCatalogLimit(), undefined);
+
+  router.navigate({ type: 'home' });
+  router.navigate({ type: 'search', query: '' });
+  assert.equal(router.getCatalogLimit(), undefined, 'a new visit to the same URL starts at the first batch');
+});
+
 test('reload uses the last active scroll even when history was snapshotted before pagehide', () => {
   const storage = new Map();
   const first = browser('#/fruit', null, storage);

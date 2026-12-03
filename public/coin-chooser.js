@@ -10,9 +10,13 @@ export function initCoinChooser({ document: doc = document, onPlay, onSelect = a
  const question = doc.querySelector('#game-coin-question'), answer = doc.querySelector('#game-coin-answer');
  const trigger = doc.querySelector('#game-coin-info-trigger');
  const anchor = doc.querySelector('#game-coin-info-anchor');
+ const feedback = doc.querySelector('#game-coin-feedback');
  const view = doc.defaultView;
  let pinned = false, closeTimer;
- let selected='GC', busy=false;
+ let selected='GC', busy=false, revision=0;
+ function message(text = '') {
+  if (feedback) feedback.textContent = text;
+ }
  function hideInfo() {
   clearTimeout(closeTimer);
   pinned = false;
@@ -68,9 +72,21 @@ export function initCoinChooser({ document: doc = document, onPlay, onSelect = a
  view?.addEventListener('resize', positionInfo);
  async function select(currency) {
   if (busy || selected === currency) return;
-  const previous=selected; selected=currency; busy=true; render();
-  try { await onSelect(currency); } catch { selected=previous; }
-  finally { busy=false; render(); }
+  const previous = selected, request = revision;
+  selected = currency;
+  busy = true;
+  message();
+  render();
+  try {
+   await onSelect(currency);
+  } catch {
+   if (request === revision) {
+    selected = previous;
+    message(`Could not change currency. ${previous === 'GC' ? 'Gold Coins' : 'Super Coins'} is still selected. Please try again.`);
+   }
+  } finally {
+   if (request === revision) { busy=false; render(); }
+  }
  }
  function render(){
   gc.disabled=busy; sc.disabled=busy; play.disabled=busy;
@@ -84,12 +100,29 @@ export function initCoinChooser({ document: doc = document, onPlay, onSelect = a
  }
  gc.addEventListener('click',()=>select('GC'));
  sc.addEventListener('click',()=>select('SC'));
- play.addEventListener('click', () => {
+ play.addEventListener('click', async () => {
   if (busy) return;
+  const request = revision;
+  busy = true;
+  message();
   hideInfo();
-  return onPlay(selected);
+  render();
+  try {
+   await onPlay(selected);
+  } catch {
+   if (request === revision) message('Could not open this play mode. Please try again.');
+  } finally {
+   if (request === revision) { busy=false; render(); }
+  }
  });
  hideInfo();
  render();
- return {reset(currency='GC'){hideInfo();selected=currency==='SC'?'SC':'GC';render();}};
+ return { reset(currency = 'GC') {
+  revision++;
+  busy = false;
+  hideInfo();
+  message();
+  selected = currency === 'SC' ? 'SC' : 'GC';
+  render();
+ } };
 }

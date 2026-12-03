@@ -3,7 +3,7 @@ import { GAME_FAMILIES, getGamesForCategory } from './collections.js';
 import { createShelfIcon } from './shelf-icons.js';
 import { PROVIDER_LOGOS } from './provider-assets.js';
 import { getProviderDetails } from './provider-details.js';
-import { PAGE_SIZE, LOBBY_COLLECTIONS, getCatalogPage, pageSlice } from './catalog-page-model.js';
+import { PAGE_SIZE, LOBBY_COLLECTIONS, getCatalogPage } from './catalog-page-model.js';
 import { createGameArt } from './game-artwork-view.js';
 import { enhanceCatalogSelect } from './catalog-select.js';
 import { changeCatalogGameType, resetCatalogFilters } from './catalog-filter-state.js';
@@ -75,7 +75,7 @@ function arrowIcon(next = false) {
   svg.append(path);
   return svg;
 }
-function gameCard(game, shelfId) {
+function gameCard(game, shelfId, { eager = false } = {}) {
   const card = node('li', 'game-card');
   const button = node('button', 'game-launch');
   button.type = 'button';
@@ -83,7 +83,7 @@ function gameCard(game, shelfId) {
   button.dataset.game = game.id;
   button.dataset.provider = game.providerId;
   button.setAttribute('aria-label', `View ${game.title} by ${game.providerName}`);
-  const art = createGameArt(game);
+  const art = createGameArt(game, { thumbnail: true, eager });
   button.append(art, node('span', 'game-provider-badge', game.providerName));
   card.append(button);
   return card;
@@ -108,6 +108,7 @@ export function initCatalogView({ router, member } = {}) {
   const shelves = document.querySelector('#catalog-shelves');
   const categories = document.querySelector('#catalog-categories');
   const more = document.querySelector('#catalog-more');
+  const count = document.querySelector('#catalog-count');
   const empty = document.querySelector('#catalog-empty');
   const header = document.querySelector('#catalog-page-header');
   const back = document.querySelector('#catalog-page-back');
@@ -125,18 +126,17 @@ export function initCatalogView({ router, member } = {}) {
   const details = document.querySelector('#catalog-provider-details');
   const hero = document.querySelector('#hero-carousel');
   const toolbar = document.querySelector('.catalog-toolbar');
-  if (!router || ![root, shelves, categories, more, empty, header, back, title, controls, input,
+  if (!router || ![root, shelves, categories, more, count, empty, header, back, title, controls, input,
     providerSelect, gameTypeSelect, sortSelect, pagination, details, browser, searchClear, lobbySearchLink,
     filterPanel, hero, toolbar].every(Boolean)) return;
-  const limits = new Map(), tracks = new Set(), scrollTargets = new WeakMap();
+  const tracks = new Set(), scrollTargets = new WeakMap();
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let renderedKey = '', renderedRoute, inputTimer = 0, detailsId = '', composing = false;
+  let renderedKey = '', results = null, inputTimer = 0, detailsId = '', composing = false;
   function updatePromotionsOffset() {
     // Keep floating promotions below the controls instead of narrowing the search row.
     const controlsBottom = controls.getBoundingClientRect().bottom + window.scrollY;
     document.body.style.setProperty('--catalog-promotions-top', `${Math.ceil(controlsBottom + 12)}px`);
   }
-  const viewKey = route => JSON.stringify(route);
   const collectionKey = (type, state = member?.getState()) => JSON.stringify(type === 'favorites' ? state?.favorites || [] : state?.history || []);
   const collectionKeys = new Map(['favorites', 'recent-games'].map(type => [type, collectionKey(type)]));
   const option = (value, text) => Object.assign(node('option', '', text), { value });
@@ -159,6 +159,14 @@ export function initCatalogView({ router, member } = {}) {
     section.querySelector('[data-scroll="previous"]').disabled = position <= 1;
     section.querySelector('[data-scroll="next"]').disabled = position >= max - 1;
   }
+  const pendingShelves = new WeakMap();
+  const shelfObserver = typeof window.IntersectionObserver === 'function'
+    ? new window.IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.target.isConnected) pendingShelves.get(entry.target)?.();
+      }
+    }, { rootMargin: '480px 0px' }) : null;
+
   function rail(id, label, items, providers = false) {
     const section = node('section', 'game-shelf');
     section.dataset.shelf = id;
@@ -195,8 +203,6 @@ export function initCatalogView({ router, member } = {}) {
     }
     actions.append(all, navigation);
     head.append(heading, actions);
-    track.append(...items.slice(0, providers ? items.length : SHELF_GAME_LIMIT)
-      .map(item => providers ? providerCard(item) : gameCard(item, id)));
     const endCard = node('li', `${providers ? 'provider-card' : 'game-card'} shelf-view-all-card`);
     const viewAll = node('button', 'shelf-view-all');
     viewAll.type = 'button';
@@ -205,7 +211,6 @@ export function initCatalogView({ router, member } = {}) {
     viewAll.append(node('span', 'shelf-view-all__title', 'View All'),
       node('span', 'shelf-view-all__count', `${items.length} ${providers ? 'providers' : items.length === 1 ? 'game' : 'games'}`));
     endCard.append(viewAll);
-    track.append(endCard);
     track.addEventListener('scroll', () => updateArrows(track), { passive: true });
     const releaseTarget = () => { scrollTargets.delete(track); updateArrows(track); };
     track.addEventListener('scrollend', releaseTarget);
@@ -214,6 +219,26 @@ export function initCatalogView({ router, member } = {}) {
     }
     tracks.add(track);
     section.append(head, track);
+    const shelfItems = providers ? items : items.slice(0, SHELF_GAME_LIMIT);
+    function fillShelf() {
+      shelfObserver?.unobserve(section);
+      pendingShelves.delete(section);
+      section.removeEventListener('focusin', fillShelf);
+      track.replaceChildren(...shelfItems.map(item => providers ? providerCard(item) : gameCard(item, id)), endCard);
+      updateArrows(track);
+    }
+    if (shelfObserver && id !== LOBBY_COLLECTIONS[0].id) {
+      // Keep the same card geometry during a fast scroll, without starting image requests.
+      const placeholders = Array.from({ length: shelfItems.length + 1 }, () => {
+        const slot = node('li', `${providers ? 'provider-card' : 'game-card'} shelf-placeholder`);
+        slot.setAttribute('aria-hidden', 'true');
+        return slot;
+      });
+      track.append(...placeholders);
+      pendingShelves.set(section, fillShelf);
+      shelfObserver.observe(section);
+      section.addEventListener('focusin', fillShelf);
+    } else fillShelf();
     return section;
   }
   function providerDetails(provider) {
@@ -244,6 +269,32 @@ export function initCatalogView({ router, member } = {}) {
       toggle.setAttribute('aria-expanded', String(!content.hidden));
     });
     details.replaceChildren(node('h2', '', `${info.name} games`), node('p', '', info.summary), content, toggle);
+  }
+  function appendResults(limit, event) {
+    const { track, items, providers } = results;
+    const start = track.childElementCount;
+    const columns = Number(window.getComputedStyle(track).getPropertyValue('--game-columns')) || 1;
+    const cards = items.slice(start, limit).map((item, index) => providers ? providerCard(item)
+      : gameCard(item, 'results', { eager: index < columns }));
+    track.append(...cards);
+    const shown = track.childElementCount;
+    const total = items.length.toLocaleString('en-US');
+    const noun = providers ? 'provider' : 'game';
+    const label = items.length === 1 ? noun : noun + 's';
+    const allShown = shown === items.length;
+    const text = allShown ? `All ${total} ${label} shown` : `${shown.toLocaleString('en-US')} of ${total} ${label}`;
+    const added = event ? `${cards.length} ${noun}${cards.length === 1 ? '' : 's'} added. ` : '';
+    // A single live update describes the batch, not each newly created card.
+    count.replaceChildren(...(added ? [node('span', 'visually-hidden', added), text] : [text]));
+    more.hidden = allShown;
+    pagination.hidden = items.length === 0;
+    if (event && cards.length) {
+      router.saveCatalogLimit(shown);
+      const keyboard = event.detail === 0;
+      if (keyboard || document.activeElement === more || allShown) {
+        cards[0].firstElementChild.focus({ preventScroll: !keyboard });
+      }
+    }
   }
   function render(route, meta = {}) {
     window.clearTimeout(inputTimer);
@@ -301,12 +352,13 @@ export function initCatalogView({ router, member } = {}) {
     filterMenus.forEach(menu => menu.refresh());
     updatePromotionsOffset();
     providerDetails(model.type === 'provider' ? model.provider : null);
-    renderedRoute = route;
-    const key = viewKey(route);
-    const contentKey = JSON.stringify([key, collectionKeys.get(model.type)]);
-    if (contentKey === renderedKey) return;
+    const limit = router.getCatalogLimit() || PAGE_SIZE;
+    const contentKey = JSON.stringify([route, collectionKeys.get(model.type)]);
+    if (contentKey === renderedKey && (!results || results.track.childElementCount === Math.min(limit, results.items.length))) return;
     renderedKey = contentKey;
+    shelfObserver?.disconnect();
     tracks.clear();
+    results = null;
     empty.className = 'catalog-empty';
     empty.replaceChildren();
     empty.hidden = true;
@@ -323,15 +375,15 @@ export function initCatalogView({ router, member } = {}) {
     } else {
       const providers = model.type === 'providers';
       const items = providers ? model.providers : model.games;
-      const slice = pageSlice(items, limits.get(key) || PAGE_SIZE);
       const section = node('section', 'game-shelf catalog-result-shelf');
       section.setAttribute('aria-labelledby', 'catalog-page-title');
       const track = node('ul', `${providers ? 'provider-track' : 'game-track'} is-grid`);
       track.setAttribute('aria-label', providers ? 'Game providers' : model.title);
       track.dir = 'ltr';
-      track.append(...slice.visible.map(item => providers ? providerCard(item) : gameCard(item, 'results')));
       section.append(track);
       shelves.replaceChildren(section);
+      results = { track, items, providers };
+      appendResults(limit);
       empty.hidden = items.length !== 0;
       if (!items.length) {
         const state = getCatalogEmptyState(model);
@@ -345,8 +397,6 @@ export function initCatalogView({ router, member } = {}) {
         }
         empty.append(node('h2', '', state.title), node('p', '', state.description), actions);
       }
-      pagination.hidden = !slice.hasMore;
-      more.hidden = !slice.hasMore;
     }
     tracks.forEach(updateArrows);
     if (meta.focus !== false && !meta.pop && meta.source !== 'initial') {
@@ -406,12 +456,8 @@ export function initCatalogView({ router, member } = {}) {
     else if (action.dataset.catalogEmptyAction === 'search-all') searchGames(input.value);
     else resetFilters();
   });
-  more.addEventListener('click', () => {
-    const key = viewKey(renderedRoute);
-    limits.set(key, (limits.get(key) || PAGE_SIZE) + PAGE_SIZE);
-    renderedKey = '';
-    render(renderedRoute, { focus: false });
-    if (!more.hidden) more.focus({ preventScroll: true });
+  more.addEventListener('click', event => {
+    if (!more.hidden && results) appendResults(results.track.childElementCount + PAGE_SIZE, event);
   });
   function updateFilters(changes, { replace = false } = {}) {
     const route = router.getRoute();

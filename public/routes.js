@@ -180,15 +180,25 @@ export function initRouter({ window: scope = window, popupNavigation } = {}) {
   });
   function emit(previous, options) {
     scope.cancelAnimationFrame(frame);
+    const destination = currentRoute;
+    const pending = [];
+    const meta = { ...options, previous, pending };
     for (const listener of [...subscribers].sort((a, b) => a.priority - b.priority)) {
-      listener.fn(currentRoute, { ...options, previous });
+      const work = listener.fn(destination, meta);
+      if (currentRoute !== destination) return;
+      if (work && typeof work.then === 'function') pending.push(work);
     }
     if (currentRoute.type === 'game') return;
     const target = options.restore ? positions.get(entry.id) || entry.scroll || { x: 0, y: 0 }
       : options.preserveScroll ? position() : { x: 0, y: 0 };
-    frame = scope.requestAnimationFrame(() => {
-      scope.scrollTo({ left: target.x, top: target.y, behavior: 'instant' });
-    });
+    const restore = () => {
+      if (destination !== currentRoute) return;
+      frame = scope.requestAnimationFrame(() => {
+        scope.scrollTo({ left: target.x, top: target.y, behavior: 'instant' });
+      });
+    };
+    if (options.restore && pending.length) Promise.allSettled(pending).then(restore);
+    else restore();
   }
   function navigate(route, options = {}) {
     if (popupNavigation?.beforeNavigate(() => navigate(route, options))) return;
@@ -199,6 +209,7 @@ export function initRouter({ window: scope = window, popupNavigation } = {}) {
     const previous = currentRoute;
     const old = entry;
     entry = options.replace ? { ...entry } : { id: ++serial, index: old.index + 1, scroll: { x: 0, y: 0 } };
+    if (options.replace && formatRoute(previous) !== hash) delete entry.catalogLimit;
     history.replaceState({ ...history.state, loopRoute: { ...old, scroll: position() } }, '', location.href);
     history[options.replace ? 'replaceState' : 'pushState']({ ...history.state, loopRoute: entry }, '', hash);
     currentRoute = next;
@@ -222,6 +233,11 @@ export function initRouter({ window: scope = window, popupNavigation } = {}) {
   popupNavigation?.attachRouter();
   return {
     getRoute: () => currentRoute,
+    getCatalogLimit: () => Number.isSafeInteger(entry.catalogLimit) && entry.catalogLimit > 0 ? entry.catalogLimit : undefined,
+    saveCatalogLimit(limit) {
+      entry = { ...entry, catalogLimit: limit, scroll: position() };
+      history.replaceState({ ...history.state, loopRoute: entry }, '', location.href);
+    },
     restoreInitialScroll() {
       if (currentRoute.type !== 'game') scope.scrollTo({ left: initialScroll.x, top: initialScroll.y, behavior: 'instant' });
     },

@@ -157,7 +157,7 @@ export function initWallet({ openStore, account, router } = {}) {
     counter.animateTo(amount, formatter);
   }
 
-  const inGame = () => ['game', 'game-details'].includes(router?.getRoute().type) || document.body?.dataset.playerActive === 'true';
+  const inGame = () => document.body?.dataset.playerActive === 'true';
   function syncHeaderAction() {
     if (menu) { balanceCopy.hidden = false; menu.render(); return; }
     const purchasing = inGame();

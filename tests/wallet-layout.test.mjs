@@ -88,8 +88,9 @@ async function walletPage({ font = 16, width = 320, saved, realCounter = false, 
       };
     },
     document: {
-      hidden: false, fonts, documentElement: { style: rootStyle },
-      querySelector: selector => nodes[selector], querySelectorAll: () => [], addEventListener() {},
+      hidden: false, fonts, body: { dataset: {} }, documentElement: { style: rootStyle },
+      querySelector: selector => nodes[selector], querySelectorAll: () => [],
+      addEventListener(key, callback) { events[key] = callback; },
       createElement() {
         const measure = node();
         measure.getBoundingClientRect = () => ({ width: measure.textContent.length * font * .55 });
@@ -120,6 +121,10 @@ async function walletPage({ font = 16, width = 320, saved, realCounter = false, 
       flush();
     },
     navigate(type) { route = { type }; routeListeners.forEach(listener => listener()); },
+    setPlayerActive(active) {
+      context.document.body.dataset.playerActive = String(active);
+      events['player:active-change']();
+    },
     frame(at) {
       counterTime = at;
       const callbacks = [...counterFrames.values()];
@@ -150,6 +155,8 @@ test('inside a game the wallet becomes Buy Coins, opens Store without changing c
     const before = page.account.getSnapshot();
     const button = page.nodes['#coin-type-switch'];
     page.navigate('game');
+    assert.equal(button.attributes.role, 'switch');
+    page.setPlayerActive(true);
     assert.equal(button.attributes.role, 'button');
     assert.equal(button.attributes['aria-label'], 'Buy Coins');
     assert.equal(button.attributes['aria-checked'], undefined);
@@ -160,6 +167,7 @@ test('inside a game the wallet becomes Buy Coins, opens Store without changing c
     assert.deepEqual(page.storeCalls, ['store']);
     assert.deepEqual(page.account.getSnapshot().wallet, before.wallet);
     assert.deepEqual(page.account.getSnapshot().ledger, before.ledger);
+    page.setPlayerActive(false);
     page.navigate('store');
     assert.equal(button.attributes.role, 'switch');
     assert.equal(button.attributes['aria-checked'], String(currency === 'SC'));
@@ -171,9 +179,11 @@ test('inside a game the wallet becomes Buy Coins, opens Store without changing c
   }
 });
 
-test('a direct game entry and account settings updates retain the purchase action without exposing a balance', async () => {
+test('a direct game entry waits for the player and an active session retains its purchase action', async () => {
   const page = await walletPage({ balanceInSwitch: true, initialRoute: 'game' });
   const button = page.nodes['#coin-type-switch'];
+  assert.equal(button.attributes.role, 'switch');
+  page.setPlayerActive(true);
   assert.equal(button.attributes['aria-label'], 'Buy Coins');
   await page.account.saveSettings({ hideBalance: true, reducedMotion: true });
   assert.equal(button.attributes['aria-label'], 'Buy Coins');
@@ -409,6 +419,8 @@ test('active GC game replaces only header amount with In Play and restores uncha
   const value = page.nodes['#wallet-balance-value'];
   const original = value.textContent;
   page.navigate('game');
+  assert.equal(value.textContent, original);
+  page.setPlayerActive(true);
   assert.equal(value.textContent, 'In Play');
   assert.equal(page.nodes['#wallet-currency-label'].textContent, 'GC');
   assert.equal(page.nodes['#coin-type-switch > .wallet-balance-copy'].hidden, false);
@@ -418,6 +430,8 @@ test('active GC game replaces only header amount with In Play and restores uncha
   assert.equal(page.pendingCounterFrames, 0);
   page.navigate('game-details');
   assert.equal(value.textContent, 'In Play');
+  page.setPlayerActive(false);
+  assert.equal(value.textContent, original);
   page.navigate('home');
   assert.equal(value.textContent, original);
   assert.deepEqual(page.account.getSnapshot().wallet, before.wallet);
@@ -425,12 +439,12 @@ test('active GC game replaces only header amount with In Play and restores uncha
 });
 
 
-test('GC game details entry shows In Play before play and restores balance on lobby exit', async () => {
+test('GC game details retain the balance while previewing and on lobby exit', async () => {
  const page = await walletPage({ balanceInSwitch: true, currencyMenu: true, realCounter: true });
  const original = page.nodes['#wallet-balance-value'].textContent;
  const before = page.account.getSnapshot();
  page.navigate('game-details');
- assert.equal(page.nodes['#wallet-balance-value'].textContent, 'In Play');
+ assert.equal(page.nodes['#wallet-balance-value'].textContent, original);
  page.navigate('home');
  assert.equal(page.nodes['#wallet-balance-value'].textContent, original);
  assert.deepEqual(page.account.getSnapshot().wallet, before.wallet);
@@ -438,18 +452,18 @@ test('GC game details entry shows In Play before play and restores balance on lo
 });
 
 
-test('SC game page masks amount with In Play and restores real selected balance outside', async () => {
+test('SC game details retain the selected balance during verification', async () => {
  const page=await walletPage({balanceInSwitch:true,currencyMenu:true,realCounter:true,
  saved:{currency:'SC',balances:{GC:130000,SC:8500}}});
  const before=page.account.getSnapshot();
  const value=page.nodes['#wallet-balance-value'];
  const amount=value.textContent;
  page.navigate('game-details');
- assert.equal(value.textContent,'In Play');
+ assert.equal(value.textContent,amount);
  assert.equal(page.nodes['#wallet-currency-label'].textContent,'SC');
- assert.equal(page.nodes['#coin-wallet'].attributes['aria-label'],'SC In Play');
+ assert.equal(page.nodes['#coin-wallet'].attributes['aria-label'],`Super Coins balance: ${amount} SC`);
  page.controller.refreshLayout();
- assert.equal(value.textContent,'In Play');
+ assert.equal(value.textContent,amount);
  page.navigate('home');
  assert.equal(value.textContent,amount);
  assert.deepEqual(page.account.getSnapshot().wallet,before.wallet);

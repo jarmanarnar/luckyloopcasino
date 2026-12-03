@@ -1,131 +1,118 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { initPageMotion } from '../public/page-motion.js';
 
-function page(images = []) {
-  const doc = new EventTarget(), media = new EventTarget(), calls = [];
-  doc.body = { dataset: { appState: 'ready' } };
-  doc.hidden = false;
-  media.matches = false;
+function page(t, { initialRoute = { type: 'home' }, initialWork } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const doc = new EventTarget();
   const indicator = { hidden: true, dataset: {} };
-  doc.querySelector = selector => selector === '#page-loading' ? indicator : ({ hidden: false, querySelectorAll: () => images, animate(frames, timing) {
-    const call = { selector, frames, timing, canceled: false };
-    calls.push(call);
-    return { cancel() { call.canceled = true; }, finished: new Promise(() => {}) };
-  } });
-  let listener;
-  let route = { type: 'home' };
-  const scope = { matchMedia: () => media, performance: { now: () => Date.now() },
-    setTimeout, clearTimeout, innerHeight: 800, innerWidth: 1100 };
-  const controller = initPageMotion({ document: doc, window: scope, router: {
+  const region = { dataset: {}, hidden: false, inert: false, querySelectorAll: () => [] };
+  doc.body = { dataset: { appState: 'ready' } };
+  doc.querySelector = selector => selector === '#page-loading' ? indicator : region;
+  const scope = Object.assign(new EventTarget(), {
+    setTimeout, clearTimeout, performance: { now: Date.now }, matchMedia: () => new EventTarget()
+  });
+  let route = initialRoute, listener;
+  const router = {
     getRoute: () => route,
-    subscribe(fn, options) { assert.ok(options.priority > 0); listener = fn; return () => { listener = null; }; }
-  } });
-  return { doc, media, calls, indicator, controller,
-    navigate(next, meta) { route = next; listener(route, meta); },
+    subscribe(fn, options) {
+      assert.ok(options.priority > 0, 'renderers register pending work first');
+      listener = fn;
+      return () => { listener = null; };
+    }
   };
+  const controller = initPageMotion({ router, initialWork, document: doc, window: scope });
+  function navigate(next, meta = {}) {
+    const previous = route;
+    route = next;
+    return listener(next, { previous, pending: [], source: 'navigate', ...meta });
+  }
+  return { doc, indicator, region, navigate, controller };
 }
 
-test('signing in on the lobby shows a single transition without navigating', t => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
-  const p = page();
+test('a fast page change and a successful sign-in on the same page each show the header bar', async t => {
+  const p = page(t);
   assert.equal(p.indicator.hidden, true);
-  p.doc.dispatchEvent(new Event('loop:sign-in'));
-  assert.equal(p.indicator.hidden, false);
-  assert.deepEqual(p.calls.map(call => call.selector), ['#lobby-view']);
-  t.mock.timers.tick(400);
-  t.mock.timers.tick(200);
-  assert.equal(p.indicator.hidden, true);
-  p.controller.destroy();
-  p.doc.dispatchEvent(new Event('loop:sign-in'));
-  assert.equal(p.indicator.hidden, true);
+  for (const activate of [() => p.navigate({ type: 'search' }), () => p.doc.dispatchEvent(new Event('loop:sign-in'))]) {
+    activate();
+    assert.equal(p.indicator.hidden, false);
+    assert.equal(p.region.hidden || p.region.inert, false, 'content remains usable while the bar finishes');
+    await Promise.resolve();
+    t.mock.timers.tick(399);
+    assert.equal(p.indicator.dataset.complete, undefined);
+    t.mock.timers.tick(1);
+    assert.equal(p.indicator.dataset.complete, '');
+    t.mock.timers.tick(199);
+    assert.equal(p.indicator.hidden, false);
+    t.mock.timers.tick(1);
+    assert.equal(p.indicator.hidden, true);
+  }
 });
 
-test('navigation shows progress until visible artwork settles, including Back', t => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
-  const cover = { complete: false, isConnected: true, getBoundingClientRect: () => ({
-    width: 80, height: 100, left: 20, right: 100, top: 60, bottom: 160,
-  }) };
-  const below = { ...cover, getBoundingClientRect: () => ({ width: 80, height: 100, left: 20, right: 100, top: 1000, bottom: 1100 }) };
-  const p = page([cover, below]);
-  p.navigate({ type: 'providers' });
-  assert.equal(p.indicator.hidden, false);
-  t.mock.timers.tick(400);
-  assert.equal(p.indicator.dataset.complete, undefined);
-  cover.complete = true;
+test('an older route cannot end the next bar and actual outstanding work outlasts the animation', async t => {
+  const p = page(t);
+  const obsolete = Promise.withResolvers(), first = Promise.withResolvers(), second = Promise.withResolvers();
+  p.navigate({ type: 'feature', pageId: 'settings' }, { pending: [obsolete.promise] });
   t.mock.timers.tick(100);
+  p.navigate({ type: 'feature', pageId: 'achievements' }, { source: 'history', focus: false, pending: [first.promise, second.promise] });
+  assert.equal(p.indicator.hidden, false);
+  obsolete.resolve();
+  first.resolve();
+  await Promise.allSettled([obsolete.promise, first.promise]);
+  t.mock.timers.tick(2400);
+  assert.equal(p.indicator.hidden, false);
+  assert.equal(p.indicator.dataset.complete, undefined);
+  second.reject(new Error('Renderer unavailable'));
+  await Promise.allSettled([second.promise]);
   assert.equal(p.indicator.dataset.complete, '');
-  p.navigate({ type: 'home' }, { source: 'history', restore: true, focus: false });
-  t.mock.timers.tick(200);
-  assert.equal(p.indicator.hidden, false, 'a previous route cannot hide the new indicator');
-  t.mock.timers.tick(200);
-  assert.equal(p.indicator.dataset.complete, '', 'offscreen artwork does not extend progress');
   t.mock.timers.tick(200);
   assert.equal(p.indicator.hidden, true);
-  p.controller.destroy();
 });
 
-test('a stalled image cannot leave the loading indicator active', t => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
-  const cover = { complete: false, isConnected: true, getBoundingClientRect: () => ({
-    width: 80, height: 100, left: 10, right: 90, top: 10, bottom: 110,
-  }) };
-  const p = page([cover]);
-  p.navigate({ type: 'search' });
-  t.mock.timers.tick(400);
-  t.mock.timers.tick(1200);
-  t.mock.timers.tick(200);
+test('in-page search, filters, and entering the provider player do not create a page transition', t => {
+  const p = page(t, { initialRoute: { type: 'search' } });
+  p.navigate({ type: 'search', query: 'gem' }, { preserveScroll: true, focus: false });
+  p.navigate({ type: 'search', query: 'gem', providerId: 'netent' });
   assert.equal(p.indicator.hidden, true);
-  p.controller.destroy();
-});
-
-test('destination changes reveal only their content while typing and filtering remain immediate', () => {
-  const p = page();
-  p.navigate({ type: 'search', query: '' });
-  assert.equal(p.calls.length, 1);
-  assert.equal(p.calls[0].selector, '#lobby-view');
-  assert.ok(p.calls[0].frames.every(frame => !('transform' in frame)));
-  p.navigate({ type: 'search', query: 'gold', providerId: 'netent', sort: 'az' });
-  assert.equal(p.calls.length, 1);
-  assert.equal(p.calls[0].canceled, true);
-  p.navigate({ type: 'feature', pageId: 'achievements' });
-  assert.equal(p.calls.at(-1).selector, '#feature-view');
-  p.navigate({ type: 'store' });
-  assert.equal(p.calls.at(-1).selector, '#store-view');
-  assert.equal(p.calls.at(-2).canceled, true, 'rapid navigation cancels the previous reveal');
-  p.navigate({ type: 'category', gameTypeId: 'slots' });
-  const count = p.calls.length;
-  p.navigate({ type: 'category', gameTypeId: 'arcade' }, { preserveScroll: true, focus: false });
-  p.navigate({ type: 'search' }, { preserveScroll: true, focus: false });
-  assert.equal(p.calls.length, count, 'changing or clearing game-type filters is not page navigation');
-});
-
-test('game launches retain provider loading while returning to details may reveal normally', () => {
-  const p = page();
-  p.navigate({ type: 'game', gameId: 'one' });
-  assert.equal(p.calls.length, 0);
   p.navigate({ type: 'game-details', gameId: 'one' });
-  assert.equal(p.calls[0].selector, '#game-details-view');
+  assert.equal(p.indicator.hidden, false);
+  p.navigate({ type: 'game', gameId: 'one' });
+  assert.equal(p.indicator.hidden, true);
+  t.mock.timers.tick(1000);
+  assert.equal(p.indicator.hidden, true);
 });
 
-test('startup, background and reduced-motion preferences do not add page animation', () => {
-  const p = page();
-  p.doc.body.dataset.appStarting = 'true';
-  p.navigate({ type: 'search' });
-  delete p.doc.body.dataset.appStarting;
-  p.media.matches = true;
-  p.navigate({ type: 'home' });
-  p.media.matches = false;
-  p.doc.hidden = true;
-  p.navigate({ type: 'store' });
-  p.doc.hidden = false;
-  p.doc.body.dataset.reduceMotion = 'true';
-  p.navigate({ type: 'home' });
-  assert.equal(p.calls.length, 0);
-  delete p.doc.body.dataset.reduceMotion;
-  p.navigate({ type: 'search' });
-  p.media.matches = true;
-  p.media.dispatchEvent(new Event('change'));
-  assert.equal(p.calls[0].canceled, true);
+test('a slow initial deep link shows the header bar and destroying the view cancels it', async t => {
+  const pending = Promise.withResolvers();
+  const p = page(t, { initialRoute: { type: 'feature', pageId: 'settings' }, initialWork: pending.promise });
+  t.mock.timers.tick(249);
+  assert.equal(p.indicator.hidden, true);
+  t.mock.timers.tick(1);
+  assert.equal(p.indicator.hidden, false);
   p.controller.destroy();
+  pending.resolve();
+  await Promise.allSettled([pending.promise]);
+  p.doc.dispatchEvent(new Event('loop:sign-in'));
+  t.mock.timers.tick(1500);
+  assert.equal(p.indicator.hidden, true);
+});
+
+test('initial boot on a cached deep link never flashes the route indicator', async t => {
+  const initialWork = Promise.resolve();
+  const p = page(t, { initialRoute: { type: 'feature', pageId: 'settings' }, initialWork });
+  await Promise.allSettled([initialWork]);
+  t.mock.timers.tick(500);
+  assert.equal(p.indicator.hidden, true);
+});
+
+test('the thin red-to-blue bar is a single progressbar in the fixed header and respects reduced motion', async () => {
+  const [html, css] = await Promise.all(['index.html', 'styles.css'].map(file =>
+    readFile(new URL('../public/' + file, import.meta.url), 'utf8')));
+  const header = html.match(/<header class="top-bar"[\s\S]*?<\/header>/)[0];
+  assert.match(header, /id="page-loading"[^>]*role="progressbar"/);
+  assert.equal(html.match(/id="page-loading"/g).length, 1);
+  assert.match(css, /\.page-loading\s*\{[^}]*height:\s*3px/);
+  assert.match(css, /\.page-loading::before\s*\{[^}]*linear-gradient\(90deg, var\(--buy-button-gradient-bottom\), var\(--redeem-button-gradient-bottom\)\)/);
+  assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]{0,400}\.page-loading/);
 });

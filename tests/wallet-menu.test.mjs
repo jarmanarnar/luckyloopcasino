@@ -19,14 +19,28 @@ async function menuPage() {
     click() { return this.listeners.click?.(); },
   }]));
   nodes['header-wallet-controls'].contains = target => Object.values(nodes).includes(target);
-  const events = {}, routes = [];
+  const events = {}, routes = [], body = { dataset: {} };
   const menu = initWalletMenu({ account,
-    document: { querySelector: selector => nodes[selector.slice(1)], addEventListener: (key, callback) => { events[key] = callback; } },
-    router: { subscribe: callback => routes.push(callback) },
+    document: { body, querySelector: selector => nodes[selector.slice(1)], addEventListener: (key, callback) => { events[key] = callback; } },
+    router: { getRoute: () => ({ type: 'game-details' }), subscribe: callback => routes.push(callback) },
     selectCurrency: code => account.selectCurrency(code),
   });
-  return { account, nodes, events, menu, route: () => routes.forEach(callback => callback()) };
+  return { account, nodes, events, body, menu, route: () => routes.forEach(callback => callback()) };
 }
+
+test('currency menu names the balance on game details until the provider is shown', async () => {
+  const { account, nodes, body, menu } = await menuPage();
+  try {
+    const trigger = nodes['coin-type-switch'];
+    assert.equal(trigger.attributes['aria-label'], 'Gold Coins balance: 0. Choose currency');
+    body.dataset.playerActive = 'true';
+    menu.render();
+    assert.equal(trigger.attributes['aria-label'], 'Gold Coins In Play. Choose currency');
+    body.dataset.playerActive = 'false';
+    menu.render();
+    assert.equal(trigger.attributes['aria-label'], 'Gold Coins balance: 0. Choose currency');
+  } finally { account.close(); }
+});
 
 test('currency menu uses real balances, masks both currencies and preserves the ledger and other settings', async () => {
   const page = await menuPage();

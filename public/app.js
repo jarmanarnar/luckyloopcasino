@@ -64,11 +64,16 @@ export async function initApplication() {
   initMobileNav({ ...catalog, ...features, ...menu, openStore: store.openStore });
   initHeroCarousel({ account, ...catalog, ...wheel, openFeature: features.openFeature, openStore: store.openStore });
   initLobbyPromotions({ router, account, auth });
-  initPageMotion({ router });
+  initPageMotion({ router, initialWork: features.initialRender });
 
   document.querySelector('.site-logo')?.addEventListener('click', event => {
     event.preventDefault();
     catalog.openHome();
   });
-  return { ...router, prepareLayout: () => wallet.refreshLayout() };
+  const initialRoute = router.getRoute();
+  return { ...router, prepareLayout: () => wallet.refreshLayout(), restoreInitialScroll() {
+    if (features.initialRender) {
+      features.initialRender.then(() => { if (router.getRoute() === initialRoute) router.restoreInitialScroll(); });
+    } else router.restoreInitialScroll();
+  } };
 }

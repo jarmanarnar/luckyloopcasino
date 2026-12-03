@@ -213,7 +213,7 @@ export function initGameDetails({ router, member } = {}) {
     hero.setAttribute('aria-labelledby', 'game-details-title');
     const art = node('div', 'game-details-art');
     art.setAttribute('aria-hidden', 'true');
-    if (GAME_ARTWORK[game.id]) art.append(createGameArt(game, { eager: true }));
+    if (GAME_ARTWORK[game.id]) art.append(createGameArt(game, { thumbnail: true, eager: true }));
     const copy = node('div', 'game-details-copy');
     const byline = node('p', 'game-details-byline');
     byline.append(document.createTextNode('By '), routeLink(game.providerName, { type: 'provider', providerId: game.providerId }));
@@ -233,7 +233,11 @@ export function initGameDetails({ router, member } = {}) {
     const player = document.querySelector('#game-view');
     root.replaceChildren(back, hero, ...(player ? [player] : []), detailsCard(game, formatName));
     syncFavorite();
-    if (meta.source === 'navigate' && meta.focus !== false) title.focus({ preventScroll: true });
+    if (meta.source === 'navigate' && meta.focus !== false) {
+      const target = player && !player.hidden
+        ? document.querySelector('#game-view[data-compact-preplay="true"] #game-preplay:not([hidden]) #game-preplay-title') || player : title;
+      target.focus({ preventScroll: true });
+    }
   }
 
   member?.subscribe?.(syncFavorite);

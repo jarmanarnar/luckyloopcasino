@@ -1,7 +1,5 @@
 import { FEATURE_PAGES, isFeaturePage } from './feature-pages.js';
 import { createMemberState } from './member-state.js';
-import { renderRewardsPage } from './rewards-pages.js';
-import { renderAccountPage } from './account-pages.js';
 import { createShelfIcon } from './shelf-icons.js';
 import { GAMES } from './catalog.js';
 import { formatRoute } from './routes.js';
@@ -12,7 +10,13 @@ function node(tag, className, text) {
   if (text !== undefined) el.textContent = text;
   return el;
 }
-export function initFeatureView({ router, wallet, account, auth, openRedeem, openNotifications, openProfile, openAchievement } = {}) {
+function loadFeatureRenderer(group) {
+  return group === 'rewards'
+    ? import('./rewards-pages.js').then(module => module.renderRewardsPage)
+    : import('./account-pages.js').then(module => module.renderAccountPage);
+}
+
+export function initFeatureView({ router, wallet, account, auth, openRedeem, openNotifications, openProfile, openAchievement, loadRenderer = loadFeatureRenderer } = {}) {
   const root = document.querySelector('#feature-view');
   const content = document.querySelector('#feature-content');
   const header = document.querySelector('#feature-header');
@@ -23,6 +27,9 @@ export function initFeatureView({ router, wallet, account, auth, openRedeem, ope
   let state = readState();
   let signedIn = account.isSignedIn();
   let currentPage = null;
+  let renderVersion = 0;
+  const renderers = new Map();
+  const groupFor = pageId => pageId === 'achievements' ? 'rewards' : 'account';
   const memberListeners = new Set();
   const games = new Map(GAMES.map(game => [game.id, game]));
 
@@ -34,8 +41,35 @@ export function initFeatureView({ router, wallet, account, auth, openRedeem, ope
   }
   const notify = text => { notice.textContent = text; };
   function renderContent() {
-    content.replaceChildren(renderRewardsPage(currentPage, ctx) || renderAccountPage(currentPage, ctx)
+    const renderer = renderers.get(groupFor(currentPage));
+    if (renderer) content.replaceChildren(renderer(currentPage, ctx)
       || node('p', 'feature-muted', 'This page is unavailable.'));
+  }
+  function prepareContent(page, version) {
+    const group = groupFor(page.id);
+    if (renderers.has(group)) {
+      renderContent();
+      return;
+    }
+    header.className = 'feature-header visually-hidden';
+    content.replaceChildren();
+    content.setAttribute('aria-busy', 'true');
+    return loadRenderer(group).then(renderer => {
+      renderers.set(group, renderer);
+      if (version !== renderVersion) return;
+      header.className = page.showHeader ? 'feature-header' : 'feature-header visually-hidden';
+      renderContent();
+    }).catch(() => {
+      if (version !== renderVersion) return;
+      header.className = 'feature-header';
+      const retry = node('button', 'feature-button', 'Reload page');
+      retry.type = 'button';
+      retry.addEventListener('click', () => window.location.reload());
+      notify('This page could not be loaded. Please try again.');
+      content.replaceChildren(retry);
+    }).finally(() => {
+      if (version === renderVersion) content.removeAttribute('aria-busy');
+    });
   }
   async function save(action) {
     try { return await action(); }
@@ -98,6 +132,8 @@ export function initFeatureView({ router, wallet, account, auth, openRedeem, ope
   };
 
   function render(route, meta = {}) {
+    const version = ++renderVersion;
+    content.removeAttribute('aria-busy');
     // Old profile links open the shared dialog over the lobby, never a second account page.
     if (route.type === 'feature' && route.pageId === 'profile') {
       currentPage = null;
@@ -119,8 +155,9 @@ export function initFeatureView({ router, wallet, account, auth, openRedeem, ope
     notice.textContent = '';
     if (currentPage === 'history' && meta.historyFilter === 'transaction') ctx.ui.historyFilter = 'transaction';
     if (account.isSignedIn()) void save(() => account.recordPageVisit(currentPage));
-    renderContent();
+    const pending = prepareContent(page, version);
     if (meta.source === 'navigate' && meta.focus !== false) title.focus({ preventScroll: true });
+    return pending;
   }
   account.subscribe(() => {
     const next = readState();
@@ -138,8 +175,9 @@ export function initFeatureView({ router, wallet, account, auth, openRedeem, ope
   });
   router.subscribe(render);
   applyPreferences();
-  render(router.getRoute());
+  const initialRender = render(router.getRoute());
   return {
+    initialRender,
     openFeature(pageId) {
       if (pageId === 'profile') return openProfile?.();
       if (pageId === 'redeem' && openRedeem) return openRedeem();

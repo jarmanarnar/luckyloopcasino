@@ -20,6 +20,7 @@ function heroPage({ reduced = false, intersection = true, starting = false, welc
     replaceChildren() { for (const child of this.children) child.parent = null; this.children = []; }
     setAttribute(name, value) { this.attributes.set(name, value); }
     getAttribute(name) { return this.attributes.get(name) ?? null; }
+    querySelector(selector) { return selector === 'img[data-banner-src]' ? this.children.find(node => node.dataset.bannerSrc) : null; }
     addEventListener(type, callback) {
       if (!this.listeners.has(type)) this.listeners.set(type, []);
       this.listeners.get(type).push(callback);

@@ -268,6 +268,12 @@ test('Show more grows the same result set from 35 to 70 without duplicating or r
   assert.equal(second.hasMore, true);
   assert.deepEqual(second.visible.slice(0, 35), first.visible);
   assert.equal(new Set(second.visible.map(game => game.id)).size, 70);
+  const added = pageSlice(page.games, 70, first.visible.length);
+  assert.deepEqual(added.visible, second.visible.slice(35));
+  assert.equal(added.hasMore, true);
+  const final = pageSlice(page.games, 245, 210);
+  assert.equal(final.visible.length, 23);
+  assert.equal(final.hasMore, false);
   assert.deepEqual(pageSlice(page.games, 250), { visible: page.games, total: 233, hasMore: false });
 });
 

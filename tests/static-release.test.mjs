@@ -60,14 +60,16 @@ describe('versioned application release', () => {
     await assert.rejects(buildStatic(root, '../invalid-version'));
   });
 
-  test('the production entry runs its dynamic application dependency from one file and preserves its URL base', async () => {
+  test('the production entry preloads its versioned application chunk and preserves its URL base', async () => {
     assert.equal(result.applicationBundle.modules, 3);
     const output = path.join(root, 'dist', 'bootstrap.js');
     const bundle = await readFile(output, 'utf8');
-    assert.doesNotMatch(bundle, /\bimport\s*(?:\(|["'{*])/);
+    const chunk = bundle.match(/import\("\.\/(lazy-app-[\w-]+\.js)"\)/)?.[1];
+    assert.ok(chunk);
     const module = await import(pathToFileURL(output).href);
     assert.deepEqual(await module.start(), { value: 42, base: pathToFileURL(path.join(root, 'dist') + path.sep).href });
     const html = await readFile(path.join(root, 'dist', 'index.html'), 'utf8');
+    assert.ok(html.includes(`rel="modulepreload" href="${chunk}"`));
     assert.match(html, /rel="modulepreload" href="bootstrap\.js\?v=bbbbbbb"/);
     const map = JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/)[1]);
     assert.equal(map.imports['./bootstrap.js'], './bootstrap.js?v=bbbbbbb', 'the inline recovery import uses the same release as its preload');

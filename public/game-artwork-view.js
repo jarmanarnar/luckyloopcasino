@@ -1,42 +1,53 @@
 import { GAME_ARTWORK } from './game-artwork.js';
 
-export function createGameArt(game, { document: doc = document, eager = false } = {}) {
+export function createGameArt(game, { document: doc = document, eager = false, thumbnail = false } = {}) {
   const art = doc.createElement('span');
   art.className = 'game-launch__art';
+  art.setAttribute('aria-hidden', 'true');
+  const artwork = GAME_ARTWORK[game.id];
+  art.dataset.artwork = artwork ? 'pending' : 'unavailable';
   const title = doc.createElement('span');
   title.textContent = game.title;
+  title.hidden = Boolean(artwork);
   art.append(title);
-  const artwork = GAME_ARTWORK[game.id];
   if (!artwork) return art;
   const image = doc.createElement('img');
   Object.assign(image, { className: 'game-cover', alt: '',
     width: artwork.width, height: artwork.height, loading: eager ? 'eager' : 'lazy', decoding: 'async' });
   image.dataset.optionalArtwork = 'true';
   image.setAttribute('aria-hidden', 'true');
-  let revision = 0;
   function failed() {
-    revision++;
     image.hidden = true;
     title.hidden = false;
-    delete art.dataset.artwork;
+    art.dataset.artwork = 'unavailable';
   }
-  async function ready() {
-    const current = ++revision, source = image.src;
-    try { await image.decode?.(); }
-    catch { /* A loaded image can still display when explicit decoding is unavailable. */ }
-    if (current !== revision || image.src !== source || image.parentNode !== art) return;
+  function ready() {
     if (!image.complete || !image.naturalWidth) return;
+    // Let the native async image decoder paint directly onto the reserved
+    // surface. Waiting for a second decode() can hide a cached, paintable cover.
     image.hidden = false;
     title.hidden = true;
-    art.dataset.artwork = 'true';
+    art.dataset.artwork = 'ready';
   }
   image.addEventListener('load', ready);
   image.addEventListener('error', failed);
   art.append(image);
-  image.src = artwork.src;
-  if (image.complete) {
-    if (image.naturalWidth) void ready();
-    else failed();
+  if (thumbnail) {
+    // Lazy images can use the laid-out card width. The first row and older
+    // browsers use the card-sized fallback (the regular shelf card is 8rem).
+    image.sizes = eager ? '8.5rem' : 'auto, 8.5rem';
+    const thumbnailRoot = 'assets/game-thumbnails';
+    const small = `${thumbnailRoot}/160/${game.id}.webp`;
+    const large = `${thumbnailRoot}/320/${game.id}.webp`;
+    image.srcset = artwork.width > 160
+      ? `${small} 160w, ${large} ${Math.min(320, artwork.width)}w`
+      : `${small} ${artwork.width}w`;
+    image.src = small;
+  } else {
+    image.src = artwork.src;
   }
+  // A responsive image can report zero width before the browser has selected
+  // its first source. Only an actual error should expose the title fallback.
+  if (image.complete) ready();
   return art;
 }
