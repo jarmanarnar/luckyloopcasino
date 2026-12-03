@@ -286,13 +286,12 @@ test('initial boot on a cached deep link never flashes the route indicator', asy
   assert.equal(p.overlay.hidden, true);
 });
 
-test('the thin red-to-blue bar is a single progressbar in the fixed header and respects reduced motion', async () => {
+test('the route progress bar spans the sidebar and header and respects reduced motion', async () => {
   const [html, css] = await Promise.all(['index.html', 'styles.css'].map(file =>
     readFile(new URL('../public/' + file, import.meta.url), 'utf8')));
-  const header = html.match(/<header class="top-bar"[\s\S]*?<\/header>/)[0];
-  assert.match(header, /id="page-loading"[^>]*role="progressbar"/);
+  assert.match(html, /<\/aside>\s*<div id="page-loading"[^>]*role="progressbar"[^>]*><\/div>\s*<header class="top-bar"/);
   assert.equal(html.match(/id="page-loading"/g).length, 1);
-  assert.match(css, /\.page-loading\s*\{[^}]*height:\s*3px/);
+  assert.match(css, /\.page-loading\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*calc\(var\(--top-bar-height\) - var\(--progress-height\)\) 0 auto/);
   assert.match(css, /\.page-loading::before\s*\{[^}]*linear-gradient\(90deg, var\(--buy-button-gradient-bottom\), var\(--redeem-button-gradient-bottom\)\)/);
   assert.match(css, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]{0,400}\.page-loading/);
 });

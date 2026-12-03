@@ -66,7 +66,7 @@ export async function initApplication() {
   initCommunityChat({ account, auth, router, popupNavigation });
   initMobileNav({ ...catalog, ...features, ...menu, openStore: store.openStore });
   const hero = initHeroCarousel({ account, ...catalog, ...wheel, openFeature: features.openFeature, openStore: store.openStore });
-  initLobbyPromotions({ router, account, auth });
+  initLobbyPromotions({ router, account });
   initPageMotion({ router, initialWork: features.initialRender });
 
   document.querySelector('.site-logo')?.addEventListener('click', event => {

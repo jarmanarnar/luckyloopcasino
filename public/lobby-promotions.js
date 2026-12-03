@@ -13,7 +13,7 @@ export const LOBBY_PROMOTIONS = Object.freeze([
     image: 'assets/promotions/silver-trophy.svg', taskId: 'login-streak-2', tone: 'red' },
 ].map(promotion => Object.freeze(promotion)));
 
-export function initLobbyPromotions({ router, account, auth, document: doc = document }) {
+export function initLobbyPromotions({ router, account, document: doc = document }) {
   const node = (tag, css, text) => {
     const el = doc.createElement(tag);
     if (css) el.className = css;
@@ -37,12 +37,12 @@ export function initLobbyPromotions({ router, account, auth, document: doc = doc
   close.type = 'button'; close.setAttribute('aria-label', 'Close promotion');
   close.append(createUiIcon('close'));
   const content = node('div', 'promotion-dialog__content');
-  const action = node('button', 'primary-button promotion-dialog__action'); action.type = 'button';
+  const action = node('button', 'primary-button promotion-dialog__action', 'View achievements'); action.type = 'button';
   dialog.append(close, content, action); doc.body.append(dock, dialog);
   let selected = null, opener = null, handoff = false;
   const immersivePlayer = () => doc.body.dataset.playerMobile === 'true'
     || doc.body.dataset.playerFullscreen === 'true';
-  const canOpen = () => !immersivePlayer() && doc.body.dataset.chat !== 'open'
+  const canOpen = () => account.isSignedIn() && !immersivePlayer() && doc.body.dataset.chat !== 'open'
     && !doc.querySelector('dialog[open]');
 
   const triggers = LOBBY_PROMOTIONS.map(promotion => {
@@ -63,8 +63,7 @@ export function initLobbyPromotions({ router, account, auth, document: doc = doc
   function render() {
     if (!selected) return;
     const task = ACHIEVEMENTS.find(item => item.id === selected.taskId);
-    const memberTask = account.isSignedIn()
-      ? getAchievements(account.getMemberState()).find(item => item.id === selected.taskId) : null;
+    const memberTask = getAchievements(account.getMemberState()).find(item => item.id === selected.taskId);
     dialog.dataset.tone = selected.tone;
     const visual = node('div', 'promotion-dialog__visual'); visual.append(artwork(selected, 'promotion-dialog__art'));
     const kicker = node('p', 'promotion-dialog__kicker', selected.label);
@@ -85,13 +84,12 @@ export function initLobbyPromotions({ router, account, auth, document: doc = doc
     if (memberTask?.claimed) condition.textContent = selected.id === 'streak'
       ? 'First streak reward collected. Explore your next milestones.' : 'Welcome reward collected. More achievements are waiting for you.';
     content.replaceChildren(visual, kicker, title, description, reward, condition);
-    action.textContent = account.isSignedIn() ? 'View achievements' : 'Join & Unlock';
   }
 
   action.addEventListener('click', () => {
+    if (!dialog.open || !account.isSignedIn()) return;
     handoff = true; dialog.close();
-    const destination = () => router.navigate({ type: 'feature', pageId: 'achievements' });
-    if (account.isSignedIn()) destination(); else auth.open('register', destination);
+    router.navigate({ type: 'feature', pageId: 'achievements' });
   });
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', event => {
@@ -108,6 +106,13 @@ export function initLobbyPromotions({ router, account, auth, document: doc = doc
     if (dialog.open) { handoff = true; dialog.close(); }
   };
   router.subscribe(syncRoute); syncRoute(router.getRoute());
-  account.subscribe(() => { if (dialog.open) render(); });
+  function syncAccount() {
+    dock.hidden = !account.isSignedIn();
+    if (!dialog.open) return;
+    if (dock.hidden) dialog.close();
+    else render();
+  }
+  account.subscribe(syncAccount);
+  syncAccount();
   return { close: () => { if (dialog.open) dialog.close(); } };
 }

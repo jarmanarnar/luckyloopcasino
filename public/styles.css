@@ -88,9 +88,11 @@
       min-height: calc(100svh - var(--top-bar-height) - 2 * var(--page-gutter));
     }
     .page-loading {
-      position: absolute;
-      inset: auto 0 0;
-      height: 3px;
+      --progress-height: 3px;
+      position: fixed;
+      z-index: 31;
+      inset: calc(var(--top-bar-height) - var(--progress-height)) 0 auto;
+      height: var(--progress-height);
       overflow: hidden;
       pointer-events: none;
       background: var(--surface-control);
@@ -135,6 +137,7 @@
       body[data-mobile-nav="true"][data-auth="member"]:not([data-view="game"], [data-player-mobile="true"], [data-player-fullscreen="true"]) .content-loading { bottom: var(--mobile-nav-height); }
     }
     @media (min-width: 75rem) {
+      body[data-chat="open"] .page-loading,
       body[data-chat="open"] .content-loading { right: var(--chat-width); }
     }
     body[data-reduce-motion="true"] .content-loading img { animation: none; }
