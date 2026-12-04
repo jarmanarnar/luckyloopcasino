@@ -22,11 +22,6 @@ html:has(.notifications-drawer[open]) { overflow: hidden; }
 .notifications-drawer[open] {
   display: flex;
   flex-direction: column;
-  transition: translate var(--sidebar-duration) var(--sidebar-easing);
-}
-
-@starting-style {
-  .notifications-drawer[open] { translate: 100%; }
 }
 
 .notifications-drawer::backdrop { background: var(--overlay-backdrop); }
@@ -202,8 +197,3 @@ html:has(.notifications-drawer[open]) { overflow: hidden; }
 @media (max-width: 32rem) {
   .notifications-drawer { width: 100%; border-left: 0; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .notifications-drawer[open] { transition: none; }
-}
-body[data-reduce-motion="true"] .notifications-drawer[open] { transition: none; }

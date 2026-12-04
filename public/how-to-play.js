@@ -84,7 +84,8 @@ export function initHowToPlay({ router } = {}) {
 
   controller = {
     openHowToPlay({ returnFocusTo = document.activeElement } = {}) {
-      if (dialog.open || document.querySelector('dialog[open]')) return;
+      if (dialog.open) return;
+      if (document.querySelector('dialog[open]') && !returnFocusTo?.closest('dialog[open]')) return;
       opener = returnFocusTo;
       index = 0;
       render();

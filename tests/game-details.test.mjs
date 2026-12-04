@@ -66,13 +66,14 @@ function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', fro
     subscribe(fn) { memberSubscriptions.add(fn); return () => memberSubscriptions.delete(fn); },
   };
   document.body.dataset.auth = signedIn ? 'member' : 'guest';
+  const collections = [{ id: 'fruit', title: 'Fruit Games' }];
   const context = {
     document, router, member, formatRoute, parseRoute, GAMES: games,
     GAME_ARTWORK, createGameArt: (game, options) => createGameArt(game, { ...options, document }),
     PROVIDERS: [{ id: 'studio', name: 'Studio' }, { id: 'other', name: 'Other Studio' }],
-    CATEGORIES: [{ id: 'all', title: 'All Games' }, { id: 'fruit', title: 'Fruit Games' }, { id: 'slots', title: 'Slots' }],
+    getCatalogCollections: () => collections,
     LEGACY_CATEGORIES: [], GAME_FAMILIES: [{ id: 'slots', title: 'Slots' }], GAME_TYPES: [{ id: 'slots', title: 'Slots' }],
-    getGameTypeId: () => 'slots', getGameCategoryIds: () => ['all', 'fruit', 'slots'],
+    getGameTypeId: () => 'slots', getGameCategoryIds: () => ['slots', ...collections.map(collection => collection.id)],
     getGameReleaseDate: game => game.id === 'beta' ? '2026-01-15' : null,
     createShelfIcon: () => document.createElement('svg'),
     fetch() { throw Error('Pre-game details cannot load provider resources'); },
@@ -81,7 +82,7 @@ function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', fro
   const descendants = (element = root) => [element, ...element.children.flatMap(child => descendants(child))];
   const byText = (tag, text) => descendants().find(node => node.tagName === tag && node.textContent === text);
   const byRole = (role, label) => descendants().find(node => node.getAttribute('role') === role && node.textContent === label);
-  return { api, root, categories, slots, document, created, router, member, navigations, backs,
+  return { api, root, categories, collections, slots, document, created, router, member, navigations, backs,
     descendants, byText, byRole,
     byId: id => descendants().find(node => node.id === id),
     get route() { return route; },
@@ -93,7 +94,7 @@ test('pre-game details show actual catalog fields without loading a game or inve
   assert.equal(page.root.hidden, false);
   assert.equal(page.byText('h1', 'Alpha').textContent, 'Alpha');
   assert.ok(page.byText('a', 'Studio'));
-  assert.ok(page.byText('a', 'Slots'));
+  assert.equal(page.byText('a', 'Slots').href, '#/slots');
   assert.ok(page.byText('a', 'Fruit Games'));
   assert.equal(page.document.body.dataset.page, 'game-details');
   assert.equal(page.categories.dataset.activeMenu, '', 'a game details page must not falsely select All Games');
@@ -121,7 +122,7 @@ test('an unsigned visitor can read game information and open Login in place from
   assert.equal(page.navigations.length, 0);
 });
 
-test('the pre-game Back button always opens the lobby regardless of the originating page', () => {
+test('the pre-game Back button opens the lobby for browsing origins', () => {
   for (const from of ['#/fruit', '#/providers/studio', '#/profile', undefined]) {
     const page = detailsPage({ type: 'game-details', gameId: 'alpha', ...(from ? { from } : {}) });
     const back = page.byText('button', 'Back');
@@ -132,7 +133,17 @@ test('the pre-game Back button always opens the lobby regardless of the originat
   }
 });
 
-test('provider and collection links navigate to independent pages', () => {
+test('the pre-game Back button returns to the originating global search results', () => {
+  const from = '#/search?q=alpha&from=%23%2Fslots';
+  const page = detailsPage({ type: 'game-details', gameId: 'alpha', from });
+  const back = page.byText('button', 'Back');
+  assert.equal(back.getAttribute('aria-label'), 'Back to search results');
+  back.emit('click');
+  assert.deepEqual(page.backs, [parseRoute(from)]);
+  assert.equal(page.navigations.length, 0);
+});
+
+test('a provider link opens its provider page', () => {
   const page = detailsPage();
   const provider = page.byText('a', 'Studio');
   assert.equal(provider.href, '#/providers/studio');
@@ -144,6 +155,19 @@ test('provider and collection links navigate to independent pages', () => {
   assert.equal(page.route.type, 'provider');
   assert.equal(page.route.providerId, 'studio');
   assert.equal(page.root.hidden, true);
+});
+
+test('collection links reflect current membership and open the collection page', () => {
+  const page = detailsPage();
+  assert.ok(page.byText('dt', 'Collections'));
+  page.collections[0].title = 'Fruit Selection';
+  page.router.navigate({ type: 'game-details', gameId: 'beta' });
+  assert.equal(page.byText('a', 'Fruit Games'), undefined);
+  const link = page.byText('a', 'Fruit Selection');
+  assert.equal(link.href, '#/collections/fruit');
+  link.emit('click');
+  assert.equal(page.route.type, 'category');
+  assert.equal(page.route.categoryId, 'fruit');
 });
 
 test('favorite controls share member state and reflect changes made elsewhere without rerendering the page', () => {

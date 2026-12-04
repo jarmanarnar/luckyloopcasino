@@ -7,7 +7,6 @@
   flex-direction: column;
   gap: .5rem;
 }
-body[data-chat="open"] .lobby-promotions,
 body:has(dialog[open]) .lobby-promotions { visibility: hidden; }
 body:is([data-player-mobile="true"], [data-player-fullscreen="true"]) .lobby-promotions { display: none; }
 .lobby-promotions__trigger {

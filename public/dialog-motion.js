@@ -1,10 +1,15 @@
 import { POPUP_MOTION, closePopovers } from './popover-motion.js';
 
 const controllers = new WeakMap();
-const dialogs = '#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary, #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog, #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog, .chat-sheet';
+const dialogs = '#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary, #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog, #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog';
 const steps = '#redeem-methods, #redeem-details, #auth-form, #auth-recovery, #profile-summary-overview, #profile-editor, .spin-wheel__play, .spin-wheel__prizes';
 const easing = POPUP_MOTION.easing;
 const nativeClose = (dialog, value) => value === undefined ? dialog.close() : dialog.close(value);
+
+function closedFrame(dialog) {
+  if (dialog.id === 'notifications-drawer') return { opacity: 1, translate: '100% 0' };
+  return { opacity: 0, translate: `0 ${POPUP_MOTION.offset}px` };
+}
 
 // Only user dismissals use this path. Native close() stays synchronous for
 // navigation, sign-out and dialog-to-dialog handoffs.
@@ -62,7 +67,7 @@ export function initDialogMotion({ window: scope = window, document: doc = docum
     if (!eligible(dialog) || !enabled(dialog)) return;
     const style = running.has(dialog) ? scope.getComputedStyle?.(dialog) : null;
     const from = style ? { opacity: style.opacity || '1', translate: style.translate && style.translate !== 'none' ? style.translate : '0 0' }
-      : { opacity: 0, translate: `0 ${POPUP_MOTION.offset}px` };
+      : closedFrame(dialog);
     animate(dialog, [from, { opacity: 1, translate: '0 0' }], POPUP_MOTION.duration);
   }
   function dismiss(dialog, options = {}) {
@@ -84,7 +89,7 @@ export function initDialogMotion({ window: scope = window, document: doc = docum
     for (const [element, animation] of stepAnimations) {
       if (dialog.contains(element)) { animation.cancel(); stepAnimations.delete(element); }
     }
-    animate(dialog, [{ opacity, translate }, { opacity: 0, translate: `0 ${POPUP_MOTION.offset}px` }], POPUP_MOTION.duration,
+    animate(dialog, [{ opacity, translate }, closedFrame(dialog)], POPUP_MOTION.duration,
       { ...options, closing: true });
   }
 

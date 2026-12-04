@@ -178,7 +178,7 @@ export function initPopupNavigation({ window: scope = window, document: doc = sc
     return handle;
   }
   function nativeRecord(dialog) {
-    if (!dialog || dialog.id === 'site-menu') return null;
+    if (!dialog || dialog.id === 'site-menu' || dialog.id === 'global-search-dialog') return null;
     if (!records.has(dialog)) records.set(dialog, {
       id: dialog.id || 'dialog', owner: dialog, isOpen: () => dialog.open,
       close: () => dialog.close(),

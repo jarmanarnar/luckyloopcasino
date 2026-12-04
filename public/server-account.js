@@ -1,4 +1,5 @@
 import { createDemoAccount, accountMemberState } from './demo-account-state.js';
+import { setServerPopularityScores } from './catalog-popularity.js';
 
 export async function openServerAccount({ scope = globalThis.window, fetch: request = globalThis.fetch } = {}) {
   let snapshot = { ...createDemoAccount({}, { playerId: 'server-guest' }), serverManaged: true, signedIn: false, identity: null };
@@ -15,6 +16,7 @@ export async function openServerAccount({ scope = globalThis.window, fetch: requ
     if (data.snapshot && data.member) {
       const changed = snapshot.playerId !== data.snapshot.playerId || snapshot.revision !== data.snapshot.revision || snapshot.signedIn !== data.snapshot.signedIn;
       snapshot = data.snapshot; member = data.member; capabilities = data.capabilities || {};
+      if (data.popularityScores || route === 'session') setServerPopularityScores(data.popularityScores || {});
       if (changed) for (const listener of listeners) { try { listener(); } catch (error) { scope?.console?.error('Unable to refresh account view:', error); } }
     }
     if (!data.result) throw new Error('Invalid account response.');

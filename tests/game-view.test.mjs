@@ -529,6 +529,13 @@ test('Escape from a refreshed game returns to the originating category route wit
   assert.equal(page.nodes['game-frame-host'].children.length, 0);
 });
 
+test('Escape from a direct game details link can return to its originating search', () => {
+  const page = gamePage({ hash: '#/games/alpha?from=%23%2Fsearch%3Fq%3Dalpha', routerMode: true });
+  page.escape();
+  assert.equal(page.router.getRoute().type, 'search');
+  assert.equal(page.router.getRoute().query, 'alpha');
+});
+
 test('a removed game deep link canonicalizes to home without allocating a provider session', () => {
   const page = gamePage({ hash: '#game=removed', routerMode: true });
   assert.equal(page.router.getRoute().type, 'home');

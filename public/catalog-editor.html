@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Catalog editor · COP COIN</title>
+  <link rel="icon" href="assets/brand/cop-coin-cc.webp">
+  <link rel="stylesheet" href="typography.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="catalog-editor.css">
+  <script type="module" src="catalog-editor.js"></script>
+</head>
+<body>
+  <main id="editor" hidden>
+    <header class="editor-header">
+      <div><h1>Catalog editor</h1><p>Changes are saved to this local demo.</p></div>
+      <a href="./#/">Open lobby</a>
+    </header>
+    <nav id="views" aria-label="Catalog editor">
+      <button type="button" data-view="rows" aria-pressed="true">Lobby rows</button>
+      <button type="button" data-view="featured" aria-pressed="false">Recommended games</button>
+      <button type="button" data-view="collections" aria-pressed="false">Collections</button>
+    </nav>
+    <section id="rows">
+      <h2>Lobby rows</h2>
+      <p>Choose the home page rows and their order. Visible collections also appear in this order in the side menu.</p>
+      <ol id="row-list" class="editor-list"></ol>
+    </section>
+    <section id="games" hidden>
+      <div class="section-header">
+        <h2 id="game-heading">Recommended games</h2>
+        <button type="button" id="new-collection" hidden>New collection</button>
+      </div>
+      <form id="create-collection" class="form-row" hidden>
+        <label>Collection name<input name="title" maxlength="80" required></label>
+        <button type="submit">Create</button><button type="button" id="cancel-create">Cancel</button>
+      </form>
+      <label class="scope"><span id="scope-label">Page</span><select id="scope"></select></label>
+      <p id="scope-note"></p>
+      <div class="game-lists" id="game-lists">
+        <section>
+          <h3 id="rank-heading">Recommended order</h3>
+          <ol id="ranked" class="editor-list"></ol>
+          <p id="empty-ranked"></p>
+        </section>
+        <section>
+          <h3>Add games</h3>
+          <label class="query"><span>Search games</span><input type="search" id="query" placeholder="Game or provider" autocomplete="off"></label>
+          <ul id="matches" class="editor-list"></ul>
+          <p id="match-note"></p>
+        </section>
+      </div>
+      <details id="manage-collection" hidden>
+        <summary>Collection settings</summary>
+        <form id="rename" class="form-row">
+          <label>Collection name<input name="title" maxlength="80" required></label>
+          <button type="submit">Rename</button>
+        </form>
+        <button type="button" id="delete-collection">Delete collection</button>
+      </details>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <noscript>This editor requires JavaScript.</noscript>
+</body>
+</html>

@@ -33,6 +33,10 @@ jobs:
         run: npm test
       - name: Build versioned static site
         run: npm run build
+      - name: Install Chromium for the catalog journey
+        run: npx --no-install playwright-core install --with-deps --only-shell chromium
+      - name: Test the built catalog in a browser
+        run: npm run test:browser
       - name: Configure GitHub Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Upload site files

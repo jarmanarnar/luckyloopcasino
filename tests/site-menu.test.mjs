@@ -2,23 +2,33 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
-import { GAME_FAMILIES, getGamesForCategory } from '../public/collections.js';
+import { GAME_FAMILIES } from '../public/collections.js';
 import { createMemberState } from '../public/member-state.js';
-import { getFavoriteGames } from '../public/catalog-page-model.js';
-import { initSiteSearch } from '../public/site-search.js';
+import { getCatalogDestination, getFavoriteGames } from '../public/catalog-page-model.js';
+import { initRouter } from '../public/routes.js';
+import { routeBrowser } from './helpers/route-browser.mjs';
 
 const source = (await readFile(new URL('../public/site-menu.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '').replace('export function initSiteMenu', 'function initSiteMenu');
 
-function menuPage({ desktop = false, routeFromGame = false, storage = new Map(), favorites = [],
+function menuPage({ desktop = false, routeFromGame = false, hash = '#/', storage = new Map(), favorites = [],
   reduced = false, siteReduced = false, sidebarDuration = '240ms', guest = false, animations = false, hidden = false, hover = true } = {}) {
-  const calls = [], closeEvents = [], observers = [], windowEvents = {}, providerCalls = [], lobbyActions = [], helpCalls = [];
+  const calls = [], closeEvents = [], observers = [], windowEvents = {}, providerCalls = [], lobbyActions = [];
+  const searchRequests = [];
+  const browser = routeBrowser(hash);
+  const router = initRouter({ window: browser.scope });
   const menuAnimations = [];
   const timers = new Map();
   let timerId = 0;
   const document = { body: { dataset: { view: 'lobby' } }, activeElement: null, hidden };
   let memberState = createMemberState({ favorites });
   const memberListeners = [];
+  let visibleCollections = [
+    { id: 'top-picks', title: 'Top Picks' },
+    { id: 'christmas-special', title: 'Christmas Special' },
+    { id: 'new-arrivals', title: 'New Arrivals' },
+  ];
+  const layoutListeners = new Set();
   class Node {
     constructor(tagName = 'div') {
       this.tagName = tagName.toUpperCase();
@@ -89,7 +99,6 @@ function menuPage({ desktop = false, routeFromGame = false, storage = new Map(),
       const property = {
         '[data-menu-category]': 'menuCategory',
         '[data-menu-feature]': 'menuFeature',
-        '[data-menu-disclosure]': 'menuDisclosure',
         '[data-tooltip]': 'tooltip',
       }[selector];
       if (!property) throw new Error(`Unexpected selector ${selector}`);
@@ -153,14 +162,14 @@ function menuPage({ desktop = false, routeFromGame = false, storage = new Map(),
   const ids = ['menu-toggle', 'site-menu', 'menu-navigation', 'menu-buy', 'menu-redeem',
     'catalog-categories', 'coin-wallet', 'site-logo', 'other-dialog',
     'site-sidebar', 'sidebar-header', 'sidebar-content', 'menu-content', 'menu-shortcuts',
-    'menu-mobile-header', 'menu-search', 'menu-tooltip', 'site-search', 'site-search-input',
+    'menu-mobile-header', 'menu-search', 'menu-tooltip',
     'bottom-menu', 'mobile-nav', 'mobile-nav-menu', 'mobile-nav-lobby', 'mobile-nav-store', 'mobile-nav-redeem',
     'lobby-view', 'game-view', 'store-view', 'feature-view', 'game-details-view'];
   const nodes = Object.fromEntries(ids.map(id => {
-    const tagName = id === 'site-menu' || id === 'other-dialog' || id === 'site-search' ? 'dialog'
+    const tagName = id === 'site-menu' || id === 'other-dialog' ? 'dialog'
       : id === 'menu-toggle' || id === 'menu-buy' || id === 'menu-redeem' || id === 'menu-search'
         || id === 'bottom-menu' || id.startsWith('mobile-nav-') ? 'button'
-        : id === 'site-logo' ? 'a' : id === 'site-search-input' ? 'input' : 'div';
+      : id === 'site-logo' ? 'a' : 'div';
     const node = new Node(tagName);
     node.id = id;
     return [id, node];
@@ -195,37 +204,18 @@ function menuPage({ desktop = false, routeFromGame = false, storage = new Map(),
   const hoverPointer = new Node();
   hoverPointer.matches = hover;
   nodes['coin-wallet'].dataset.currency = 'GC';
-  nodes['catalog-categories'].dataset.activeMenu = 'lobby';
-  const categoryButtons = new Map(GAME_FAMILIES.map(category => category.id).map(id => {
-    const button = new Node();
-    button.dataset.category = id;
-    button.setAttribute('aria-pressed', 'false');
-    button.addEventListener('click', () => {
-      calls.push(`category:${id}`);
-      nodes['catalog-categories'].dataset.activeMenu = id;
-      for (const [candidate, node] of categoryButtons) node.setAttribute('aria-pressed', String(candidate === id));
-    });
-    return [id, button];
-  }));
-  nodes['catalog-categories'].querySelector = selector => {
-    if (selector === '[data-category][aria-pressed="true"]') {
-      return [...categoryButtons.values()].find(node => node.getAttribute('aria-pressed') === 'true') || null;
-    }
-    return categoryButtons.get(selector.match(/^\[data-category="([^"]+)"\]$/)?.[1]) || null;
-  };
   document.querySelector = selector => {
-    if (selector === 'dialog[open]') return ['site-menu', 'other-dialog', 'site-search'].map(id => nodes[id]).find(node => node.open) || null;
+    if (selector === 'dialog[open]') return ['site-menu', 'other-dialog'].map(id => nodes[id]).find(node => node.open) || null;
     return nodes[selector.slice(1)] || null;
   };
   document.createElement = tag => new Node(tag);
   const pageHeading = new Node();
-  function routeCategory(id) {
+  function routeCategory(id, route) {
     assert.equal(nodes['site-menu'].open, false);
     calls.push(`category:${id}`);
-    nodes['catalog-categories'].dataset.activeMenu = id;
+    router.navigate(route);
     document.body.dataset.view = 'lobby';
-    document.body.dataset.page = 'category';
-    for (const [candidate, node] of categoryButtons) node.setAttribute('aria-pressed', String(candidate === id));
+    document.body.dataset.page = route.type;
     pageHeading.focus();
   }
   const catalog = {
@@ -233,28 +223,26 @@ function menuPage({ desktop = false, routeFromGame = false, storage = new Map(),
       getState: () => memberState,
       subscribe(listener) { memberListeners.push(listener); },
     },
-    openHowToPlay(options) {
-      assert.equal(nodes['site-menu'].open, false);
-      assert.equal(nodes['lobby-view'].inert, false, 'restore the page before opening another dialog');
-      calls.push('help:open');
-      helpCalls.push(options);
-    },
     openHome() {
       assert.equal(nodes['site-menu'].open, false);
       calls.push('home:open');
-      nodes['catalog-categories'].dataset.activeMenu = 'lobby';
+      router.navigate({ type: 'home' });
       document.body.dataset.view = 'lobby'; document.body.dataset.page = 'home';
       pageHeading.focus();
     },
-    openRecentGames() { routeCategory('recent-games'); },
-    openCategory(id) { routeCategory(id); },
-    openFavorites() { routeCategory('favorites'); },
+    openRecentGames() { routeCategory('recent-games', { type: 'recent-games' }); },
+    openGames() { routeCategory('games', { type: 'games' }); },
+    openCategory(id) {
+      const family = GAME_FAMILIES.some(item => item.id === id);
+      routeCategory(id, family ? { type: 'family', gameTypeId: id } : { type: 'category', categoryId: id });
+    },
+    openFavorites() { routeCategory('favorites', { type: 'favorites' }); },
     openStore() {
       assert.equal(nodes['site-menu'].open, false);
       calls.push('store:open');
       document.body.dataset.view = 'lobby';
       document.body.dataset.page = 'store';
-      nodes['catalog-categories'].dataset.activeMenu = 'store';
+      router.navigate({ type: 'store' });
       pageHeading.focus();
     },
     openFeature(id) {
@@ -262,17 +250,14 @@ function menuPage({ desktop = false, routeFromGame = false, storage = new Map(),
       calls.push(`feature:${id}`);
       document.body.dataset.view = 'lobby';
       document.body.dataset.page = id;
-      nodes['catalog-categories'].dataset.activeMenu = id;
+      router.navigate({ type: 'feature', pageId: id });
       pageHeading.focus();
     },
     openSearch(options) {
-      assert.equal(options.returnFocusTo, nodes['menu-search'], 'the shared search adapter preserves its opener');
       assert.equal(nodes['site-menu'].open, false);
-      nodes['catalog-categories'].dataset.activeMenu = 'search';
-      document.body.dataset.view = 'lobby';
-      document.body.dataset.page = 'search';
+      assert.equal(options.returnFocusTo.getClientRects().length, 1, 'the search opener is visible when the drawer closes');
+      searchRequests.push(options);
       calls.push('search:open');
-      nodes['site-search-input'].focus();
     },
     openProviders(options) {
       assert.equal(nodes['site-menu'].open, false);
@@ -281,8 +266,7 @@ function menuPage({ desktop = false, routeFromGame = false, storage = new Map(),
       document.body.dataset.view = 'lobby';
       document.body.dataset.page = 'providers';
       pageHeading.focus();
-      nodes['catalog-categories'].dataset.activeMenu = 'providers';
-      for (const button of categoryButtons.values()) button.setAttribute('aria-pressed', 'false');
+      router.navigate({ type: 'providers' });
     },
   };
   if (routeFromGame) catalog.returnToLobby = action => {
@@ -290,7 +274,9 @@ function menuPage({ desktop = false, routeFromGame = false, storage = new Map(),
     lobbyActions.push(() => { document.body.dataset.view = 'lobby'; action?.(); });
   };
   const context = {
-    document, Element: Node, GAME_FAMILIES, getGamesForCategory, getFavoriteGames, catalog, initSiteSearch,
+    document, Element: Node, getFavoriteGames, getCatalogDestination, GAME_FAMILIES, router, catalog,
+    getVisibleCatalogCollections: () => visibleCollections,
+    merchandising: { subscribe(listener) { layoutListeners.add(listener); return () => layoutListeners.delete(listener); } },
     getComputedStyle: element => ({
       transform: element.computedTransform || 'matrix(1, 0, 0, 1, 0, 0)',
       getPropertyValue: property => property === '--sidebar-duration' ? sidebarDuration : '',
@@ -299,6 +285,7 @@ function menuPage({ desktop = false, routeFromGame = false, storage = new Map(),
     clearTimeout(id) { timers.delete(id); },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     createShelfIcon: () => new Node(),
+    createUiIcon: () => new Node('svg'),
     window: {
       innerWidth: 1280, innerHeight: 900,
       addEventListener(type, callback) { windowEvents[type] = callback; },
@@ -315,20 +302,20 @@ function menuPage({ desktop = false, routeFromGame = false, storage = new Map(),
       disconnect() { this.targets = []; }
     },
   };
-  const api = vm.runInNewContext(`${source}\ninitSiteMenu({...catalog, ...initSiteSearch(catalog)});`, context);
+  const api = vm.runInNewContext(`${source}\ninitSiteMenu({router, ...catalog});`, context);
   const flushClose = () => { while (closeEvents.length) closeEvents.shift()(); };
   const item = id => nodes['menu-content'].descendants().find(node => node.dataset.menuCategory === id);
+  const group = id => nodes['menu-content'].descendants().find(node => node.dataset.menuGroup === id);
   const feature = id => nodes['menu-content'].descendants().find(node => node.dataset.menuFeature === id);
-  const socialCasino = nodes['menu-navigation'].children.find(node => node.dataset.menuDisclosure === 'social-casino');
-  const casinoItems = socialCasino?.nextSibling;
   const finishExit = () => nodes['site-sidebar'].emit('transitionend', { propertyName: 'transform' });
   const resize = (matches, { settle = true } = {}) => {
     breakpoint.matches = matches;
     breakpoint.emit('change', { matches });
     if (settle) finishExit();
   };
-  return { nodes, document, calls, categoryButtons, observers, windowEvents, context, api, timers, motion, finishExit, menuAnimations,
-    item, feature, socialCasino, casinoItems, flushClose, providerCalls, helpCalls, headerParent, headerShell, headerActions, resize, pageHeading,
+  return { nodes, document, calls, router, browser, observers, windowEvents, context, api, timers, motion, finishExit, menuAnimations,
+    item, group, feature, flushClose, providerCalls, searchRequests, headerParent, headerShell, headerActions, resize, pageHeading,
+    setCollections(items) { visibleCollections = items; for (const listener of layoutListeners) listener(); },
     keydown: (key, options = {}) => documentEvents.emit('keydown', { key, ...options }),
     setFavorites(favorites) { memberState = createMemberState({ ...memberState, favorites }); memberListeners.forEach(listener => listener()); },
     flushLobby() { while (lobbyActions.length) lobbyActions.shift()(); } };
@@ -357,7 +344,7 @@ test('blocked browser storage does not prevent sidebar initialization or togglin
   assert.equal(page.document.body.dataset.sidebar, 'expanded');
 });
 
-test('menu opens once, focuses BUY, and only lists available collections', () => {
+test('menu opens once, focuses BUY, and keeps Providers visible', () => {
   const page = menuPage();
   assert.equal(page.nodes['site-sidebar'].hidden, true);
   assert.equal(page.nodes['site-sidebar'].inert, true);
@@ -371,54 +358,50 @@ test('menu opens once, focuses BUY, and only lists available collections', () =>
   assert.equal(page.document.activeElement, page.nodes['menu-buy']);
   assert.equal(page.nodes['menu-toggle'].listeners.get('click').length, 1);
   assert.ok(page.item('lobby'));
-  assert.equal(page.item('search'), undefined, 'the Search shortcut replaces a separate Games destination');
-  assert.equal(page.item('all'), undefined, 'All Games must not have a separate menu destination');
+  assert.equal(page.item('search'), undefined, 'the Search shortcut is an action');
+  assert.equal(page.group('games').getAttribute('aria-label'), 'Games');
+  assert.equal(page.item('games').getAttribute('aria-label'), 'All games');
+  assert.equal(page.item('all'), undefined, 'one entry opens the full Games catalog');
   for (const id of ['popular', 'new-releases']) {
     assert.equal(page.item(id), undefined, 'retired discovery collections have no menu shortcuts');
   }
-  assert.equal(page.categoryButtons.has('all'), false);
-  for (const category of GAME_FAMILIES) assert.equal(!!page.item(category.id), getGamesForCategory(category.id).length > 0);
-  assert.deepEqual(page.casinoItems.children.map(button => button.dataset.menuCategory),
-    ['slots', 'table', 'scratchcards', 'tap', 'arcade'], 'Game Types remains independent of flexible lobby categories');
-  for (const id of ['wild-west', 'gold-rush', 'egypt', 'asian', 'fruit', 'megaways']) {
-    assert.equal(page.item(id), undefined, `${id} is a collection, not a game type`);
-  }
-  assert.equal(page.feature('achievements').parentElement.nextSibling, page.nodes['menu-navigation']);
-  const providersGroup = page.nodes['menu-navigation'].nextSibling;
-  assert.equal(providersGroup.getAttribute('aria-label'), 'Game providers');
-  assert.deepEqual(providersGroup.children, [page.item('providers')]);
-  assert.equal(page.nodes['menu-navigation'].contains(page.item('providers')), false);
-  assert.equal(page.item('providers').getClientRects().length, 1, 'Providers stays visible with categories closed');
-  assert.equal(page.categoryButtons.has('providers'), false);
+  const providers = page.item('providers');
+  assert.equal(page.feature('achievements').parentElement.nextSibling, providers.parentElement);
+  assert.deepEqual(providers.parentElement.children.filter(node => node.tagName === 'BUTTON'),
+    [page.group('games'), providers]);
+  assert.equal(providers.getClientRects().length, 1);
 });
 
-test('sidebar highlights a game type and clears its selection when Search opens', () => {
-  const page = menuPage({ desktop: true });
-  const arcade = page.item('arcade');
-  assert.ok(page.item('lobby'));
-  assert.equal(page.item('all'), undefined);
-  page.socialCasino.click();
-  arcade.click();
-  assert.equal(page.calls.at(-1), 'category:arcade');
-  assert.equal(page.document.body.dataset.page, 'category');
-  page.observers[0].callback();
-  assert.equal(arcade.getAttribute('aria-current'), 'page');
-  page.nodes['menu-search'].click();
-  assert.equal(page.calls.at(-1), 'search:open');
-  assert.equal(page.document.body.dataset.page, 'search');
-  assert.equal(page.document.activeElement, page.nodes['site-search-input']);
-  page.observers[0].callback();
-  assert.equal(arcade.getAttribute('aria-current'), null);
-  assert.equal(page.item('search'), undefined);
-  assert.equal(page.item('lobby').getAttribute('aria-current'), null);
+test('Games remains the current menu destination when changing its game type filter', () => {
+  for (const desktop of [true, false]) {
+    const page = menuPage({ desktop, hash: '#/search?type=slots' });
+    page.api.openMenu();
+    for (const family of GAME_FAMILIES) assert.equal(page.item(family.id).getAttribute('aria-current'), null);
+    const buttons = page.nodes['menu-content'].descendants();
+    assert.equal(buttons.some(button => button.getAttribute('aria-label') === 'Game Types'), false);
+    assert.deepEqual(buttons.filter(button => button.getAttribute('aria-current') === 'page'), [page.item('games')]);
+    const group = page.group('games');
+    assert.equal(group.getAttribute('aria-expanded'), 'true');
+    group.click();
+    page.router.navigate({ type: 'games', gameTypeId: 'table' }, { replace: true });
+    assert.equal(group.getAttribute('aria-expanded'), 'false', 'changing a filter preserves a manual collapse');
+    assert.deepEqual(buttons.filter(button => button.getAttribute('aria-current') === 'page'), [page.item('games')]);
+    const refreshed = menuPage({ desktop, hash: page.browser.scope.location.hash });
+    refreshed.api.openMenu();
+    assert.equal(refreshed.item('games').getAttribute('aria-current'), 'page');
+  }
 });
 
 test('Search is available in the desktop sidebar and the member drawer', () => {
   for (const guest of [true, false]) {
     for (const desktop of [true, false]) {
       const page = menuPage({ guest, desktop });
-      if (!desktop) page.api.openMenu();
-      assert.equal(page.item('search'), undefined, 'Games must not duplicate the Search shortcut');
+      const opener = page.nodes['mobile-nav-menu'];
+      if (!desktop) {
+        opener.visible = !guest;
+        page.api.openMenu({ returnFocusTo: opener });
+      }
+      assert.equal(page.item('search'), undefined);
       const search = page.nodes['menu-search'];
       if (guest && !desktop) {
         assert.equal(search.getClientRects().length, 0);
@@ -426,21 +409,100 @@ test('Search is available in the desktop sidebar and the member drawer', () => {
       }
       assert.equal(search.getClientRects().length, 1);
       search.click();
-      assert.equal(page.nodes['site-search'].open, false, 'Search opens a routed page, not a dialog');
       if (!desktop) assert.equal(page.calls.includes('search:open'), false, 'wait for drawer close before opening Search');
       page.flushClose();
       assert.equal(page.calls.at(-1), 'search:open');
-      assert.equal(page.document.body.dataset.page, 'search');
-      assert.equal(page.nodes['catalog-categories'].dataset.activeMenu, 'search');
-      assert.equal(page.document.activeElement, page.nodes['site-search-input']);
+      assert.equal(page.searchRequests.length, 1);
+      assert.equal(page.searchRequests[0].returnFocusTo, desktop ? search : opener);
       assert.equal(page.calls.includes('category:search'), false);
       if (desktop) assert.equal(page.calls.some(call => call === 'menu:open' || call === 'menu:close'), false);
-      if (desktop) page.observers[0].callback();
-      else page.api.openMenu();
-      assert.equal(page.item('search'), undefined);
-      assert.equal(page.item('lobby').getAttribute('aria-current'), null);
+      assert.equal(search.getAttribute('aria-current'), null);
+      assert.equal(page.item('lobby').getAttribute('aria-current'), 'page');
     }
   }
+});
+
+test('Games expands in place from the desktop rail and mobile drawer and All games opens the catalog', () => {
+  for (const desktop of [true, false]) {
+    const page = menuPage({ desktop });
+    if (!desktop) page.api.openMenu();
+    const group = page.group('games');
+    assert.equal(group.getAttribute('aria-expanded'), 'false');
+    const before = page.browser.entries.length;
+    group.click();
+    assert.equal(group.getAttribute('aria-expanded'), 'true');
+    assert.equal(group.getAttribute('aria-controls'), page.item('games').parentElement.id);
+    assert.deepEqual(page.item('games').parentElement.children.map(button => button.dataset.menuCategory),
+      ['games', 'top-picks', 'christmas-special', 'new-arrivals', ...GAME_FAMILIES.map(type => type.id)]);
+    assert.equal(page.item('games').getClientRects().length, 1);
+    if (desktop) assert.equal(page.document.body.dataset.sidebar, 'expanded');
+    else assert.equal(page.nodes['site-menu'].open, true);
+    group.click();
+    assert.equal(group.getAttribute('aria-expanded'), 'false');
+    assert.equal(page.item('games').getClientRects().length, 0);
+    group.click();
+    assert.equal(page.browser.entries.length, before);
+    assert.equal(page.browser.scope.location.hash, '#/');
+    page.item('games').click();
+    if (!desktop) assert.equal(page.browser.scope.location.hash, '#/');
+    page.flushClose();
+    assert.equal(page.calls.at(-1), 'category:games');
+    assert.equal(page.browser.scope.location.hash, '#/games');
+    if (!desktop) page.api.openMenu();
+    assert.equal(page.item('games').getAttribute('aria-current'), 'page');
+    assert.equal(page.nodes['menu-search'].getAttribute('aria-current'), null);
+  }
+});
+
+test('family and collection links navigate only on child selection and select their own destination', () => {
+  for (const desktop of [true, false]) {
+    const page = menuPage({ desktop });
+    const group = page.group('games');
+    for (const [id, hash] of [
+      ['slots', '#/slots'],
+      ['christmas-special', '#/collections/christmas-special'],
+    ]) {
+      if (!desktop) page.api.openMenu();
+      if (group.getAttribute('aria-expanded') !== 'true') group.click();
+      assert.equal(page.item(id).getClientRects().length, 1);
+      page.item(id).click();
+      page.flushClose();
+      assert.equal(page.browser.scope.location.hash, hash);
+      if (!desktop) page.api.openMenu();
+      assert.equal(page.item(id).getAttribute('aria-current'), 'page');
+      assert.equal(group.getAttribute('aria-current'), null);
+      assert.equal(page.item('games').getAttribute('aria-current'), null);
+    }
+  }
+});
+
+test('the Games menu keeps published collections between All games and game types as the catalog changes', () => {
+  const page = menuPage({ desktop: true });
+  const group = page.group('games');
+  const customId = 'custom-12345678-1234-1234-1234-123456789abc';
+  group.click();
+  const labels = () => group.nextSibling.children.map(node => node.getAttribute('aria-label'));
+  const families = GAME_FAMILIES.map(family => family.title);
+  assert.deepEqual(labels(), ['All games', 'Top Picks', 'Christmas Special', 'New Arrivals', ...families]);
+  assert.equal(page.item('popular'), undefined);
+  page.setCollections([
+    { id: 'new-arrivals', title: 'New Arrivals' },
+    { id: customId, title: 'Weekend selection' },
+  ]);
+  assert.equal(group.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(labels(), ['All games', 'New Arrivals', 'Weekend selection', ...families]);
+  assert.equal(page.item('top-picks'), undefined);
+  page.item(customId).focus();
+  page.setCollections([{ id: customId, title: 'Weekend picks' }]);
+  assert.deepEqual(labels(), ['All games', 'Weekend picks', ...families]);
+  assert.equal(page.document.activeElement, page.item(customId));
+  page.item(customId).click();
+  assert.equal(page.browser.scope.location.hash, '#/collections/' + customId);
+  page.item(customId).focus();
+  page.setCollections([]);
+  assert.deepEqual(labels(), ['All games', ...families]);
+  assert.notEqual(group.disabled, true);
+  assert.ok([group, page.item('games')].includes(page.document.activeElement));
 });
 
 test('Escape closes the drawer, resets its trigger and restores focus', () => {
@@ -672,20 +734,9 @@ test('menu exit fallback closes and hands off only once if the animation never f
   assert.equal(page.timers.size, 0);
 });
 
-test('category and Providers page navigation runs only after the drawer closes', () => {
+test('Providers navigation runs only after the drawer closes', () => {
   const page = menuPage();
   page.api.openMenu({ returnFocusTo: page.nodes['bottom-menu'] });
-  page.socialCasino.click();
-  assert.equal(page.nodes['site-menu'].open, true);
-  page.item('slots').click();
-  assert.equal(page.nodes['site-menu'].open, false);
-  assert.ok(!page.calls.includes('category:slots'));
-  page.flushClose();
-  assert.equal(page.document.activeElement, page.pageHeading);
-  assert.equal(page.calls.at(-1), 'category:slots');
-  page.nodes['menu-toggle'].click();
-  assert.equal(page.item('slots').getAttribute('aria-current'), 'page');
-  assert.equal(page.categoryButtons.has('providers'), false);
   page.item('providers').click();
   assert.equal(page.nodes['site-menu'].open, false);
   assert.equal(page.providerCalls.length, 0, 'Providers waits for the native drawer close event');
@@ -693,10 +744,8 @@ test('category and Providers page navigation runs only after the drawer closes',
   assert.equal(page.calls.at(-1), 'category:providers');
   assert.equal(page.providerCalls.length, 1);
   assert.equal(page.providerCalls[0], undefined);
-  assert.ok([...page.categoryButtons.values()].every(button => button.getAttribute('aria-pressed') === 'false'));
   page.nodes['menu-toggle'].click();
   assert.equal(page.item('providers').getAttribute('aria-current'), 'page');
-  assert.equal(page.item('slots').getAttribute('aria-current'), null);
 });
 
 test('member destinations navigate after the mobile drawer closes', () => {
@@ -725,7 +774,7 @@ test('member destinations navigate after the mobile drawer closes', () => {
   assert.ok(page.item('lobby'));
 });
 
-test('Lobby and personal collections stay above Achievements followed by Game Types', () => {
+test('Lobby and personal collections stay above Achievements and Providers', () => {
   for (const desktop of [true, false]) {
     const page = menuPage({ desktop });
     const group = page.item('lobby').parentElement;
@@ -733,10 +782,7 @@ test('Lobby and personal collections stay above Achievements followed by Game Ty
     assert.equal(group.nextSibling, page.feature('achievements').parentElement);
     assert.deepEqual(group.children.map(button => button.getAttribute('aria-label')),
       ['Lobby', 'Recent Games', 'Favorite Games']);
-    assert.deepEqual(page.nodes['menu-navigation'].children,
-      [page.socialCasino, page.casinoItems]);
-    assert.equal(page.feature('achievements').parentElement.nextSibling, page.nodes['menu-navigation']);
-    assert.equal(page.casinoItems.contains(page.item('favorites')), false);
+    assert.equal(page.feature('achievements').parentElement.nextSibling, page.item('providers').parentElement);
     assert.equal(page.nodes['menu-content'].descendants().filter(node => node.dataset.menuCategory === 'favorites').length, 1);
     page.api.openMenu();
     assert.equal(page.item('favorites').getClientRects().length, 1, 'visible even without saved games');
@@ -762,72 +808,12 @@ test('REDEEM opens a separate preview destination instead of performing a transa
   assert.equal(page.calls.includes('store:open'), false);
 });
 
-test('Game Types opens the desktop rail, toggles the categories in place and restores focus when closing', () => {
-  const page = menuPage({ desktop: true });
-  const { socialCasino, casinoItems } = page;
-  assert.equal(socialCasino.dataset.menuDisclosure, 'social-casino');
-  assert.equal(socialCasino.getAttribute('aria-label'), 'Game Types');
-  assert.equal(socialCasino.getAttribute('aria-expanded'), 'false');
-  assert.equal(socialCasino.getAttribute('aria-controls'), casinoItems.id);
-  assert.equal(casinoItems.hidden, true);
-  assert.equal(page.item('slots').getClientRects().length, 0);
-
-  socialCasino.click();
-  assert.equal(page.document.body.dataset.sidebar, 'expanded');
-  assert.equal(socialCasino.getAttribute('aria-expanded'), 'true');
-  assert.equal(page.item('slots').getClientRects().length, 1);
-
-  page.item('slots').focus();
-  socialCasino.click();
-  assert.equal(casinoItems.hidden, true);
-  assert.equal(page.document.activeElement, socialCasino);
-  assert.equal(page.document.body.dataset.sidebar, 'expanded');
-  assert.deepEqual(page.calls, []);
-});
-
-test('mobile Social Casino reveals the active category and respects a manual collapse', () => {
-  const page = menuPage();
-  const { socialCasino, casinoItems } = page;
-  page.api.openMenu();
-  assert.equal(casinoItems.hidden, true);
-  socialCasino.click();
-  assert.equal(page.nodes['site-menu'].open, true);
-  page.item('slots').click();
-  page.flushClose();
-  assert.equal(page.calls.at(-1), 'category:slots');
-
-  page.api.openMenu();
-  assert.equal(socialCasino.dataset.childActive, 'true');
-  assert.equal(socialCasino.getAttribute('aria-expanded'), 'true');
-  assert.equal(page.item('slots').getAttribute('aria-current'), 'page');
-  socialCasino.click();
-  page.observers[0].callback();
-  assert.equal(casinoItems.hidden, true);
-});
-
-test('How to Play appears immediately below Settings and opens help without changing pages', () => {
-  const page = menuPage({ desktop: true });
-  const help = page.feature('how-to-play');
-  assert.equal(page.feature('settings').nextSibling, help);
-  assert.equal(help.getAttribute('aria-haspopup'), 'dialog');
-  assert.equal(help.getAttribute('aria-controls'), 'how-to-play-dialog');
-  help.click();
-  assert.equal(page.calls.at(-1), 'help:open');
-  assert.equal(page.helpCalls[0].returnFocusTo, help);
-  assert.equal(page.calls.some(call => call.startsWith('feature:')), false);
-  assert.equal(page.document.body.dataset.view, 'lobby');
-});
-
-test('mobile How to Play waits for menu close and restores focus to its persistent opener', () => {
-  const page = menuPage();
-  page.nodes['mobile-nav-menu'].visible = true;
-  page.api.openMenu({ returnFocusTo: page.nodes['mobile-nav-menu'] });
-  page.feature('how-to-play').click();
-  assert.equal(page.nodes['site-menu'].open, false);
-  assert.equal(page.helpCalls.length, 0, 'wait for the native menu close event');
-  page.flushClose();
-  assert.equal(page.calls.at(-1), 'help:open');
-  assert.equal(page.helpCalls[0].returnFocusTo, page.nodes['mobile-nav-menu']);
+test('desktop and mobile leave coin help out of the sidebar', () => {
+  for (const desktop of [true, false]) {
+    const page = menuPage({ desktop });
+    assert.equal(page.feature('how-to-play'), undefined);
+    assert.equal(page.feature('settings').nextSibling, null);
+  }
 });
 
 test('drawer button accents track the selected currency only while open', () => {
@@ -885,9 +871,8 @@ test('desktop sidebar toggles without creating a modal or moving its shared cont
 test('desktop collection, Providers and BUY actions run immediately without a drawer close event', () => {
   const page = menuPage({ desktop: true });
   page.nodes['menu-toggle'].click();
-  page.socialCasino.click();
-  page.item('arcade').click();
-  assert.equal(page.calls.at(-1), 'category:arcade');
+  page.item('favorites').click();
+  assert.equal(page.calls.at(-1), 'category:favorites');
   assert.equal(page.document.activeElement, page.pageHeading);
   page.item('providers').click();
   assert.equal(page.calls.at(-1), 'category:providers');
@@ -1057,7 +1042,7 @@ test('missing transitionend falls back to the configured CSS duration', () => {
 
 test('collapsed desktop navigation shows one custom tooltip for pointer and keyboard interaction', () => {
   const page = menuPage({ desktop: true });
-  const item = page.socialCasino;
+  const item = page.item('providers');
   const sidebar = page.nodes['site-sidebar'];
   const tooltip = page.nodes['menu-tooltip'];
   item.bounds = { left: 8, right: 52, top: 160, bottom: 204, width: 44, height: 44 };
@@ -1066,7 +1051,7 @@ test('collapsed desktop navigation shows one custom tooltip for pointer and keyb
   assert.equal(tooltip.hidden, true);
   sidebar.emit('pointerover', { target: item.children[0], pointerType: 'mouse' });
   assert.equal(tooltip.hidden, false);
-  assert.equal(tooltip.textContent, 'Game Types');
+  assert.equal(tooltip.textContent, 'Providers');
   assert.equal(item.getAttribute('aria-describedby'), 'menu-tooltip');
   assert.ok(Number.parseFloat(tooltip.style.left) > item.bounds.right);
   sidebar.emit('pointerout', { target: item, relatedTarget: null });
@@ -1076,14 +1061,14 @@ test('collapsed desktop navigation shows one custom tooltip for pointer and keyb
   item.focusVisible = true;
   sidebar.emit('focusin', { target: item });
   assert.equal(tooltip.hidden, false);
-  assert.equal(tooltip.textContent, 'Game Types');
+  assert.equal(tooltip.textContent, 'Providers');
   sidebar.emit('focusout', { target: item, relatedTarget: null });
   assert.equal(tooltip.hidden, true);
 });
 
 test('wide touch screens suppress tap tooltips while retaining keyboard-accessible labels', () => {
   const page = menuPage({ desktop: true, hover: false });
-  const item = page.socialCasino, sidebar = page.nodes['site-sidebar'], tooltip = page.nodes['menu-tooltip'];
+  const item = page.item('providers'), sidebar = page.nodes['site-sidebar'], tooltip = page.nodes['menu-tooltip'];
   sidebar.emit('pointerover', { target: item.children[0], pointerType: 'touch' });
   sidebar.emit('focusin', { target: item });
   assert.equal(tooltip.hidden, true, 'touch pointer entry and its focus must not leave a sticky tooltip');
@@ -1093,7 +1078,7 @@ test('wide touch screens suppress tap tooltips while retaining keyboard-accessib
   item.focusVisible = true;
   sidebar.emit('focusin', { target: item });
   assert.equal(tooltip.hidden, false, 'a connected keyboard can still reveal the collapsed label');
-  assert.equal(tooltip.textContent, 'Game Types');
+  assert.equal(tooltip.textContent, 'Providers');
   assert.equal(item.getAttribute('aria-describedby'), 'menu-tooltip');
   sidebar.emit('focusout', { target: item });
   assert.equal(tooltip.hidden, true);
@@ -1101,14 +1086,14 @@ test('wide touch screens suppress tap tooltips while retaining keyboard-accessib
 
 test('hybrid devices distinguish touch input from a real mouse hover', () => {
   const page = menuPage({ desktop: true, hover: true });
-  const item = page.socialCasino, sidebar = page.nodes['site-sidebar'], tooltip = page.nodes['menu-tooltip'];
+  const item = page.item('providers'), sidebar = page.nodes['site-sidebar'], tooltip = page.nodes['menu-tooltip'];
   sidebar.emit('pointerover', { target: item, pointerType: 'touch' });
   sidebar.emit('focusin', { target: item });
   assert.equal(tooltip.hidden, true);
   assert.equal(item.getAttribute('aria-describedby'), null);
   sidebar.emit('pointerover', { target: item, pointerType: 'mouse' });
   assert.equal(tooltip.hidden, false);
-  assert.equal(tooltip.textContent, 'Game Types');
+  assert.equal(tooltip.textContent, 'Providers');
   sidebar.emit('pointerout', { target: item, relatedTarget: null });
   assert.equal(tooltip.hidden, true);
   sidebar.emit('focusin', { target: item });
@@ -1117,7 +1102,7 @@ test('hybrid devices distinguish touch input from a real mouse hover', () => {
 
 test('expanded and mobile navigation never show collapsed-rail tooltips', () => {
   const page = menuPage({ desktop: true });
-  const item = page.socialCasino;
+  const item = page.item('providers');
   const sidebar = page.nodes['site-sidebar'];
   const tooltip = page.nodes['menu-tooltip'];
   item.focusVisible = true;
@@ -1141,7 +1126,7 @@ test('expanded and mobile navigation never show collapsed-rail tooltips', () => 
 
 test('collapsed tooltips are dismissed by navigation but remain available in the game shell', () => {
   const page = menuPage({ desktop: true });
-  const item = page.socialCasino;
+  const item = page.item('providers');
   const sidebar = page.nodes['site-sidebar'];
   const tooltip = page.nodes['menu-tooltip'];
   item.focusVisible = true;
@@ -1191,12 +1176,11 @@ test('game shell menu preserves the game until BUY opens the Store page', () => 
   assert.equal(page.calls.includes('lobby:return'), false);
 });
 
-test('game shell category and provider navigation opens its own destination after menu close', () => {
-  for (const id of ['arcade', 'providers']) {
+test('game shell Favorites and Providers navigation opens its own destination after menu close', () => {
+  for (const id of ['favorites', 'providers']) {
     const page = menuPage({ routeFromGame: true });
     page.document.body.dataset.view = 'game';
     page.api.openMenu({ returnFocusTo: page.nodes['bottom-menu'] });
-    page.socialCasino.click();
     page.item(id).click();
     assert.equal(page.calls.includes('lobby:return'), false, 'the menu closes before game routing');
     page.flushClose();
@@ -1344,21 +1328,41 @@ test('the mobile menu opens after a guest signs in', () => {
   assert.equal(page.nodes['site-menu'].open, true);
 });
 
+test('sidebar selection follows direct links and browser Back and Forward independently of catalog controls', () => {
+  const page = menuPage({ desktop: true, hash: '#/slots?provider=relax' });
+  const search = page.nodes['menu-search'];
+  const providers = page.item('providers');
+  assert.equal(page.browser.scope.location.hash, '#/slots?provider=relax');
+  assert.equal(search.getAttribute('aria-current'), null);
+  assert.equal(providers.getAttribute('aria-current'), null);
+
+  providers.click();
+  assert.equal(providers.getAttribute('aria-current'), 'page');
+  assert.equal(search.getAttribute('aria-current'), null);
+  page.browser.move(-1);
+  assert.equal(search.getAttribute('aria-current'), null);
+  assert.equal(providers.getAttribute('aria-current'), null);
+  page.browser.move(1);
+  assert.equal(providers.getAttribute('aria-current'), 'page');
+
+  page.browser.manualHash('#/providers/relax?type=slots');
+  assert.equal(providers.getAttribute('aria-current'), 'page');
+  page.browser.manualHash('#/providers/unknown-provider');
+  assert.equal(providers.getAttribute('aria-current'), null);
+  assert.equal(search.getAttribute('aria-current'), null);
+});
+
 test('Lobby loses its current-page highlight while viewing or playing a game', () => {
   for (const desktop of [true, false]) {
     const page = menuPage({ desktop });
-    const categories = page.nodes['catalog-categories'];
     const lobby = page.item('lobby');
     page.api.openMenu();
     assert.equal(lobby.getAttribute('aria-current'), 'page');
     for (const view of ['game-details', 'game']) {
-      page.document.body.dataset.page = view;
-      categories.dataset.activeMenu = '';
-      page.observers[0].callback();
+      page.router.navigate({ type: view, gameId: 'example' });
       assert.equal(lobby.getAttribute('aria-current'), null);
     }
-    categories.dataset.activeMenu = 'lobby';
-    page.observers[0].callback();
+    page.router.navigate({ type: 'home' });
     assert.equal(lobby.getAttribute('aria-current'), 'page');
   }
 });

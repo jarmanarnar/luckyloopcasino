@@ -100,7 +100,7 @@ function createClock() {
   } };
 }
 
-export function initSpinWheel({ account, auth, router, popupNavigation }) {
+export function initSpinWheel({ account, auth, router, popupNavigation, openHowToPlay }) {
   const dialog = node('dialog', 'spin-wheel');
   dialog.id = 'spin-wheel-dialog'; dialog.lang = 'en'; dialog.dir = 'ltr';
   dialog.setAttribute('aria-label', 'Spin & Win');
@@ -182,12 +182,12 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
     button.append(coin, name, amount); row.append(button); winWalletPanel.append(row);
     return [code, { row, button, name, amount }];
   }));
-  const winWalletHide = node('button', 'wallet-hide-balance');
-  winWalletHide.type = 'button'; winWalletHide.setAttribute('role', 'switch');
-  const winWalletHideSwitch = node('span', 'wallet-setting-switch'); winWalletHideSwitch.setAttribute('aria-hidden', 'true');
-  winWalletHide.append(node('span', '', 'Hide Balance'), winWalletHideSwitch);
+  const winWalletHelp = node('button', 'wallet-help', 'How it works?');
+  winWalletHelp.type = 'button';
+  winWalletHelp.setAttribute('aria-haspopup', 'dialog');
+  winWalletHelp.setAttribute('aria-controls', 'how-to-play-dialog');
   const winWalletFeedback = node('p', 'wallet-menu-status'); winWalletFeedback.setAttribute('role', 'status');
-  winWalletPanel.append(winWalletHide, winWalletFeedback);
+  winWalletPanel.append(winWalletHelp, winWalletFeedback);
   winWalletArea.append(winWallet, winWalletPanel);
   const resultView = node('section', 'spin-wheel__result');
   resultView.append(node('span', 'spin-wheel__eyebrow', 'LOOKS GOOD ON YOU'));
@@ -281,9 +281,9 @@ export function initSpinWheel({ account, auth, router, popupNavigation }) {
       winWalletValue.textContent = account.getMemberState().settings.hideBalance ? '••••••' : text;
     },
   });
-  const winWalletMenu = initWalletMenu({ account, router, document,
+  const winWalletMenu = initWalletMenu({ account, router, document, openHowToPlay,
     elements: { shell: winWalletArea, panel: winWalletPanel, trigger: winWallet, coin: winWalletCoin,
-      hide: winWalletHide, feedback: winWalletFeedback, options: winWalletOptions },
+      help: winWalletHelp, feedback: winWalletFeedback, options: winWalletOptions },
     getCurrency: () => winWalletCode ?? account.getSnapshot().wallet.currency,
     inPlay: () => false,
     selectCurrency(code) {

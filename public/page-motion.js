@@ -1,7 +1,8 @@
 import { waitForVisibleCardArtwork, revealCards } from './game-artwork-view.js';
 
 function pageKey(route) {
-  if (route.type === 'category') return `category:${route.gameTypeId || ''}:${route.categoryId || ''}`;
+  if (route.type === 'family') return `family:${route.gameTypeId}`;
+  if (route.type === 'category') return `category:${route.categoryId}`;
   if (route.type === 'provider') return `provider:${route.providerId}`;
   if (route.type === 'feature') return `feature:${route.pageId}`;
   if (route.type === 'game-details' || route.type === 'game') return `${route.type}:${route.gameId}`;

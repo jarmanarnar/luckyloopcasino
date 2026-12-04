@@ -39,12 +39,8 @@ export function initRewardsPopover({ router, account, openAchievement, openRegis
   const empty = document.createElement('p');
   empty.className = 'rewards-popover__empty';
   empty.textContent = 'No rewards ready to claim.';
-  const notice = document.createElement('p');
-  notice.className = 'rewards-popover__notice';
-  notice.setAttribute('role', 'status');
-  missions.after(empty, notice);
+  missions.after(empty);
   const pageSize = 2;
-  let pending = null;
   let signedIn = account.isSignedIn();
   // Public catalog previews never expose a signed-out player's claims or progress.
   const guestRewards = ['verify-email', 'loyalty-tier-1'].map(id => ACHIEVEMENTS.find(task => task.id === id)).filter(Boolean);
@@ -57,8 +53,10 @@ export function initRewardsPopover({ router, account, openAchievement, openRegis
 
   function viewAchievement(id) {
     close();
-    if (openAchievement) openAchievement(id);
-    else router.navigate({ type: 'feature', pageId: 'achievements' });
+    if (openAchievement) {
+      trigger.focus({ preventScroll: true });
+      openAchievement(id);
+    } else router.navigate({ type: 'feature', pageId: 'achievements' });
   }
 
   function rewardRow(task) {
@@ -88,6 +86,7 @@ export function initRewardsPopover({ router, account, openAchievement, openRegis
       const details = document.createElement('button');
       details.type = 'button'; details.className = 'reward-preview__details';
       details.setAttribute('aria-label', `View ${task.title}`);
+      if (openAchievement) details.setAttribute('aria-haspopup', 'dialog');
       details.append(icon, copy);
       details.addEventListener('click', () => viewAchievement(task.id));
       row.append(details);
@@ -95,10 +94,10 @@ export function initRewardsPopover({ router, account, openAchievement, openRegis
     const claim = document.createElement('button');
     claim.type = 'button';
     claim.className = `reward-preview__action ${guest ? 'reward-preview__join' : task.ready ? 'reward-preview__claim' : 'reward-preview__show-more'}`;
-    claim.textContent = guest ? 'Join & Unlock' : task.ready ? pending === task.id ? 'Claiming…' : 'Claim' : 'Show more';
+    claim.textContent = guest ? 'Join & Unlock' : task.ready ? 'Claim' : 'Show more';
     claim.setAttribute('aria-label', guest ? `Join & Unlock ${task.title}` : task.ready ? `Claim ${task.title} reward` : `Show more about ${task.title}`);
-    claim.disabled = !guest && pending !== null;
-    claim.addEventListener('click', () => guest ? joinRewards() : task.ready ? claimReward(task.id) : viewAchievement(task.id));
+    if (guest || openAchievement) claim.setAttribute('aria-haspopup', 'dialog');
+    claim.addEventListener('click', () => guest ? joinRewards() : viewAchievement(task.id));
     copy.append(title, status);
     row.append(claim);
     return row;
@@ -124,28 +123,6 @@ export function initRewardsPopover({ router, account, openAchievement, openRegis
     missions.replaceChildren(...visible.map(rewardRow));
     empty.hidden = visible.length > 0;
     empty.textContent = account.isSignedIn() ? 'All achievements completed.' : 'No rewards ready to claim.';
-    notice.hidden = !notice.textContent;
-  }
-
-  async function claimReward(id) {
-    if (pending !== null || !account.isSignedIn()) return;
-    // The account command revalidates eligibility and commits the credit atomically.
-    if (!getAchievements(account.getMemberState()).some(task => task.id === id && task.ready)) { render(); return; }
-    pending = id;
-    notice.textContent = '';
-    render();
-    try {
-      const result = await account.claimTask(id);
-      if (account.isSignedIn() && !result.ok) notice.textContent = result.reason || 'Unable to claim this reward. Please try again.';
-    } catch {
-      if (account.isSignedIn()) notice.textContent = 'Unable to claim this reward. Please try again.';
-    } finally {
-      pending = null;
-      render();
-      if (isOpen() && !panel.contains(document.activeElement)) {
-        (missions.querySelector('button') || panel.querySelector('[data-rewards-page]'))?.focus({ preventScroll: true });
-      }
-    }
   }
 
   panel.addEventListener('beforetoggle', event => {
@@ -154,7 +131,6 @@ export function initRewardsPopover({ router, account, openAchievement, openRegis
       event.preventDefault();
       return;
     }
-    notice.textContent = '';
     render();
     panel.scrollTop = 0;
   });

@@ -5,13 +5,14 @@ import { getCatalogSearchPlaceholder, getCatalogEmptyState } from '../public/cat
 
 test('search fields identify whether they search all games or a constrained collection', () => {
   for (const [route, expected] of [
+    [{ type: 'games' }, 'Search all games'],
     [{ type: 'search' }, 'Search all games'],
     [{ type: 'search', query: 'fruit' }, 'Search all games'],
     [{ type: 'favorites', gameTypeId: 'slots' }, 'Search favorites'],
     [{ type: 'recent-games', categoryId: 'fruit' }, 'Search recent games'],
     [{ type: 'providers' }, 'Search providers'],
     [{ type: 'provider', providerId: 'netent', categoryId: 'fruit' }, 'Search NetEnt games'],
-    [{ type: 'search', providerId: 'netent' }, 'Search NetEnt games'],
+    [{ type: 'games', providerId: 'netent' }, 'Search NetEnt games'],
   ]) assert.equal(getCatalogSearchPlaceholder(getCatalogPage(route)), expected);
 });
 
@@ -19,8 +20,9 @@ test('empty scoped text searches offer a global search even before any personal 
   for (const route of [
     { type: 'favorites' }, { type: 'recent-games' },
     { type: 'category', categoryId: 'fruit' },
+    { type: 'family', gameTypeId: 'scratchcards' },
     { type: 'provider', providerId: 'taparoo' },
-    { type: 'search', providerId: 'taparoo' },
+    { type: 'games', providerId: 'taparoo' },
   ]) {
     const model = getCatalogPage({ ...route, query: 'blackjack' });
     assert.equal(model.games.length, 0);
@@ -32,7 +34,7 @@ test('empty scoped text searches offer a global search even before any personal 
 });
 
 test('empty ordinary searches and provider-directory searches do not offer a redundant global search', () => {
-  for (const type of ['search', 'providers']) {
+  for (const type of ['games', 'search', 'providers']) {
     assert.deepEqual(getCatalogEmptyState(getCatalogPage({ type, query: 'not-a-real-game' })).actions.map(item => item.action), ['clear']);
   }
   for (const type of ['favorites', 'recent-games']) {
@@ -40,15 +42,14 @@ test('empty ordinary searches and provider-directory searches do not offer a red
   }
 });
 
-test('the same type or category has the same search scope label regardless of entry path', () => {
-  for (const [selection, expected] of [
-    [{ gameTypeId: 'slots' }, 'Search in Slots'],
-    [{ gameTypeId: 'arcade' }, 'Search in Casual Games'],
-    [{ categoryId: 'fruit' }, 'Search in Fruit Games'],
-    [{ categoryId: 'fruit', gameTypeId: 'tap' }, 'Search in Fruit Games'],
+test('local search describes the same scope on a dedicated page and inside filtered Games', () => {
+  for (const [type, selection, expected] of [
+    ['family', { gameTypeId: 'slots' }, 'Search in Slots'],
+    ['family', { gameTypeId: 'arcade' }, 'Search in Casual Games'],
+    ['category', { categoryId: 'fruit' }, 'Search in Fruit Games'],
+    ['category', { categoryId: 'fruit', gameTypeId: 'tap' }, 'Search in Fruit Games'],
   ]) {
-    for (const type of ['search', 'category']) {
-      assert.equal(getCatalogSearchPlaceholder(getCatalogPage({ type, ...selection })), expected);
-    }
+    assert.equal(getCatalogSearchPlaceholder(getCatalogPage({ type, ...selection })), expected);
+    assert.equal(getCatalogSearchPlaceholder(getCatalogPage({ type: 'games', ...selection })), expected);
   }
 });

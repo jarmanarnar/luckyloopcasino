@@ -90,8 +90,12 @@ describe('versioned application release', () => {
     assert.deepEqual(await preview.get(previous), oldBytes);
     assert.deepEqual(await preview.get('bootstrap.js'), await readFile(path.join(result.output, 'bootstrap.js')));
 
-    await writeFile(path.join(source, 'state.js'), 'export const value = 17;');
     t.after(() => writeFile(path.join(source, 'state.js'), modules['state.js']));
+    const warning = t.mock.method(console, 'warn', () => {});
+    await writeFile(path.join(source, 'state.js'), "export { value } from './pending-edit.js';");
+    await t.waitFor(async () => (await activeChunk()) === previous && warning.mock.callCount() > 0, { timeout: 5000 });
+    assert.deepEqual(await preview.get(previous), oldBytes);
+    await writeFile(path.join(source, 'state.js'), 'export const value = 17;');
     await t.waitFor(async () => (await activeChunk()) !== previous, { timeout: 5000 });
     const current = await activeChunk();
     assert.match((await preview.get(current)).toString(), /\b17\b/);

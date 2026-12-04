@@ -189,7 +189,7 @@ test('close then navigate waits for popup history to drain and preserves the pre
   dialog.showModal(); page.navigation.pushStep(dialog, { id: 'recovery', onBack() {} }); page.settle();
   dialog.close(); page.scroll(0);
   page.router.navigate({ type: 'category', categoryId: 'fruit' }); page.settle();
-  assert.equal(page.scope.location.hash, '#/fruit'); assert.equal(marker(page), undefined);
+  assert.equal(page.scope.location.hash, '#/collections/fruit'); assert.equal(marker(page), undefined);
   assert.equal(page.scope.scrollY, 0);
   page.back(); assertAchievements(page); assert.equal(page.scope.scrollY, 420);
   page.back(); assert.deepEqual(page.router.getRoute(), { type: 'home' });
@@ -296,9 +296,9 @@ test('reload cleanup waits for router listeners when account startup is asynchro
 });
 
 test('custom panels can participate in Back and contain native child dialogs', () => {
-  const page = onAchievements(), panel = {}, child = new page.Dialog('chat-rules');
+  const page = onAchievements(), panel = {}, child = new page.Dialog('child-dialog');
   let open = false;
-  const popup = page.navigation.register({ id: 'chat', element: panel, isOpen: () => open,
+  const popup = page.navigation.register({ id: 'test-panel', element: panel, isOpen: () => open,
     close() { open = false; popup.closed(); } });
   open = true; popup.opened(); child.showModal(); page.settle();
   page.back(); assert.equal(child.open, false); assert.equal(open, true);

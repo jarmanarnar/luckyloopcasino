@@ -4,7 +4,9 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { PAGE_SIZE, pageSlice } from '../public/catalog-page-model.js';
 
-const source = (await readFile(new URL('../public/catalog-view.js', import.meta.url), 'utf8'))
+const modules = ['catalog-game-card.js', 'catalog-view.js'];
+const source = (await Promise.all(modules.map(file =>
+  readFile(new URL(`../public/${file}`, import.meta.url), 'utf8')))).join('\n')
   .replace(/^import .*;\r?\n/gm, '').replaceAll('export function ', 'function ');
 
 test('Show more keeps original cards, announces each batch, and preserves keyboard and pointer continuity', () => {
@@ -32,12 +34,13 @@ test('Show more keeps original cards, announces each batch, and preserves keyboa
     return elements.get(selector);
   };
   const records = Array.from({ length: 72 }, (_, i) => ({ id: String(i), title: 'Game ' + i }));
-  const route = { type: 'search', query: '' };
+  const route = { type: 'games', query: '' };
   let limit, modelReads = 0, columns = 4, artworkRequest;
   const priority = new Map();
   const router = { getRoute: () => route, getCatalogLimit: () => limit, saveCatalogLimit(value) { limit = value; }, subscribe() {} };
   const context = {
-    router, document, PAGE_SIZE, pageSlice, PROVIDERS: [], GAME_FAMILIES: [], LOBBY_COLLECTIONS: [],
+    router, document, PAGE_SIZE, pageSlice, PROVIDERS: [], GAME_FAMILIES: [],
+    getLobbySections: () => [], merchandising: { subscribe() {} }, subscribePopularity() {},
     getCatalogPage() {
       modelReads++;
       return { ...route, title: 'Games', games: records };

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createDemoAccount, applyAccountCommand } from '../public/demo-account-state.js';
 
 const derive = promisify(scrypt);
+const POPULARITY_WINDOW = 7 * 86400000;
 export const tokenHash = token => createHash('sha256').update(token).digest('hex');
 export async function passwordCredential(password) {
   const salt = randomBytes(16).toString('hex');
@@ -35,9 +36,34 @@ export function openServerAccounts(filename) {
     try { const result = fn(); db.exec('COMMIT'); return result; }
     catch (error) { db.exec('ROLLBACK'); throw error; }
   };
+  // Create and backfill together so an interrupted upgrade can safely retry.
+  transaction(() => {
+    if (one("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'catalog_visits'")) return;
+    db.exec(`CREATE TABLE catalog_visits (
+      player_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      game_id TEXT NOT NULL, opened_at INTEGER NOT NULL, PRIMARY KEY(player_id, game_id)
+    );
+    CREATE INDEX catalog_visits_by_time ON catalog_visits(opened_at, game_id);
+    INSERT INTO catalog_visits (player_id, game_id, opened_at)
+    SELECT accounts.id, visit.value ->> 'gameId', MAX(CAST(ROUND(unixepoch(visit.value ->> 'at', 'subsec') * 1000) AS INTEGER))
+    FROM accounts JOIN json_each(accounts.state, '$.member.history') AS visit
+    WHERE visit.value ->> 'type' = 'game' AND typeof(visit.value ->> 'gameId') = 'text'
+      AND unixepoch(visit.value ->> 'at', 'subsec') IS NOT NULL
+    GROUP BY accounts.id, visit.value ->> 'gameId';`);
+  });
   const read = id => { const row = one('SELECT state FROM accounts WHERE id = ?', id); return row ? JSON.parse(row.state) : null; };
   const save = account => run('UPDATE accounts SET state = ? WHERE id = ?', JSON.stringify(account), account.playerId);
   return { db, one, run, transaction, read, save,
+    recordCatalogVisit(playerId, gameId, at) {
+      run('DELETE FROM catalog_visits WHERE opened_at <= ?', at - POPULARITY_WINDOW);
+      run(`INSERT INTO catalog_visits VALUES (?, ?, ?)
+        ON CONFLICT(player_id, game_id) DO UPDATE SET opened_at = MAX(opened_at, excluded.opened_at)`, playerId, gameId, at);
+    },
+    popularityScores(now) {
+      const rows = db.prepare(`SELECT game_id, COUNT(*) AS players FROM catalog_visits
+        WHERE opened_at > ? AND opened_at <= ? GROUP BY game_id`).all(now - POPULARITY_WINDOW, now);
+      return Object.fromEntries(rows.map(row => [row.game_id, row.players]));
+    },
     create(email, credential, now = new Date()) {
       return transaction(() => {
         const initial = createDemoAccount({}, { now, playerId: `member-${randomUUID()}` });

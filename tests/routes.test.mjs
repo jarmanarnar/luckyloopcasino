@@ -2,61 +2,79 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formatRoute, initRouter, parseRoute } from '../public/routes.js';
 import { getCatalogPage } from '../public/catalog-page-model.js';
+import { changeCatalogGameType, resetCatalogFilters } from '../public/catalog-filter-state.js';
 import { CATEGORIES, GAME_FAMILIES } from '../public/collections.js';
+import { routeBrowser as browser } from './helpers/route-browser.mjs';
 
 test('retired discovery links open Games while preserving usable search filters', () => {
-  for (const id of ['popular', 'new-releases']) {
-    const route = { type: 'search', query: 'gold', providerId: 'netent', gameTypeId: 'slots', sort: 'newest' };
+  for (const id of ['new-releases']) {
+    const route = { type: 'games', query: 'gold', providerId: 'netent', gameTypeId: 'slots', sort: 'added' };
     for (const hash of [`#/${id}?q=gold&provider=netent&type=slots&sort=newest`,
       `#/search?q=gold&provider=netent&type=slots&category=${id}&sort=newest`]) {
       assert.deepEqual(parseRoute(hash), route);
-      assert.equal(formatRoute(parseRoute(hash)), '#/search?q=gold&provider=netent&type=slots&sort=newest');
+      assert.equal(formatRoute(parseRoute(hash)), '#/games?q=gold&provider=netent&type=slots&sort=added');
     }
     const page = getCatalogPage(parseRoute(`#/${id}?sort=featured`));
     assert.equal(page.title, 'Games');
     assert.equal(page.categoryId, '');
-    assert.equal(page.sort, 'az');
+    assert.equal(page.sort, 'featured');
   }
 });
 
-function browser(hash = '', state = null, storage = new Map()) {
-  const listeners = new Map(), frames = new Map();
-  let frameId = 0, index = 0;
-  const entries = [{ url: new URL(`https://example.com/luckyloopcasino/${hash}`), state }];
-  const emit = name => { for (const fn of listeners.get(name) || []) fn(); };
-  const scope = {
-    scrollX: 0, scrollY: 0,
-    sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
-    location: { get href() { return entries[index].url.href; }, get hash() { return entries[index].url.hash; } },
-    history: {
-      get state() { return entries[index].state; },
-      replaceState(state, _title, url) { entries[index] = { state, url: new URL(url, entries[index].url) }; },
-      pushState(state, _title, url) {
-        const target = new URL(url, entries[index].url);
-        entries.splice(index + 1); entries.push({ state, url: target }); index++;
-      },
-      back() { move(-1); },
-    },
-    addEventListener(name, fn) { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); },
-    requestAnimationFrame(fn) { frames.set(++frameId, fn); return frameId; },
-    cancelAnimationFrame(id) { frames.delete(id); },
-    scrollTo({ left, top }) { scope.scrollX = left; scope.scrollY = top; emit('scroll'); },
-  };
-  function move(direction) {
-    const target = index + direction;
-    if (target < 0 || target >= entries.length) return;
-    index = target; emit('popstate'); emit('hashchange');
+test('discovery collections and popular ordering survive navigation, reload and return from game details', () => {
+  for (const categoryId of ['new-arrivals', 'top-picks', 'christmas-special']) {
+    const selection = { type: 'games', query: 'gold', categoryId, gameTypeId: 'slots', sort: 'popular' };
+    const hash = formatRoute(selection);
+    assert.deepEqual(parseRoute(hash), selection);
+    const fromDetails = parseRoute(formatRoute({ type: 'game-details', gameId: 'starburst', from: hash }));
+    assert.equal(fromDetails.from, hash);
+    assert.equal(parseRoute('#/' + categoryId).categoryId, categoryId);
+    assert.deepEqual(resetCatalogFilters(selection, { preserveQuery: true }), { type: 'games', query: 'gold' });
   }
-  return { scope, move, entries, emit,
-    flush() { const pending = [...frames.values()]; frames.clear(); pending.forEach(fn => fn()); },
-    scroll(y) { scope.scrollY = y; emit('scroll'); },
-    manualHash(hash) {
-      const url = new URL(hash, scope.location.href);
-      entries.splice(index + 1); entries.push({ url, state: null }); index++;
-      emit('hashchange');
-    },
+});
+
+test('old Popular category links open the full Games scope ordered by measured popularity', () => {
+  for (const hash of ['#/popular', '#/search?category=popular&sort=popular']) {
+    const router = initRouter({ window: browser(hash).scope });
+    assert.equal(formatRoute(router.getRoute()), '#/games?sort=popular');
+    const page = getCatalogPage(router.getRoute());
+    assert.equal(page.categoryId, '');
+    assert.equal(page.games.length, getCatalogPage({ type: 'games' }).games.length);
+    assert.ok(page.collectionFacets.every(collection => collection.id !== 'popular'));
+  }
+  assert.equal(formatRoute(parseRoute('#/popular?q=gold&type=slots&provider=netent')),
+    '#/games?q=gold&provider=netent&type=slots&sort=popular');
+  assert.equal(formatRoute({ type: 'category', categoryId: 'popular' }), '#/games?sort=popular');
+});
+
+test('filtering Games keeps its destination on apply, clear, Back and reload', () => {
+  const page = browser('#/games?q=gold&provider=netent&sort=az');
+  const router = initRouter({ window: page.scope });
+  const identity = route => {
+    const { title, activeMenu } = getCatalogPage(route);
+    return [title, activeMenu];
   };
-}
+  router.navigate(changeCatalogGameType(router.getRoute(), 'slots'));
+  const filtered = router.getRoute();
+  const filteredUrl = page.scope.location.hash;
+  assert.equal(filtered.gameTypeId, 'slots');
+  assert.equal(filtered.providerId, 'netent');
+  assert.deepEqual(identity(filtered), ['Games', 'games']);
+  assert.deepEqual(identity(initRouter({ window: browser(filteredUrl).scope }).getRoute()), ['Games', 'games']);
+
+  router.navigate(resetCatalogFilters(filtered));
+  assert.equal(page.scope.location.hash, '#/games');
+  assert.deepEqual(identity(router.getRoute()), ['Games', 'games']);
+  page.move(-1);
+  assert.deepEqual(router.getRoute(), filtered);
+  assert.deepEqual(identity(router.getRoute()), ['Games', 'games']);
+
+  router.navigate({ type: 'category', gameTypeId: 'slots' });
+  assert.equal(page.scope.location.hash, '#/slots');
+  assert.deepEqual(identity(router.getRoute()), ['Slots', 'slots']);
+  page.move(-1);
+  assert.deepEqual(identity(router.getRoute()), ['Games', 'games']);
+});
 
 test('session readiness follows the current destination when a previous page is still rendering', async () => {
   const page = browser('#/');
@@ -100,12 +118,12 @@ test('initial game routes do not restore shell scrolling over the game viewport'
 });
 
 test('expanded catalog limits survive Back and reload before scroll restoration, but are scoped to the history entry', () => {
-  const page = browser('#/search');
+  const page = browser('#/games');
   const router = initRouter({ window: page.scope });
   assert.equal(router.getCatalogLimit(), undefined);
   router.saveCatalogLimit(105);
   page.scroll(1370);
-  router.navigate({ type: 'game-details', gameId: 'alpha', from: '#/search' }); page.flush();
+  router.navigate({ type: 'game-details', gameId: 'alpha', from: '#/games' }); page.flush();
   assert.equal(router.getCatalogLimit(), undefined);
   let limitDuringRender;
   router.subscribe(() => { limitDuringRender = router.getCatalogLimit(); });
@@ -119,11 +137,11 @@ test('expanded catalog limits survive Back and reload before scroll restoration,
   assert.equal(reloaded.getCatalogLimit(), 105);
   reloaded.restoreInitialScroll();
   assert.equal(restored.scope.scrollY, 1370);
-  reloaded.navigate({ type: 'search', query: 'gold' }, { replace: true });
+  reloaded.navigate({ type: 'games', query: 'gold' }, { replace: true });
   assert.equal(reloaded.getCatalogLimit(), undefined);
 
   router.navigate({ type: 'home' });
-  router.navigate({ type: 'search', query: '' });
+  router.navigate({ type: 'games' });
   assert.equal(router.getCatalogLimit(), undefined, 'a new visit to the same URL starts at the first batch');
 });
 
@@ -153,6 +171,8 @@ test('blocked session storage falls back to history without breaking scroll or n
 test('category, provider and search links retain their page and filters after refresh', () => {
   const routes = [
     { type: 'home' },
+    { type: 'games' },
+    { type: 'family', gameTypeId: 'slots' },
     { type: 'search', query: '' },
     { type: 'recent-games', query: 'Dragon', sort: 'recent' },
     { type: 'favorites' },
@@ -164,7 +184,7 @@ test('category, provider and search links retain their page and filters after re
     { type: 'category', categoryId: 'megaways' },
     { type: 'providers', query: 'Tiger' },
     { type: 'provider', providerId: 'red-tiger', gameTypeId: 'slots', query: 'gold', sort: 'za' },
-    { type: 'search', query: 'מזל & +', providerId: 'netent', gameTypeId: 'slots', sort: 'featured' },
+    { type: 'games', query: 'מזל & +', providerId: 'netent', gameTypeId: 'slots', sort: 'featured' },
     { type: 'game', gameId: 'SanQuentin', from: '#/fruit?provider=netent' },
   ];
   for (const route of routes) {
@@ -179,11 +199,12 @@ test('category, provider and search links retain their page and filters after re
 });
 
 test('new browse groups and existing exact-format links remain refresh-safe destinations', () => {
-  for (const categoryId of ['scratch-tap', 'arcade',
-    'megaways', 'adventure', 'spooky', 'jackpot', 'table',
+  for (const categoryId of ['scratch-tap',
+    'megaways', 'adventure', 'spooky', 'jackpot',
     'instant-win', 'crash', 'blackjack', 'roulette', 'baccarat', 'poker', 'video-poker', 'picks']) {
-    const route = { type: 'category', [GAME_FAMILIES.some(type => type.id === categoryId) ? 'gameTypeId' : 'categoryId']: categoryId };
-    const hash = `#/${categoryId}`;
+    const route = { type: 'category', categoryId };
+    const hash = `#/collections/${categoryId}`;
+    assert.deepEqual(parseRoute(`#/${categoryId}`), route);
     assert.equal(formatRoute(route), hash);
     assert.deepEqual(parseRoute(hash), route);
     const refreshed = initRouter({ window: browser(hash).scope }).getRoute();
@@ -192,19 +213,19 @@ test('new browse groups and existing exact-format links remain refresh-safe dest
     assert.equal(page.type, 'category', categoryId);
     assert.ok(page.games.length > 0, categoryId);
   }
-  const filtered = { type: 'search', providerId: 'hacksaw-gaming', query: 'Moneyplane' };
+  const filtered = { type: 'games', providerId: 'hacksaw-gaming', query: 'Moneyplane' };
   assert.deepEqual(parseRoute(formatRoute(filtered)), filtered);
   assert.deepEqual(getCatalogPage(parseRoute(formatRoute(filtered))).games, [], 'hidden provider links do not broaden to unrelated games');
 });
 
-test('removed All Games addresses resolve to Search and preserve their filters on refresh', () => {
+test('legacy All Games addresses resolve to Games and preserve their filters on refresh', () => {
   assert.deepEqual(parseRoute('#/'), { type: 'home' });
   assert.equal(formatRoute({ type: 'home' }), '#/');
-  assert.equal(formatRoute({ type: 'category', categoryId: 'all' }), '#/search');
-  assert.equal(formatRoute({ type: 'search', query: '', categoryId: 'all' }), '#/search');
-  const search = { type: 'search', query: 'coin', providerId: 'netent', sort: 'za' };
+  assert.equal(formatRoute({ type: 'category', categoryId: 'all' }), '#/games');
+  assert.equal(formatRoute({ type: 'games', categoryId: 'all' }), '#/games');
+  const search = { type: 'games', query: 'coin', providerId: 'netent', sort: 'za' };
   for (const alias of ['all-games', 'all']) {
-    assert.deepEqual(parseRoute(`#/${alias}`), { type: 'search', query: '' });
+    assert.deepEqual(parseRoute(`#/${alias}`), { type: 'games' });
     const hash = `#/${alias}?provider=netent&q=coin&sort=za`;
     assert.deepEqual(parseRoute(hash), search);
     const page = browser(hash);
@@ -214,27 +235,27 @@ test('removed All Games addresses resolve to Search and preserve their filters o
   }
 });
 
-test('legacy All Games hash navigation canonicalizes in place and details return to Search', () => {
+test('legacy All Games hash navigation canonicalizes in place and details return to Games', () => {
   const page = browser('#/fruit');
   const router = initRouter({ window: page.scope });
   const seen = [];
   router.subscribe(route => seen.push(route));
   page.manualHash('#/all-games?q=gold&provider=netent'); page.flush();
-  const search = { type: 'search', query: 'gold', providerId: 'netent' };
+  const search = { type: 'games', query: 'gold', providerId: 'netent' };
   assert.deepEqual(router.getRoute(), search);
-  assert.equal(page.scope.location.hash, '#/search?q=gold&provider=netent');
+  assert.equal(page.scope.location.hash, '#/games?q=gold&provider=netent');
   assert.equal(page.entries.length, 2);
   page.emit('popstate'); page.emit('hashchange');
   assert.equal(seen.length, 1, 'normalization does not duplicate the native route events');
   page.move(-1); page.flush();
   assert.deepEqual(router.getRoute(), { type: 'category', categoryId: 'fruit' });
   const details = parseRoute(`#/games/niptuck000000000?${new URLSearchParams({ from: '#/all-games?q=nip' })}`);
-  assert.equal(details.from, '#/search?q=nip');
+  assert.equal(details.from, '#/games?q=nip');
 });
 
 test('game details have their own refresh-safe address and retain a valid shell origin', () => {
-  const origins = ['#/', '#/search?q=gold&provider=netent&type=slots&category=fruit&sort=relevance', '#/fruit?provider=netent', '#/providers/netent?q=gold&sort=az',
-    '#/search?q=nip+%26+tuck&type=slots', '#/favorites?q=gold&provider=netent&sort=az', '#/recent-games', '#/store', '#/history'];
+  const origins = ['#/', '#/games?q=gold&provider=netent&type=slots&category=fruit&sort=relevance', '#/games', '#/slots', '#/collections/fruit?provider=netent', '#/search?q=nip', '#/providers/netent?q=gold&sort=az',
+    '#/games?q=nip+%26+tuck&type=slots', '#/favorites?q=gold&provider=netent&sort=az', '#/recent-games', '#/store', '#/history'];
   for (const from of origins) {
     const details = { type: 'game-details', gameId: 'niptuck000000000', from };
     const hash = formatRoute(details);
@@ -247,8 +268,53 @@ test('game details have their own refresh-safe address and retain a valid shell 
   assert.deepEqual(parseRoute('#/games/SanQuentin?q=ignored&provider=netent'), { type: 'game-details', gameId: 'SanQuentin' });
 });
 
+test('global Search preserves its source across text edits, details and a refresh', () => {
+  const sources = ['#/slots?provider=netent', '#/games?type=slots', '#/collections/top-picks?type=tap',
+    '#/games/starburst?from=%23%2Ffavorites', '#/providers/netent'];
+  for (const from of sources) {
+    const page = browser(from);
+    const router = initRouter({ window: page.scope });
+    page.scroll(350);
+    router.navigate({ type: 'search', query: '', from }); page.flush();
+    const search = { type: 'search', query: 'blackjack', gameTypeId: 'table', providerId: 'netent', sort: 'az', from };
+    router.navigate(search, { replace: true });
+    assert.deepEqual(router.getRoute(), search);
+    assert.deepEqual(initRouter({ window: browser(page.scope.location.hash).scope }).getRoute(), search);
+    const info = { type: 'game-details', gameId: 'blackjack3ne0000', from: formatRoute(search) };
+    assert.deepEqual(parseRoute(formatRoute(info)), info);
+    router.navigate(info); page.flush();
+    router.back(); page.flush();
+    assert.deepEqual(router.getRoute(), search);
+    router.back(); page.flush();
+    assert.equal(page.scope.location.hash, from);
+    assert.equal(page.scope.scrollY, 350);
+  }
+});
+
+test('opening global search over an active player keeps the same game underneath', () => {
+  const from = '#game=SanQuentin&from=%23%2Fslots';
+  const search = { type: 'search', query: '', from };
+  assert.deepEqual(parseRoute(formatRoute(search)), search);
+  assert.deepEqual(parseRoute(parseRoute(formatRoute(search)).from), parseRoute(from));
+});
+
+test('filtered global links and legacy Games links retain distinct destinations even when opened from home', () => {
+  const search = { type: 'search', query: 'poker', providerId: 'netent', gameTypeId: 'table', sort: 'added' };
+  const globalHash = '#/search?scope=all&q=poker&provider=netent&type=table&sort=added';
+  const legacyHash = '#/search?q=poker&provider=netent&type=table&sort=newest';
+  assert.equal(formatRoute(search), globalHash);
+  assert.deepEqual(initRouter({ window: browser(globalHash).scope }).getRoute(), search);
+  assert.deepEqual(parseRoute(legacyHash), { ...search, type: 'games' });
+  assert.equal(formatRoute(parseRoute(legacyHash)), '#/games?q=poker&provider=netent&type=table&sort=added');
+  assert.equal(formatRoute(parseRoute('#/search?scope=all&q=poker&category=top-picks&type=all&provider=all')), '#/search?q=poker');
+  assert.equal(formatRoute(parseRoute('#/search?scope=all&sort=relevance')), '#/search');
+  assert.equal(formatRoute(parseRoute('#/search?scope=all&sort=newest')), '#/search?scope=all&sort=added');
+  assert.equal(formatRoute(parseRoute('#/games?sort=newest')), '#/games?sort=added');
+  assert.equal(formatRoute({ type: 'games', sort: 'newest' }), '#/games?sort=added');
+});
+
 test('game details reject invalid IDs and discard recursive or unknown origins', () => {
-  for (const hash of ['#/games', '#/games/', '#/games/../../x', '#/games/%E0%A4%A',
+  for (const hash of ['#/games/../../x', '#/games/%E0%A4%A',
     '#/games/%ZZ', '#/games/a%2Fb', '#/games/a%3Fb', '#/games/%20', '#/games/_invalid']) {
     assert.deepEqual(parseRoute(hash), { type: 'home' }, hash);
   }
@@ -280,7 +346,7 @@ test('active game URLs remain compatible and may return to their pre-game detail
 });
 
 test('provider Back restores the source entry and falls back to the lobby on direct entry', () => {
-  const details = { type: 'game-details', gameId: 'nunchucksr96f100', from: '#/fruit' };
+  const details = { type: 'game-details', gameId: 'nunchucksr96f100', from: '#/collections/fruit' };
   const provider = { type: 'provider', providerId: 'netent' };
   const home = { type: 'home' };
   for (const source of [details, { type: 'providers' }]) {
@@ -345,7 +411,7 @@ test('Back and Forward restore independent page scroll while search typing repla
   router.navigate({ type: 'search', query: 'gold coins' }, { replace: true, preserveScroll: true }); page.flush();
   assert.equal(page.entries.length, 3, 'keystrokes must not fill browser history');
   router.back(); page.flush();
-  assert.deepEqual(router.getRoute(), { type: 'category', gameTypeId: 'slots' });
+  assert.deepEqual(router.getRoute(), { type: 'family', gameTypeId: 'slots' });
   assert.equal(page.scope.scrollY, 420);
   router.back(); page.flush();
   assert.deepEqual(router.getRoute(), { type: 'home' });
@@ -360,7 +426,7 @@ test('manual hash links are routable and direct game links have an explicit Back
   const page = browser('#game=niptuck000000000&from=%23%2Fslots');
   const router = initRouter({ window: page.scope });
   router.back(parseRoute(router.getRoute().from)); page.flush();
-  assert.deepEqual(router.getRoute(), { type: 'category', gameTypeId: 'slots' });
+  assert.deepEqual(router.getRoute(), { type: 'family', gameTypeId: 'slots' });
   page.manualHash('#/providers/red-tiger'); page.flush();
   assert.deepEqual(router.getRoute(), { type: 'provider', providerId: 'red-tiger' });
   const seen = [];
@@ -402,7 +468,7 @@ test('former studio categories redirect to provider pages without adding history
 });
 
 test('old studio search filters migrate to provider filters and retain an explicit provider', () => {
-  const expected = { type: 'search', query: 'Moneyplane', providerId: 'hacksaw-gaming', sort: 'az' };
+  const expected = { type: 'games', query: 'Moneyplane', providerId: 'hacksaw-gaming', sort: 'az' };
   const oldHash = '#/search?category=hacksaw-gaming&q=Moneyplane&sort=az';
   assert.deepEqual(parseRoute(oldHash), expected);
   assert.equal(formatRoute({ ...expected, categoryId: 'hacksaw-gaming' }), formatRoute(expected));
@@ -410,19 +476,35 @@ test('old studio search filters migrate to provider filters and retain an explic
   initRouter({ window: page.scope });
   assert.equal(page.scope.location.hash, formatRoute(expected));
   assert.deepEqual(getCatalogPage(parseRoute(oldHash)).games, [], 'legacy links keep hidden games excluded');
-  assert.deepEqual(parseRoute('#/search?category=hacksaw-gaming&provider=netent'), { type: 'search', query: '', providerId: 'netent' });
-  assert.equal(formatRoute({ type: 'search', categoryId: 'hacksaw-gaming', providerId: 'netent' }), '#/search?provider=netent');
+  assert.deepEqual(parseRoute('#/games?category=hacksaw-gaming&provider=netent'), { type: 'games', providerId: 'netent' });
+  assert.equal(formatRoute({ type: 'games', categoryId: 'hacksaw-gaming', providerId: 'netent' }), '#/games?provider=netent');
 });
 
-test('registered game types and flexible categories each have refresh-safe destination paths', () => {
+test('game family destinations and Games filters retain their own identities and history entries', () => {
   for (const family of GAME_FAMILIES) {
-    const route = { type: 'category', gameTypeId: family.id };
-    assert.equal(formatRoute(route), `#/${family.id}`);
-    assert.deepEqual(parseRoute(formatRoute(route)), route);
+    const fixed = { type: 'family', gameTypeId: family.id, query: 'gold', providerId: 'netent', sort: 'za' };
+    const filtered = { ...fixed, type: 'games' };
+    const familyHash = `#/${family.id}?q=gold&provider=netent&sort=za`;
+    const gamesHash = `#/games?q=gold&provider=netent&type=${family.id}&sort=za`;
+    assert.equal(formatRoute({ ...fixed, type: 'category' }), familyHash);
+    assert.deepEqual(parseRoute(familyHash), fixed);
+    assert.deepEqual(parseRoute(gamesHash), filtered);
+    const page = browser(familyHash);
+    const router = initRouter({ window: page.scope });
+    router.navigate(filtered);
+    assert.equal(page.scope.location.hash, gamesHash);
+    router.back();
+    assert.deepEqual(router.getRoute(), fixed);
+    assert.equal(page.scope.location.hash, familyHash);
+    const details = parseRoute(`#/games/alpha?${new URLSearchParams({ from: familyHash })}`);
+    assert.equal(details.from, familyHash);
   }
+});
+
+test('registered categories retain their own refresh-safe destination paths', () => {
   for (const category of CATEGORIES) {
     const route = { type: 'category', categoryId: category.id };
-    assert.equal(formatRoute(route), `#/${category.id}`);
+    assert.equal(formatRoute(route), `#/collections/${category.id}`);
     assert.deepEqual(parseRoute(formatRoute(route)), route);
     assert.deepEqual(initRouter({ window: browser(formatRoute(route)).scope }).getRoute(), route);
     assert.equal(route.gameTypeId, undefined, 'a category does not implicitly become a game type');
@@ -430,9 +512,9 @@ test('registered game types and flexible categories each have refresh-safe desti
 });
 
 test('game type and category combine independently in catalog, provider and personal routes', () => {
-  for (const type of ['category', 'search', 'provider', 'favorites', 'recent-games']) {
+  for (const type of ['category', 'games', 'provider', 'favorites', 'recent-games']) {
     for (const categoryId of CATEGORIES.map(category => category.id)) {
-      const route = { type, gameTypeId: 'slots', categoryId, query: 'Gold & luck', providerId: 'netent', sort: 'newest' };
+      const route = { type, gameTypeId: 'slots', categoryId, query: 'Gold & luck', providerId: 'netent', sort: 'added' };
       const hash = formatRoute(route);
       assert.ok(hash.includes('type=slots'));
       assert.equal(hash.includes('theme='), false);
@@ -440,21 +522,21 @@ test('game type and category combine independently in catalog, provider and pers
       assert.deepEqual(initRouter({ window: browser(hash).scope }).getRoute(), route);
     }
   }
-  assert.deepEqual(parseRoute('#/slots?category=fruit'), { type: 'category', gameTypeId: 'slots', categoryId: 'fruit' });
-  assert.equal(formatRoute({ type: 'category', gameTypeId: 'slots', categoryId: 'fruit' }), '#/fruit?type=slots');
-  const tapFruit = { type: 'search', query: '', gameTypeId: 'tap', categoryId: 'fruit' };
+  assert.deepEqual(parseRoute('#/slots?category=fruit'), { type: 'family', gameTypeId: 'slots', categoryId: 'fruit' });
+  assert.equal(formatRoute({ type: 'category', gameTypeId: 'slots', categoryId: 'fruit' }), '#/collections/fruit?type=slots');
+  const tapFruit = { type: 'games', gameTypeId: 'tap', categoryId: 'fruit' };
   assert.deepEqual(parseRoute(formatRoute(tapFruit)), tapFruit, 'fruit can narrow Tap Games without becoming Slots');
 });
 
 test('legacy format and theme filters migrate to independent fields without forcing Slots', () => {
   const cases = [
     ['#/search?category=slots&theme=fruit&q=gold&sort=relevance',
-      { type: 'search', query: 'gold', gameTypeId: 'slots', categoryId: 'fruit', sort: 'relevance' }],
+      { type: 'games', query: 'gold', gameTypeId: 'slots', categoryId: 'fruit', sort: 'relevance' }],
     ['#/slots?theme=egypt&provider=netent',
-      { type: 'category', gameTypeId: 'slots', categoryId: 'egypt', providerId: 'netent' }],
-    ['#/search?category=fruit', { type: 'search', query: '', categoryId: 'fruit' }],
+      { type: 'family', gameTypeId: 'slots', categoryId: 'egypt', providerId: 'netent' }],
+    ['#/search?category=fruit', { type: 'games', categoryId: 'fruit' }],
     ['#/fruit?q=gold', { type: 'category', categoryId: 'fruit', query: 'gold' }],
-    ['#/search?theme=fruit', { type: 'search', query: '', categoryId: 'fruit' }],
+    ['#/search?theme=fruit', { type: 'games', categoryId: 'fruit' }],
     ['#/favorites?category=slots&theme=asian', { type: 'favorites', gameTypeId: 'slots', categoryId: 'asian' }],
     ['#/providers/netent?type=table&theme=egypt', { type: 'provider', providerId: 'netent', gameTypeId: 'table', categoryId: 'egypt' }],
   ];
@@ -465,24 +547,35 @@ test('legacy format and theme filters migrate to independent fields without forc
     assert.equal(page.scope.location.hash, formatRoute(expected));
     assert.equal(page.entries.length, 1, 'legacy conversion does not create an extra history entry');
   }
-  const formerObject = { type: 'search', query: '', categoryId: 'slots', themeId: 'fruit' };
-  assert.equal(formatRoute(formerObject), '#/search?type=slots&category=fruit');
+  const formerObject = { type: 'games', categoryId: 'slots', themeId: 'fruit' };
+  assert.equal(formatRoute(formerObject), '#/games?type=slots&category=fruit');
 });
 
 test('invalid filters are discarded and explicit path or new filters win over conflicting legacy fields', () => {
-  assert.deepEqual(parseRoute('#/search?type=missing&category=missing&theme=missing&sort=missing'), { type: 'search', query: '' });
+  assert.deepEqual(parseRoute('#/search?type=missing&category=missing&theme=missing&sort=missing'), { type: 'games' });
   assert.deepEqual(parseRoute('#/search?type=tap&category=slots&theme=fruit'),
-    { type: 'search', query: '', gameTypeId: 'tap', categoryId: 'fruit' });
+    { type: 'games', gameTypeId: 'tap', categoryId: 'fruit' });
   assert.deepEqual(parseRoute('#/search?category=megaways&theme=egypt'),
-    { type: 'search', query: '', categoryId: 'megaways' });
+    { type: 'games', categoryId: 'megaways' });
   assert.deepEqual(parseRoute('#/fruit?category=egypt&type=tap&theme=asian'),
     { type: 'category', categoryId: 'fruit', gameTypeId: 'tap' });
   assert.deepEqual(parseRoute('#/slots?type=table&category=fruit'),
-    { type: 'category', gameTypeId: 'slots', categoryId: 'fruit' });
-  assert.deepEqual(parseRoute('#/search?type=all&category=all&theme=fruit'), { type: 'search', query: '' });
+    { type: 'family', gameTypeId: 'slots', categoryId: 'fruit' });
+  assert.deepEqual(parseRoute('#/search?type=all&category=all&theme=fruit'), { type: 'games' });
   assert.deepEqual(parseRoute('#/providers?type=slots&category=fruit&theme=egypt'), { type: 'providers' });
-  assert.equal(formatRoute({ type: 'search', query: '', gameTypeId: 'bad', categoryId: 'bad', themeId: 'bad' }), '#/search');
-  assert.equal(formatRoute({ type: 'category', gameTypeId: 'all', categoryId: 'all' }), '#/search');
+  assert.equal(formatRoute({ type: 'games', gameTypeId: 'bad', categoryId: 'bad', themeId: 'bad' }), '#/games');
+  assert.equal(formatRoute({ type: 'category', gameTypeId: 'all', categoryId: 'all' }), '#/games');
+});
+
+test('an editor collection link keeps its scope while the current layout is missing the collection', () => {
+  const categoryId = 'custom-41d84614-64b6-4884-9b3d-e973913347e8';
+  const hash = '#/games?type=slots&category=' + categoryId;
+  const route = parseRoute(hash);
+  assert.deepEqual(route, { type: 'games', gameTypeId: 'slots', categoryId });
+  assert.equal(formatRoute(route), hash);
+  assert.equal(getCatalogPage(route).type, 'not-found');
+  assert.equal(parseRoute('#/' + categoryId).categoryId, categoryId);
+  assert.equal(parseRoute('#/games?category=custom-invalid').categoryId, undefined);
 });
 
 test('manual legacy links canonicalize and details Back restores both independent filters', () => {
@@ -492,7 +585,7 @@ test('manual legacy links canonicalize and details Back restores both independen
   router.subscribe(route => seen.push(route));
   const oldHash = '#/slots?q=dead&provider=nolimit-city&theme=wild-west&sort=az';
   page.manualHash(oldHash); page.flush();
-  const route = { type: 'category', gameTypeId: 'slots', categoryId: 'wild-west', query: 'dead', providerId: 'nolimit-city', sort: 'az' };
+  const route = { type: 'family', gameTypeId: 'slots', categoryId: 'wild-west', query: 'dead', providerId: 'nolimit-city', sort: 'az' };
   assert.deepEqual(router.getRoute(), route);
   assert.equal(page.scope.location.hash, formatRoute(route));
   page.emit('popstate'); page.emit('hashchange');
@@ -510,7 +603,7 @@ test('manual legacy links canonicalize and details Back restores both independen
 
 test('temporary filtered lobby links migrate to Games and retain both dimensions through details and Back', () => {
   const oldHash = '#/?q=gold&provider=netent&category=slots&theme=fruit&sort=relevance';
-  const filtered = { type: 'search', query: 'gold', providerId: 'netent', gameTypeId: 'slots', categoryId: 'fruit', sort: 'relevance' };
+  const filtered = { type: 'games', query: 'gold', providerId: 'netent', gameTypeId: 'slots', categoryId: 'fruit', sort: 'relevance' };
   assert.deepEqual(parseRoute(oldHash), filtered);
   assert.equal(formatRoute({ ...filtered, type: 'home' }), formatRoute(filtered));
   const page = browser(oldHash);
@@ -518,7 +611,7 @@ test('temporary filtered lobby links migrate to Games and retain both dimensions
   assert.equal(page.entries.length, 1);
   assert.deepEqual(router.getRoute(), filtered);
   page.scroll(260);
-  assert.equal(page.scope.location.hash, '#/search?q=gold&provider=netent&type=slots&category=fruit&sort=relevance');
+  assert.equal(page.scope.location.hash, '#/games?q=gold&provider=netent&type=slots&category=fruit&sort=relevance');
   const refreshed = browser(page.scope.location.hash, page.scope.history.state);
   assert.deepEqual(initRouter({ window: refreshed.scope }).getRoute(), filtered);
   const details = { type: 'game-details', gameId: 'fruitshopgrr96f1', from: formatRoute(filtered) };
@@ -535,11 +628,11 @@ test('temporary filtered lobby links migrate to Games and retain both dimensions
 });
 
 test('home stays an overview while every effective legacy home filter opens Games', () => {
-  for (const filters of [{ query: 'gold' }, { providerId: 'taparoo' }, { gameTypeId: 'slots', categoryId: 'fruit' }, { categoryId: 'fruit' }, { sort: 'newest' }]) {
+  for (const filters of [{ query: 'gold' }, { providerId: 'taparoo' }, { gameTypeId: 'slots', categoryId: 'fruit' }, { categoryId: 'fruit' }, { sort: 'added' }]) {
     const source = { type: 'home', ...filters };
-    const expected = { type: 'search', query: '', ...filters };
+    const expected = { type: 'games', ...filters };
     assert.deepEqual(parseRoute(formatRoute(source)), expected);
-    const oldHash = formatRoute(source).replace('#/search', '#/');
+    const oldHash = formatRoute(source).replace('#/games', '#/');
     const page = browser(oldHash);
     assert.deepEqual(initRouter({ window: page.scope }).getRoute(), expected);
     assert.equal(page.scope.location.hash, formatRoute(expected));
@@ -554,7 +647,7 @@ test('home stays an overview while every effective legacy home filter opens Game
   const page = browser('#/');
   const router = initRouter({ window: page.scope });
   page.scroll(410);
-  router.navigate({ type: 'search', query: 'gold' }); page.flush();
+  router.navigate({ type: 'games', query: 'gold' }); page.flush();
   router.back(); page.flush();
   assert.deepEqual(router.getRoute(), { type: 'home' });
   assert.equal(page.scope.scrollY, 410);

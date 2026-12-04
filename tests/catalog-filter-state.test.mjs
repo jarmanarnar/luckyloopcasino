@@ -41,8 +41,8 @@ test('All clears only the type, retaining collection, legacy metadata, provider,
   assert.equal(route.gameTypeId, 'slots', 'the original route is not mutated');
 });
 
-test('global search retains an incompatible provider and query instead of widening the results', () => {
-  const route = Object.freeze({ type: 'search', providerId: 'taparoo', query: 'starburst', sort: 'relevance' });
+test('Games retains an incompatible provider and query instead of widening the results', () => {
+  const route = Object.freeze({ type: 'games', providerId: 'taparoo', query: 'starburst', sort: 'relevance' });
   const next = changeCatalogGameType(route, 'table');
   assert.deepEqual(next, { ...route, gameTypeId: 'table' });
   assert.equal(getCatalogPage(next).games.length, 0);
@@ -52,12 +52,12 @@ test('global search retains an incompatible provider and query instead of wideni
   assert.ok(getCatalogPage(all).games.every(game => game.providerId === 'taparoo'));
 });
 
-test('fixed type choices remain selectable within an incompatible named collection', () => {
+test('incompatible types on saved links stay visible to clear without offering further empty choices', () => {
   const route = Object.freeze({ type: 'category', categoryId: 'megaways', providerId: 'taparoo' });
   for (const family of GAME_FAMILIES) {
     const next = changeCatalogGameType(route, family.id);
     assert.deepEqual(next, { ...route, gameTypeId: family.id });
-    assert.deepEqual(getCatalogPage(next).gameTypeFacets.map(type => type.id), GAME_FAMILIES.map(type => type.id));
+    assert.deepEqual(getCatalogPage(next).gameTypeFacets, [{ id: family.id, title: family.title, count: 0 }]);
     assert.equal(getCatalogPage(next).games.length, 0);
   }
 });
@@ -99,7 +99,7 @@ test('fixed provider pages retain their provider and named collection even when 
 
 test('legacy themes remain effective after selecting a non-slot type', () => {
   for (const route of [
-    { type: 'search', themeId: 'fruit', gameTypeId: 'slots', providerId: 'netent' },
+    { type: 'games', themeId: 'fruit', gameTypeId: 'slots', providerId: 'netent' },
     { type: 'category', themeId: 'fruit', categoryId: 'slots', providerId: 'netent' },
   ]) {
     const next = changeCatalogGameType(Object.freeze(route), 'table');
@@ -110,23 +110,26 @@ test('legacy themes remain effective after selecting a non-slot type', () => {
   }
 });
 
-test('family-only destinations can change family or return to global search', () => {
-  for (const route of [
-    { type: 'category', gameTypeId: 'slots', providerId: 'netent', query: 'blackjack', sort: 'za' },
-    { type: 'category', categoryId: 'slots', providerId: 'netent', query: 'blackjack', sort: 'za' },
+test('fixed family pages keep their scope when a game-type change is requested', () => {
+  for (const source of [
+    { type: 'family', gameTypeId: 'slots' },
+    { type: 'category', gameTypeId: 'slots' },
+    { type: 'category', categoryId: 'slots' },
   ]) {
-    const next = changeCatalogGameType(Object.freeze(route), 'table');
-    assert.deepEqual(next, { type: 'category', gameTypeId: 'table', providerId: 'netent', query: 'blackjack', sort: 'za' });
-    assert.ok(getCatalogPage(next).games.length > 0);
-    assert.deepEqual(changeCatalogGameType(next, 'all'), { type: 'search', providerId: 'netent', query: 'blackjack', sort: 'za' });
+    const filters = { providerId: 'netent', query: 'blackjack', sort: 'za' };
+    const route = Object.freeze({ ...source, ...filters });
+    for (const choice of ['table', 'all']) {
+      const next = changeCatalogGameType(route, choice);
+      assert.deepEqual(next, { type: 'family', gameTypeId: 'slots', ...filters });
+    }
   }
 });
 
 test('only sorting invalid for the resulting model is removed', () => {
-  const next = changeCatalogGameType({ type: 'search', query: '', sort: 'relevance' }, 'slots');
-  assert.deepEqual(next, { type: 'search', gameTypeId: 'slots', query: '' });
-  assert.deepEqual(changeCatalogGameType({ type: 'search', sort: 'featured', providerId: 'netent' }, 'table'),
-    { type: 'search', providerId: 'netent', gameTypeId: 'table' });
+  const next = changeCatalogGameType({ type: 'games', query: '', sort: 'relevance' }, 'slots');
+  assert.deepEqual(next, { type: 'games', gameTypeId: 'slots', query: '' });
+  assert.deepEqual(changeCatalogGameType({ type: 'games', sort: 'featured', providerId: 'netent' }, 'table'),
+    { type: 'games', sort: 'featured', providerId: 'netent', gameTypeId: 'table' });
   assert.equal(changeCatalogGameType({ type: 'category', categoryId: 'fruit', sort: 'za' }, 'table').sort, 'za');
 });
 
@@ -159,33 +162,32 @@ test('clearing filters preserves fixed providers and personal scope', () => {
   assert.ok(getCatalogPage(fixed).games.every(game => game.providerId === 'taparoo'));
 });
 
-test('clearing a family-only destination retains its game type and legacy named themes retain their collection', () => {
+test('clearing a family shortcut keeps its family and clearing a legacy theme keeps its collection', () => {
   for (const familyField of [{ gameTypeId: 'slots' }, { categoryId: 'slots' }]) {
     assert.deepEqual(resetCatalogFilters({ type: 'category', ...familyField, query: 'gold', providerId: 'netent', sort: 'za' }),
-      { type: 'category', gameTypeId: 'slots' });
+      { type: 'family', gameTypeId: 'slots' });
     assert.deepEqual(resetCatalogFilters({ type: 'category', ...familyField, themeId: 'fruit', query: 'gold' }),
       { type: 'category', categoryId: 'fruit', themeId: 'fruit' });
   }
 });
 
-test('clearing global and provider-directory filters keeps their destinations', () => {
-  assert.deepEqual(resetCatalogFilters(Object.freeze({ type: 'search', providerId: 'netent', gameTypeId: 'slots', query: 'gold', sort: 'za' })),
-    { type: 'search' });
+test('clearing Games and provider-directory filters keeps their destinations', () => {
+  assert.deepEqual(resetCatalogFilters(Object.freeze({ type: 'games', providerId: 'netent', gameTypeId: 'slots', query: 'gold', sort: 'za' })),
+    { type: 'games' });
   assert.deepEqual(resetCatalogFilters(Object.freeze({ type: 'providers', query: 'netent' })), { type: 'providers' });
 });
 
-test('query-preserving reset clears global filters while keeping dedicated game-type scope', () => {
-  for (const scope of [
-    { type: 'search', gameTypeId: 'table' },
-    { type: 'category', gameTypeId: 'table' },
-    { type: 'category', categoryId: 'table' },
+test('resetting with a query clears a Games filter and retains a fixed family', () => {
+  for (const [source, expected] of [
+    [{ type: 'games', gameTypeId: 'table' }, { type: 'games' }],
+    [{ type: 'family', gameTypeId: 'table', categoryId: 'fruit' }, { type: 'family', gameTypeId: 'table' }],
+    [{ type: 'category', gameTypeId: 'table' }, { type: 'family', gameTypeId: 'table' }],
+    [{ type: 'category', categoryId: 'table' }, { type: 'family', gameTypeId: 'table' }],
   ]) {
-    const route = Object.freeze({ ...scope, query: 'starburst', providerId: 'netent', sort: 'za' });
+    const route = Object.freeze({ ...source, query: 'blackjack', providerId: 'netent', sort: 'za' });
     const next = resetCatalogFilters(route, { preserveQuery: true });
-    const fixedType = scope.type === 'category';
-    assert.deepEqual(next, { type: scope.type, ...(fixedType ? { gameTypeId: 'table' } : {}), query: 'starburst' });
-    if (fixedType) assert.deepEqual(getCatalogPage(next).games, [], 'reset cannot widen Table Games to find a slot');
-    else assert.ok(getCatalogPage(next).games.length > 0);
+    assert.deepEqual(next, { ...expected, query: 'blackjack' });
+    assert.ok(getCatalogPage(next).games.length > 0);
     assert.equal(route.providerId, 'netent', 'the original route is not mutated');
     assert.equal(route.sort, 'za');
   }
@@ -218,6 +220,6 @@ test('query-preserving reset retains legacy named themes and exact input without
   assert.deepEqual(resetCatalogFilters(route), scope);
   assert.deepEqual(resetCatalogFilters(route, {}), scope);
   assert.deepEqual(resetCatalogFilters(route, { preserveQuery: false }), scope);
-  assert.deepEqual(resetCatalogFilters({ type: 'search', query: '' }, { preserveQuery: true }), { type: 'search', query: '' });
-  assert.deepEqual(resetCatalogFilters({ type: 'search' }, { preserveQuery: true }), { type: 'search' });
+  assert.deepEqual(resetCatalogFilters({ type: 'games', query: '' }, { preserveQuery: true }), { type: 'games', query: '' });
+  assert.deepEqual(resetCatalogFilters({ type: 'games' }, { preserveQuery: true }), { type: 'games' });
 });

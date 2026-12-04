@@ -1,6 +1,11 @@
 import { createUiIcon } from './ui-icons.js';
 import { initPopoverMotion } from './popover-motion.js';
 
+export const catalogSortLabels = {
+  relevance: 'Best match', featured: 'Recommended', popular: 'Most popular', added: 'Recently added',
+  az: 'Title A–Z', za: 'Title Z–A', saved: 'Recently saved', recent: 'Recently played',
+};
+
 // Keep the existing select as the value source for catalog filters and routing.
 export function enhanceCatalogSelect(select, { commitReselection = false } = {}) {
   const wrapper = select.closest('.catalog-page-filter');
@@ -75,9 +80,10 @@ export function enhanceCatalogSelect(select, { commitReselection = false } = {})
     const viewport = window.visualViewport;
     const leftEdge = (viewport?.offsetLeft || 0) + 12;
     const rightEdge = (viewport?.offsetLeft || 0) + (viewport?.width || innerWidth) - 12;
-    const header = document.querySelector('.top-bar')?.getBoundingClientRect();
+    const modal = select.closest('dialog');
+    const header = !modal && document.querySelector('.top-bar')?.getBoundingClientRect();
     const topEdge = Math.max((viewport?.offsetTop || 0) + 12, (header?.bottom || 0) + 8);
-    const navigation = document.querySelector('#mobile-nav')?.getBoundingClientRect();
+    const navigation = !modal && document.querySelector('#mobile-nav')?.getBoundingClientRect();
     const bottomEdge = Math.min((viewport?.offsetTop || 0) + (viewport?.height || innerHeight) - 12,
       navigation?.height ? navigation.top - 8 : Infinity);
     if (!rect.width || rect.bottom <= topEdge || rect.top >= bottomEdge) { close(); return; }

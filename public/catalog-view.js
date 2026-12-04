@@ -1,23 +1,25 @@
 import { PROVIDERS } from './catalog.js';
-import { GAME_FAMILIES, getGamesForCategory } from './collections.js';
+import { GAME_FAMILIES, getGamesForCategory, getLobbySections, merchandising } from './collections.js';
+import { subscribePopularity } from './catalog-popularity.js';
 import { createShelfIcon } from './shelf-icons.js';
 import { PROVIDER_LOGOS } from './provider-assets.js';
 import { getProviderDetails } from './provider-details.js';
-import { PAGE_SIZE, LOBBY_COLLECTIONS, getCatalogPage } from './catalog-page-model.js';
-import { createGameArt, loadCardImage, setCardImageSource, waitForVisibleCardArtwork } from './game-artwork-view.js';
-import { enhanceCatalogSelect } from './catalog-select.js';
+import { PAGE_SIZE, getCatalogPage } from './catalog-page-model.js';
+import { loadCardImage, setCardImageSource, waitForVisibleCardArtwork } from './game-artwork-view.js';
+import { gameCard } from './catalog-game-card.js';
+import { catalogSortLabels, enhanceCatalogSelect } from './catalog-select.js';
 import { changeCatalogGameType, resetCatalogFilters } from './catalog-filter-state.js';
 
 let controller;
 const SHELF_GAME_LIMIT = 24;
-const sortLabels = { relevance: 'Best match', featured: 'Featured', az: 'Name: A–Z', za: 'Name: Z–A', newest: 'Newest first', saved: 'Recently saved', recent: 'Recently played' };
+const popularRoute = { type: 'games', sort: 'popular' };
 
 export function getCatalogSearchPlaceholder(model) {
   if (model.type === 'providers') return 'Search providers';
   if (model.type === 'favorites') return 'Search favorites';
   if (model.type === 'recent-games') return 'Search recent games';
   if (model.type === 'provider') return `Search ${model.provider.name} games`;
-  if (model.categoryId || model.gameTypeId) return `Search in ${model.title}`;
+  if (model.collectionTitle) return `Search in ${model.collectionTitle}`;
   if (model.provider) return `Search ${model.provider.name} games`;
   return 'Search all games';
 }
@@ -33,10 +35,12 @@ export function getCatalogEmptyState(model) {
     : model.type === 'favorites' ? 'No matching favorites'
     : model.type === 'recent-games' ? 'No matching recent games'
     : directory ? 'No matching providers' : 'No matching games';
+  const scopeTitle = model.type === 'games' || model.type === 'search'
+    ? model.collectionTitle || model.provider?.name || model.title : model.title;
   const description = noSaved ? 'Save games with the heart to keep them all in one place.'
     : noRecent ? 'Games you open while signed in will appear here.'
     : directory ? 'Try another name or clear your search.'
-    : scoped ? `No games match your filters in ${model.title}. Try another search or remove a filter.`
+    : scoped ? `No games match your filters in ${scopeTitle}. Try another search or remove a filter.`
     : 'Try another name or remove a filter to see more games.';
   const actions = searchAll ? [{ action: 'search-all', label: 'Search all games' }, { action: 'clear', label: 'Clear filters' }]
     : noSaved || noRecent ? [{ action: 'browse', label: 'Explore games' }]
@@ -75,19 +79,6 @@ function arrowIcon(next = false) {
   svg.append(path);
   return svg;
 }
-function gameCard(game, shelfId, { eager = false, observer } = {}) {
-  const card = node('li', 'game-card');
-  const button = node('button', 'game-launch');
-  button.type = 'button';
-  button.id = `game-${shelfId}-${game.id}`;
-  button.dataset.game = game.id;
-  button.dataset.provider = game.providerId;
-  button.setAttribute('aria-label', `View ${game.title} by ${game.providerName}`);
-  const art = createGameArt(game, { thumbnail: true, eager, observer });
-  button.append(art, node('span', 'game-provider-badge', game.providerName));
-  card.append(button);
-  return card;
-}
 function providerCard(provider, observer) {
   const card = node('li', 'provider-card');
   const button = node('button', 'provider-launch');
@@ -103,7 +94,7 @@ function providerCard(provider, observer) {
   return card;
 }
 
-export function initCatalogView({ router, member } = {}) {
+export function initCatalogView({ router, member, openSearch } = {}) {
   if (controller) return controller;
   const root = document.querySelector('#lobby-view');
   const shelves = document.querySelector('#catalog-shelves');
@@ -122,13 +113,15 @@ export function initCatalogView({ router, member } = {}) {
   const filterPanel = document.querySelector('#catalog-filter-panel');
   const providerSelect = document.querySelector('#catalog-page-provider');
   const gameTypeSelect = document.querySelector('#catalog-page-game-type');
+  const collectionSelect = document.querySelector('#catalog-page-collection');
   const sortSelect = document.querySelector('#catalog-page-sort');
+  const sortNote = document.querySelector('#catalog-sort-note');
   const pagination = document.querySelector('#catalog-pagination');
   const details = document.querySelector('#catalog-provider-details');
   const hero = document.querySelector('#hero-carousel');
   const toolbar = document.querySelector('.catalog-toolbar');
   if (!router || ![root, shelves, categories, more, count, empty, header, back, title, controls, input,
-    providerSelect, gameTypeSelect, sortSelect, pagination, details, browser, searchClear, lobbySearchLink,
+    providerSelect, gameTypeSelect, collectionSelect, sortSelect, sortNote, pagination, details, browser, searchClear, lobbySearchLink,
     filterPanel, hero, toolbar].every(Boolean)) return;
   const tracks = new Set(), scrollTargets = new WeakMap();
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -141,17 +134,17 @@ export function initCatalogView({ router, member } = {}) {
   const collectionKey = (type, state = member?.getState()) => JSON.stringify(type === 'favorites' ? state?.favorites || [] : state?.history || []);
   const collectionKeys = new Map(['favorites', 'recent-games'].map(type => [type, collectionKey(type)]));
   const option = (value, text) => Object.assign(node('option', '', text), { value });
-  providerSelect.replaceChildren(option('', 'All providers'), ...PROVIDERS.map(p => option(p.id, p.name)));
-  gameTypeSelect.replaceChildren(option('', 'All game types'), ...GAME_FAMILIES.map(type => option(type.id, type.title)));
-  const filterMenus = [gameTypeSelect, providerSelect, sortSelect].map(select =>
+  const filterMenus = [gameTypeSelect, collectionSelect, providerSelect, sortSelect].map(select =>
     enhanceCatalogSelect(select));
-  for (const category of LOBBY_COLLECTIONS) {
-    const button = node('button', 'catalog-category');
-    button.type = 'button';
-    button.dataset.category = category.id;
-    button.append(createShelfIcon(category.id));
-    button.append(node('span', '', category.title));
-    categories.append(button);
+  function renderLobbyCategories(sections) {
+    const links = [{ id: 'games', title: 'Games' }, ...sections.filter(section => section.id !== 'providers')];
+    categories.replaceChildren(...links.map(section => {
+      const button = node('button', 'catalog-category');
+      button.type = 'button';
+      button.dataset.category = section.id;
+      button.append(createShelfIcon(section.id), node('span', '', section.title));
+      return button;
+    }));
   }
   function updateArrows(track) {
     const section = track.closest('.game-shelf');
@@ -174,7 +167,9 @@ export function initCatalogView({ router, member } = {}) {
       }
     }, { rootMargin: '480px 0px' }) : null;
 
-  function rail(id, label, items, providers = false) {
+  function rail({ id, title: label }, index) {
+    const providers = id === 'providers';
+    const items = providers ? PROVIDERS : id === 'popular' ? getCatalogPage(popularRoute).games : getGamesForCategory(id);
     const section = node('section', 'game-shelf');
     section.dataset.shelf = id;
     section.setAttribute('aria-labelledby', `shelf-title-${id}`);
@@ -235,7 +230,7 @@ export function initCatalogView({ router, member } = {}) {
         ? providerCard(item, imageObserver) : gameCard(item, id, { observer: imageObserver })), endCard);
       updateArrows(track);
     }
-    if (shelfObserver && id !== LOBBY_COLLECTIONS[0].id) {
+    if (shelfObserver && index > 0) {
       // Keep the same card geometry during a fast scroll, without starting image requests.
       const placeholders = Array.from({ length: shelfItems.length + 1 }, () => {
         const slot = node('li', `${providers ? 'provider-card' : 'game-card'} shelf-placeholder`);
@@ -323,7 +318,6 @@ export function initCatalogView({ router, member } = {}) {
     const { favorites: favoriteIds, history } = member?.getState() || {};
     const model = getCatalogPage(route, { favoriteIds, history });
     const overview = home;
-    const filterModel = model;
     const directory = model.type === 'providers';
     if (collectionKeys.has(model.type)) collectionKeys.set(model.type, collectionKey(model.type));
     document.body.dataset.page = home ? 'home' : model.type;
@@ -346,17 +340,27 @@ export function initCatalogView({ router, member } = {}) {
     searchClear.hidden = !input.value;
     filterPanel.hidden = home || directory;
     providerSelect.closest('.catalog-page-filter').hidden = directory || model.type === 'provider';
-    const fixedGameType = model.type === 'category' && model.gameTypeId && !model.categoryId;
-    gameTypeSelect.closest('.catalog-page-filter').hidden = directory || Boolean(fixedGameType);
+    gameTypeSelect.closest('.catalog-page-filter').hidden = directory || model.type === 'family';
+    const showCollectionFilter = model.type === 'games' || (model.type === 'family' && model.categoryId);
+    collectionSelect.closest('.catalog-page-filter').hidden = !showCollectionFilter;
     sortSelect.closest('.catalog-page-filter').hidden = directory;
-    providerSelect.replaceChildren(option('', 'All providers'), ...(filterModel.providerFacets || []).map(provider => option(provider.id, provider.name)));
-    providerSelect.disabled = !filterModel.providerFacets?.length;
+    const providers = model.providerFacets || [];
+    providerSelect.replaceChildren(option('', 'All providers'), ...providers.map(provider => option(provider.id, provider.name)));
+    if (route.providerId && !providers.some(provider => provider.id === route.providerId)) {
+      providerSelect.append(option(route.providerId, 'Unavailable provider'));
+    }
+    providerSelect.disabled = !route.providerId && !providers.length;
     providerSelect.value = route.providerId || '';
-    gameTypeSelect.replaceChildren(option('', 'All game types'), ...(filterModel.gameTypeFacets || []).map(type => option(type.id, type.title)));
-    gameTypeSelect.disabled = !filterModel.gameTypeFacets?.length;
-    gameTypeSelect.value = filterModel.gameTypeId || '';
-    sortSelect.replaceChildren(...(filterModel.allowedSorts || []).map(id => option(id, sortLabels[id])));
-    sortSelect.value = filterModel.sort || '';
+    gameTypeSelect.replaceChildren(option('', 'All game types'), ...(model.gameTypeFacets || []).map(type => option(type.id, type.title)));
+    gameTypeSelect.disabled = !model.gameTypeId && !model.gameTypeFacets?.length;
+    gameTypeSelect.value = model.gameTypeId || '';
+    collectionSelect.replaceChildren(option('', 'All collections'), ...(model.collectionFacets || []).map(item => option(item.id, item.title)));
+    collectionSelect.value = model.categoryId || '';
+    collectionSelect.disabled = !model.categoryId && !model.collectionFacets?.length;
+    sortSelect.replaceChildren(...(model.allowedSorts || []).map(id => option(id, catalogSortLabels[id])));
+    sortSelect.value = model.sort || '';
+    sortNote.hidden = !model.noPopularityData;
+    sortNote.textContent = model.noPopularityData ? 'No recorded plays for these games in the last 7 days.' : '';
     filterMenus.forEach(menu => menu.refresh());
     updatePromotionsOffset();
     providerDetails(model.type === 'provider' ? model.provider : null);
@@ -374,9 +378,9 @@ export function initCatalogView({ router, member } = {}) {
     more.hidden = true;
     pagination.hidden = overview || model.type === 'not-found';
     if (overview) {
-      shelves.replaceChildren(
-        ...LOBBY_COLLECTIONS.map(({ id, title }) => rail(id, title, getGamesForCategory(id))),
-        rail('providers', 'Game Providers', PROVIDERS, true));
+      const sections = getLobbySections();
+      renderLobbyCategories(sections);
+      shelves.replaceChildren(...sections.map(rail));
     } else if (model.type === 'not-found') {
       shelves.replaceChildren();
       empty.textContent = 'This page is unavailable. Return to the casino to browse games.';
@@ -413,24 +417,19 @@ export function initCatalogView({ router, member } = {}) {
     }
   }
   const openHome = () => router.navigate({ type: 'home' });
-  const openCategory = id => router.navigate(GAME_FAMILIES.some(type => type.id === id)
-    ? { type: 'category', gameTypeId: id } : { type: 'category', categoryId: id });
+  const openGames = () => router.navigate({ type: 'games' });
+  const openCategory = id => {
+    if (id === 'games') return openGames();
+    if (id === 'popular') return router.navigate(popularRoute);
+    return router.navigate(GAME_FAMILIES.some(type => type.id === id)
+      ? { type: 'family', gameTypeId: id } : { type: 'category', categoryId: id });
+  };
   const openRecentGames = () => router.navigate({ type: 'recent-games' });
   const openFavorites = () => router.navigate({ type: 'favorites' });
   const openProviders = () => router.navigate({ type: 'providers' });
   const openProvider = id => router.navigate({ type: 'provider', providerId: id });
   const openStore = () => router.navigate({ type: 'store' });
-  const openSearch = () => {
-    window.clearTimeout(inputTimer);
-    input.value = '';
-    searchClear.hidden = true;
-    router.navigate({ type: 'search', query: '' });
-    // Opening the catalog is navigation, not a request to start typing.
-    // Also focus its heading when reopening the same route from the menu.
-    title.focus({ preventScroll: true });
-  };
-  const searchGames = query => router.navigate({ type: 'search', query: String(query).trim() });
-  lobbySearchLink.addEventListener('click', openSearch);
+  lobbySearchLink.addEventListener('click', () => openSearch({ returnFocusTo: lobbySearchLink }));
   back.addEventListener('click', () => {
     window.clearTimeout(inputTimer);
     router.back({ type: 'home' });
@@ -461,8 +460,8 @@ export function initCatalogView({ router, member } = {}) {
   empty.addEventListener('click', event => {
     const action = event.target.closest('[data-catalog-empty-action]');
     if (!action) return;
-    if (action.dataset.catalogEmptyAction === 'browse') openSearch();
-    else if (action.dataset.catalogEmptyAction === 'search-all') searchGames(input.value);
+    if (action.dataset.catalogEmptyAction === 'browse') openGames();
+    else if (action.dataset.catalogEmptyAction === 'search-all') openSearch({ query: input.value.trim(), returnFocusTo: action });
     else resetFilters();
   });
   more.addEventListener('click', event => {
@@ -470,12 +469,11 @@ export function initCatalogView({ router, member } = {}) {
   });
   function updateFilters(changes, { replace = false } = {}) {
     const route = router.getRoute();
-    if (!['category', 'provider', 'providers', 'search', 'favorites', 'recent-games'].includes(route.type)) return;
+    if (!['category', 'family', 'provider', 'providers', 'games', 'favorites', 'recent-games'].includes(route.type)) return;
     window.clearTimeout(inputTimer);
     navigateFilters({ ...route, query: input.value, ...changes }, { replace, preserveScroll: true, focus: false });
   }
   function navigateFilters(next, options) {
-    if (next.type === 'category' && !next.gameTypeId && !next.categoryId) next.type = 'search';
     // Removing a query or changing collection can retire its ordering choice.
     if (next.sort) {
       const { favorites: favoriteIds, history } = member?.getState() || {};
@@ -496,12 +494,15 @@ export function initCatalogView({ router, member } = {}) {
     searchClear.hidden = !input.value;
     if (!composing) inputTimer = window.setTimeout(() => updateFilters({ query: input.value }, { replace: true }), 180);
   }
-  input.addEventListener('input', queueSearch);
-  input.addEventListener('blur', () => {
-    // Commit before a filter opens so a pending search cannot close its menu.
-    if (!composing && input.value !== (router.getRoute().query || '')) {
+  function commitPendingSearch() {
+    window.clearTimeout(inputTimer);
+    if (input.value !== (router.getRoute().query || '')) {
       updateFilters({ query: input.value }, { replace: true });
     }
+  }
+  input.addEventListener('input', queueSearch);
+  input.addEventListener('blur', () => {
+    if (!composing) commitPendingSearch();
   });
   input.addEventListener('compositionstart', () => { composing = true; window.clearTimeout(inputTimer); });
   input.addEventListener('compositionend', () => { composing = false; queueSearch(); });
@@ -517,6 +518,7 @@ export function initCatalogView({ router, member } = {}) {
     updateFilters({ query: input.value });
   });
   providerSelect.addEventListener('change', () => updateFilters({ providerId: providerSelect.value }));
+  collectionSelect.addEventListener('change', () => updateFilters({ categoryId: collectionSelect.value, themeId: undefined }));
   gameTypeSelect.addEventListener('change', () => {
     window.clearTimeout(inputTimer);
     const { favorites: favoriteIds, history } = member?.getState() || {};
@@ -553,8 +555,17 @@ export function initCatalogView({ router, member } = {}) {
     }
     return waitForVisibleCardArtwork(root, { signal, bounds, timeoutMs: 1500 });
   }
+  function refreshCatalog() {
+    renderedKey = '';
+    const route = router.getRoute();
+    if (['home', 'games', 'family', 'provider', 'category', 'favorites', 'recent-games'].includes(route.type)) {
+      render(route, { focus: false });
+    }
+  }
+  merchandising.subscribe(refreshCatalog);
+  subscribePopularity(refreshCatalog);
   router.subscribe(render);
   render(router.getRoute(), { source: 'initial', focus: false });
-  controller = { openHome, openRecentGames, openCategory, openFavorites, openProviders, openProvider, openStore, openSearch, searchGames, prepareInitialArtwork };
+  controller = { openHome, openGames, openRecentGames, openCategory, openFavorites, openProviders, openProvider, openStore, openSearch, commitPendingSearch, prepareInitialArtwork };
   return controller;
 }

@@ -51,6 +51,7 @@
   <link rel="stylesheet" href="mobile-nav.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="hero-carousel.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="catalog-pages.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
+  <link rel="stylesheet" href="global-search.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="store.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="phone-verification.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="redeem.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
@@ -64,7 +65,6 @@
   <link rel="stylesheet" href="auth.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="dialog-controls.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="wallet-header.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
-  <link rel="stylesheet" href="community-chat.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="player-display.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="primary-button.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <link rel="stylesheet" href="site-footer.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
@@ -108,7 +108,7 @@
           <div id="wallet-row-SC" class="wallet-currency-row" data-active="false">
             <button id="wallet-select-SC" class="wallet-currency-option" type="button" aria-pressed="false"><img loading="lazy" src="assets/coins/super-coin-front.webp" width="18" height="18" alt=""><span id="wallet-name-SC" class="wallet-currency-name">Super Coins</span><strong id="wallet-amount-SC" class="wallet-currency-amount">0.00</strong></button>
           </div>
-          <button id="wallet-hide-balance" class="wallet-hide-balance" type="button" role="switch" aria-checked="false"><span>Hide Balance</span><span class="wallet-setting-switch" aria-hidden="true"></span></button>
+          <button id="wallet-how-it-works" class="wallet-help" type="button" aria-haspopup="dialog" aria-controls="how-to-play-dialog">How it works?</button>
           <p id="wallet-menu-status" class="wallet-menu-status" role="status"></p>
         </section>
       </div>
@@ -122,6 +122,7 @@
         <button id="header-notifications" class="header-member-action header-member-shortcut" type="button" aria-label="Notifications" aria-haspopup="dialog" aria-controls="notifications-drawer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3a2 2 0 1 1 4 0 7 7 0 0 1 5 6v5l3 4H2l3-4V9a7 7 0 0 1 5-6Zm-1 17h6a3 3 0 0 1-6 0Z"/></svg></button>
       </nav>
       <div id="guest-header-actions" class="guest-header-actions">
+        <button id="guest-search" class="auth-icon-button" type="button" aria-label="Search all games" aria-haspopup="dialog" aria-controls="global-search-dialog"><svg data-ui-icon="search" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"></svg></button>
         <button class="auth-button auth-button--secondary" type="button" data-auth-open="login">Login</button>
         <button class="auth-button primary-button" type="button" data-auth-open="register">Register</button>
       </div>
@@ -149,8 +150,8 @@
     <section class="rewards-popover__section" aria-labelledby="rewards-missions-title">
       <h3 id="rewards-missions-title">Achievements</h3>
       <ul id="rewards-missions" class="rewards-popover__list"></ul>
-      <a class="rewards-popover__more" href="#/achievements" data-rewards-page="achievements">Show more</a>
     </section>
+    <a class="rewards-popover__more" href="#/achievements" data-rewards-page="achievements">Show more</a>
   </section>
   <main class="page-content" id="lobby-view">
     <section class="hero-carousel" id="hero-carousel" role="region" aria-roledescription="carousel" aria-label="Featured promotions" lang="en" dir="ltr">
@@ -205,7 +206,7 @@
               </div>
             </div>
           </article>
-          <article class="hero-carousel__slide" data-hero-title="Rip Packs" role="group" aria-roledescription="slide" aria-label="5 of 5: Rip Packs">
+          <article class="hero-carousel__slide" data-hero-title="Rip Packs" data-hero-member hidden role="group" aria-roledescription="slide" aria-label="5 of 5: Rip Packs">
             <div class="hero-banner">
               <img class="hero-banner__art" data-banner-src="assets/hero/cop-coin-rip-packs-v1.webp" data-banner-srcset="assets/hero/272/cop-coin-rip-packs-v1.webp 1x, assets/hero/528/cop-coin-rip-packs-v1.webp 2x" width="624" height="624" alt="" draggable="false" loading="lazy" decoding="async">
               <div class="hero-banner__copy">
@@ -236,13 +237,15 @@
         <div id="catalog-filter-panel" class="catalog-filter-panel" role="group" aria-label="Game filters">
           <div id="catalog-filter-fields" class="catalog-filter-fields">
             <div class="catalog-page-filter catalog-page-filter--type"><span class="visually-hidden" id="catalog-page-game-type-label">Game type</span><select id="catalog-page-game-type" aria-label="Game type"></select></div>
+            <div class="catalog-page-filter catalog-page-filter--collection"><span class="visually-hidden" id="catalog-page-collection-label">Collection</span><select id="catalog-page-collection" aria-label="Collection"></select></div>
             <div class="catalog-page-filter catalog-page-filter--provider"><span class="visually-hidden" id="catalog-page-provider-label">Provider</span><select id="catalog-page-provider" aria-label="Game provider"></select></div>
             <div class="catalog-page-filter catalog-page-filter--sort"><span class="visually-hidden" id="catalog-page-sort-label">Sort by</span><select id="catalog-page-sort" aria-label="Sort games"></select></div>
           </div>
         </div>
       </div>
+      <p id="catalog-sort-note" class="catalog-sort-note" role="status" hidden></p>
       <div class="catalog-toolbar">
-        <button id="lobby-search-link" class="catalog-search-toggle" type="button" aria-label="Search games" hidden><svg data-ui-icon="search" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
+        <button id="lobby-search-link" class="catalog-search-toggle" type="button" aria-label="Search games" aria-haspopup="dialog" aria-controls="global-search-dialog" hidden><svg data-ui-icon="search" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
         <div class="catalog-category-rail">
           <nav id="catalog-categories" class="catalog-categories" aria-label="Game categories"></nav>
         </div>
@@ -311,8 +314,8 @@
       </div>
     </div>
     <div id="menu-content" class="site-menu__scroll">
-      <button id="menu-search" class="site-menu__search" type="button" aria-label="Search games" data-tooltip="Search" aria-controls="lobby-view"><svg data-ui-icon="search" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg><span class="site-menu__label">Search</span></button>
-      <nav id="menu-navigation" class="site-menu__navigation" aria-label="Casino navigation"></nav>
+      <button id="menu-search" class="site-menu__search" type="button" aria-label="Search games" data-tooltip="Search" aria-haspopup="dialog" aria-controls="global-search-dialog"><svg data-ui-icon="search" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg><span class="site-menu__label">Search</span></button>
+      <nav id="menu-navigation" class="site-menu__navigation" aria-label="Game catalog"></nav>
     </div>
   </dialog>
   <div id="menu-tooltip" class="site-menu__tooltip" role="tooltip" hidden></div>

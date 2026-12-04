@@ -19,14 +19,14 @@
 
   html:has(dialog:is(.store-dialog, .redeem-dialog, .auth-dialog, .profile-summary,
     .how-to-play-dialog, .phone-verification, .achievement-dialog, .notifications-drawer,
-    .spin-wheel, .spin-win, .chat-sheet)[open]) {
+    .spin-wheel, .spin-win)[open]) {
     overflow: hidden;
     overscroll-behavior: none;
   }
 
   dialog:is(#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary,
     #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
-    #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog, .chat-sheet) {
+    #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog) {
     position: fixed;
     box-sizing: border-box;
     max-width: none;
@@ -42,7 +42,7 @@
 
   dialog:is(#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary,
     #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
-    #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog, .chat-sheet)[open] {
+    #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog)[open] {
     display: flex;
     flex-direction: column;
     opacity: 1;
@@ -63,7 +63,7 @@
     background: var(--surface-glow);
   }
 
-  dialog:is(#achievement-dialog, .chat-sheet) {
+  dialog#achievement-dialog {
     inset: auto 0 max(0px, calc(100dvh - var(--popup-viewport-top, 0px) - var(--popup-viewport-height, 100dvh)));
     width: 100%;
     height: auto;
@@ -110,8 +110,7 @@
   #notifications-drawer > .notifications-drawer__body,
   #spin-wheel-dialog > .spin-wheel__body,
   #spin-win-dialog > .spin-wheel__result,
-  #achievement-dialog > .achievement-dialog__scroll,
-  .chat-sheet > .chat-sheet__body {
+  #achievement-dialog > .achievement-dialog__scroll {
     box-sizing: border-box;
     flex: 1 1 auto;
     min-width: 0;
@@ -147,8 +146,7 @@
   #profile-summary:has(> .profile-editor__status:not(:empty)) #profile-editor > .profile-editor__actions { padding-bottom: .875rem; }
   #notifications-drawer > .notifications-drawer__tabs { margin-inline: var(--mobile-dialog-inset-left) var(--mobile-dialog-inset-right); margin-top: .75rem; }
 
-  #achievement-dialog > .achievement-dialog__header,
-  .chat-sheet > header {
+  #achievement-dialog > .achievement-dialog__header {
     box-sizing: border-box;
     position: relative;
     display: flex;
@@ -183,23 +181,9 @@
   /* Shell and genuine internal step motion are coordinated by dialog-motion.js.
      The first visible form must not animate again inside the entering shell. */
 
-  .community-chat {
-    top: var(--popup-viewport-top, 0px);
-    width: 100%;
-    height: var(--popup-viewport-height, 100dvh);
-    border: 0;
-    opacity: 0;
-    transform: translateY(20px);
-    transition: transform var(--mobile-dialog-duration) var(--mobile-dialog-easing), opacity var(--mobile-dialog-duration) var(--mobile-dialog-easing);
-  }
-  body[data-chat="open"] .community-chat { opacity: 1; transform: translateY(0); }
-  .community-chat .chat-header { min-height: calc(4.25rem + env(safe-area-inset-top, 0px)); padding: calc(.75rem + env(safe-area-inset-top, 0px)) var(--mobile-dialog-inset-right) .75rem var(--mobile-dialog-inset-left); }
-  .community-chat .chat-feed { padding-inline: var(--mobile-dialog-inset-left) var(--mobile-dialog-inset-right); overscroll-behavior: contain; }
-  .community-chat .chat-footer { padding: .75rem var(--mobile-dialog-inset-right) var(--mobile-dialog-footer-space) var(--mobile-dialog-inset-left); }
-
   dialog:is(#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary,
     #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
-    #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog, .chat-sheet)::backdrop {
+    #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog)::backdrop {
     opacity: 1;
     background: var(--overlay-backdrop);
     backdrop-filter: none;
@@ -207,7 +191,7 @@
   }
   dialog:is(#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary,
     #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
-    #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog, .chat-sheet)[open]::backdrop { opacity: 1; }
+    #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog)[open]::backdrop { opacity: 1; }
 
 
   body[data-reduce-motion="true"] { --mobile-dialog-duration: 0s; --mobile-dialog-step-duration: 0s; }

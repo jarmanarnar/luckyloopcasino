@@ -2,7 +2,7 @@ import { CURRENCIES, formatBalance } from './wallet-state.js';
 import { renderProfileAvatar } from './profile-photo.js';
 import { initPopoverMotion } from './popover-motion.js';
 
-export function initWalletMenu({ account, router, selectCurrency, document: doc = document, elements,
+export function initWalletMenu({ account, router, selectCurrency, openHowToPlay, document: doc = document, elements,
   getCurrency = () => account.getSnapshot().wallet.currency,
   inPlay = () => doc.body?.dataset.playerActive === 'true',
 } = {}) {
@@ -11,7 +11,7 @@ export function initWalletMenu({ account, router, selectCurrency, document: doc 
   const trigger = elements?.trigger ?? doc.querySelector('#coin-type-switch');
   if (!shell || !panel || !trigger) return null;
   const coin = elements?.coin ?? doc.querySelector('#currency-coin');
-  const hide = elements?.hide ?? doc.querySelector('#wallet-hide-balance');
+  const help = elements?.help ?? doc.querySelector('#wallet-how-it-works');
   const feedback = elements?.feedback ?? doc.querySelector('#wallet-menu-status');
   const avatar = elements ? elements.avatar : doc.querySelector('#header-avatar');
   const options = elements?.options ?? new Map(['GC', 'SC'].map(code => [code, {
@@ -41,8 +41,7 @@ export function initWalletMenu({ account, router, selectCurrency, document: doc 
     trigger.setAttribute('aria-label', inPlay() ? `${CURRENCIES[code].name} In Play. Choose currency` : hidden ? `${CURRENCIES[code].name} balance hidden. Choose currency`
       : `${CURRENCIES[code].name} balance: ${formatBalance(code, wallet.balances[code])}. Choose currency`);
     coin.src = code === 'GC' ? 'assets/coins/gold-coin-front.webp' : 'assets/coins/super-coin-front.webp';
-    hide.setAttribute('aria-checked', String(hidden));
-    hide.disabled = busy;
+    help.disabled = busy;
     for (const [currency, option] of options) {
       option.row.dataset.active = String(currency === code);
       option.button.setAttribute('aria-pressed', String(currency === code));
@@ -61,22 +60,25 @@ export function initWalletMenu({ account, router, selectCurrency, document: doc 
     trigger.setAttribute('aria-expanded', String(opening));
     feedback.textContent = '';
   }
-  async function save(action, dismiss = false) {
+  async function chooseCurrency(code) {
     if (busy) return;
     busy = true;
     feedback.textContent = '';
     render();
     try {
-      const result = await action();
+      const result = await selectCurrency(code);
       if (result === false || result?.ok === false) throw new Error('Save failed');
-      if (dismiss) motion.dismiss({ restoreFocus: true });
+      motion.dismiss({ restoreFocus: true });
     } catch { feedback.textContent = 'Unable to save. Please try again.'; }
     finally { busy = false; render(); }
   }
   for (const [code, option] of options) {
-    option.button.addEventListener('click', () => save(() => selectCurrency(code), true));
+    option.button.addEventListener('click', () => chooseCurrency(code));
   }
-  hide.addEventListener('click', () => save(() => account.saveSettings({ hideBalance: !account.getMemberState().settings.hideBalance })));
+  help.addEventListener('click', () => {
+    close();
+    openHowToPlay({ returnFocusTo: trigger });
+  });
   trigger.addEventListener('keydown', event => {
     if (event.key !== 'ArrowDown') return;
     event.preventDefault();

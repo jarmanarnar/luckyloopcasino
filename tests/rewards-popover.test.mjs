@@ -11,7 +11,7 @@ import { createDemoAccount, applyAccountCommand, accountMemberState } from '../p
 const source = (await readFile(new URL('../public/rewards-popover.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '').replace('export function initRewardsPopover', 'function initRewardsPopover');
 
-function page({ member = {}, hold, failure, signedIn = true, details = false, nativePopover = true } = {}) {
+function page({ member = {}, signedIn = true, details = false, nativePopover = true } = {}) {
   const subscribers = [], navigations = [], calls = [], opened = [], registrations = [];
   const document = { hidden: false, activeElement: null, documentElement: { clientWidth: 1280 }, addEventListener() {} };
   class Element {
@@ -35,7 +35,7 @@ function page({ member = {}, hold, failure, signedIn = true, details = false, na
   const section = new Element('section'), missions = new Element('ul', 'rewards-missions'), link = new Element('a');
   link.dataset.rewardsPage = 'achievements';
   link.className = 'rewards-popover__more'; link.textContent = 'Show more';
-  section.append(missions, link); panel.append(section); root.append(trigger, panel);
+  section.append(missions); panel.append(section, link); root.append(trigger, panel);
   if (!nativePopover) panel.showPopover = undefined;
   document.querySelector = selector => root.querySelector(selector);
   document.createElement = tag => new Element(tag);
@@ -46,22 +46,19 @@ function page({ member = {}, hold, failure, signedIn = true, details = false, na
     isSignedIn: () => saved.auth.signedIn,
     getMemberState: () => { assert.equal(saved.auth.signedIn, true, 'guest previews must not read private member state'); return accountMemberState(saved); },
     subscribe: listener => subscribers.push(listener),
-    async claimTask(id) {
-      calls.push(id);
-      if (hold) await hold;
-      if (failure === 'throw') throw new Error('Storage unavailable');
-      if (failure) return { ok: false, reason: 'Please retry your claim.' };
-      const outcome = applyAccountCommand(saved, { type: 'claim-task', taskId: id });
-      saved = outcome.account; emit(); return outcome.result;
-    },
+    claimTask: id => calls.push(id),
   };
   const context = { initPopoverMotion, document, account, getAchievements, ACHIEVEMENTS, formatAchievementRewards, sortAchievements, Intl, createShelfIcon: () => new Element('svg'),
     window: { addEventListener() {} }, router: { navigate: route => navigations.push(route), subscribe() {} },
-    openAchievement: details ? id => opened.push(id) : undefined,
+    openAchievement: details ? id => {
+      assert.equal(panel.open, false, 'close Rewards before opening the achievement');
+      assert.equal(document.activeElement, trigger, 'the header is the return focus target');
+      opened.push(id);
+    } : undefined,
     openRegistration: () => registrations.push({ popoverOpen: Boolean(panel.open) }) };
   vm.runInNewContext(`${source}\ninitRewardsPopover({ router, account, openAchievement, openRegistration });`, context);
   return { panel, trigger, missions, calls, navigations, opened, registrations, query: selector => panel.querySelector(selector),
-    open: () => panel.showPopover(), saved: () => saved, fail: value => { failure = value; },
+    open: () => panel.showPopover(), saved: () => saved,
     externalClaim(id) { saved = applyAccountCommand(saved, { type: 'claim-task', taskId: id }).account; emit(); },
     logout() { saved.auth.signedIn = false; emit(); }, login() { saved.auth.signedIn = true; emit(); } };
 }
@@ -103,7 +100,7 @@ test('claimed onboarding rewards drop out of suggestions while the remaining ver
   assert.deepEqual(complete.opened, ['login-streak-2']);
 });
 
-test('the popup stays at two eligible rewards and the quiet footer opens the full achievements page', () => {
+test('the popup stays at two eligible rewards and the footer opens the full achievements page', () => {
   const view = page({ member: fullMember });
   assert.equal(view.trigger.querySelector('.rewards-count').textContent, '55');
   assert.equal(view.query('.rewards-count').textContent, '55');
@@ -118,41 +115,42 @@ test('the popup stays at two eligible rewards and the quiet footer opens the ful
   assert.equal(view.missions.children.length, 2);
 });
 
-test('a claim credits once, blocks concurrent clicks and removes the claimed row from the popup', async () => {
-  let release;
-  const view = page({ member: fullMember, hold: new Promise(resolve => { release = resolve; }) });
+test('Claim hands the selected ready reward to its details dialog without crediting or removing it', () => {
+  const view = page({ member: fullMember, details: true });
+  const before = structuredClone(view.saved());
   view.open();
-  const button = view.missions.children[0].querySelector('button'), id = view.missions.children[0].dataset.rewardId;
-  const first = button.click();
-  await button.click();
-  assert.equal(view.calls.length, 1);
-  assert.ok(view.missions.children.every(row => row.querySelector('button').disabled));
-  release(); await first;
-  assert.equal(view.saved().wallet.balances.GC, 2500);
-  assert.equal(view.saved().wallet.balances.SC, 25);
-  assert.equal(view.saved().ledger.filter(entry => entry.operationKey === `task:${id}`).length, 1);
-  assert.ok(view.missions.children.every(row => row.dataset.rewardId !== id));
-  assert.equal(view.missions.children.length, 2, 'the next ready reward fills the vacancy');
-  assert.equal(view.query('.rewards-popover__notice').textContent, '');
-  assert.equal(view.query('.rewards-popover__notice').hidden, true);
-  assert.equal(view.trigger.querySelector('.rewards-count').textContent, '54');
-  assert.equal(view.query('.rewards-count').textContent, '54');
+  const ids = view.missions.children.map(row => row.dataset.rewardId);
+  for (const [index, id] of ids.entries()) {
+    const claim = view.missions.children[index].querySelector('.reward-preview__claim');
+    claim.focus();
+    claim.click();
+    assert.equal(view.opened.at(-1), id);
+    assert.deepEqual(view.calls, []);
+    assert.deepEqual(view.saved(), before);
+    view.open();
+    assert.deepEqual(view.missions.children.map(row => row.dataset.rewardId), ids);
+  }
+  assert.deepEqual(view.opened, ids);
+  assert.deepEqual(view.navigations, []);
 });
 
-test('failed claims stay available; collecting the last reward switches to unfinished suggestions', async () => {
-  const view = page({ member: { attendance: { bestStreak: 1 } }, failure: 'rejected' });
+test('Claim falls back to the achievements page if the details handler is unavailable', () => {
+  const view = page({ member: { attendance: { bestStreak: 1 } } });
   view.open();
-  await view.missions.children[0].querySelector('button').click();
-  assert.equal(view.missions.children.length, 1);
-  assert.equal(view.saved().wallet.balances.GC, 0);
-  assert.equal(view.query('.rewards-popover__notice').textContent, 'Please retry your claim.');
+  view.query('.reward-preview__claim').click();
+  assert.equal(view.panel.open, false);
+  assert.equal(view.navigations[0].pageId, 'achievements');
+  assert.deepEqual(view.calls, []);
+});
+
+test('confirming the last reward in the dialog refreshes the badge and the next Rewards menu', () => {
+  const view = page({ member: { attendance: { bestStreak: 1 } }, details: true });
+  view.open();
+  view.query('.reward-preview__claim').click();
+  assert.deepEqual(view.opened, ['welcome-member']);
   assert.equal(view.trigger.querySelector('.rewards-count').textContent, '1');
-  view.fail('throw');
-  await view.missions.children[0].querySelector('button').click();
-  assert.match(view.query('.rewards-popover__notice').textContent, /Unable to claim/);
-  assert.equal(view.missions.children[0].querySelector('button').disabled, false);
-  view.fail(false);
-  await view.missions.children[0].querySelector('button').click();
+  view.externalClaim('welcome-member');
+  view.open();
   assert.equal(view.missions.children.length, 2);
   assert.equal(view.query('.rewards-popover__empty').hidden, true);
   assert.equal(view.query('.reward-preview__claim'), null);

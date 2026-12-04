@@ -125,7 +125,7 @@ export function createAccountApi({ filename, origin, gameEventSecret = '', verif
         const playerId = store.session(token, now());
         if (route === 'session' && request.method === 'GET') {
           const outcome = playerId ? store.change(playerId, account => applyAccountCommand(account, { type: 'session-visit' }, new Date(now()))) : null;
-          send(response, 200, payload(outcome?.account)); return true;
+          send(response, 200, { ...payload(outcome?.account), popularityScores: store.popularityScores(now()) }); return true;
         }
         if (request.method !== 'POST') throw failure('Not found.', 404);
         const { raw, body } = await readBody(request);
@@ -160,21 +160,32 @@ export function createAccountApi({ filename, origin, gameEventSecret = '', verif
         let account = store.read(playerId);
         if (body.playerId !== playerId) { send(response, 409, payload(account, failure('Your account changed. Please try again.', 409))); return true; }
         limit(`action:${playerId}`, 120, 60000);
-        let result;
+        let result, refreshPopularity = false;
         if (route === 'logout') {
           store.revoke(token); send(response, 200, payload(null), { 'Set-Cookie': cookies('') }); return true;
         } else if (route === 'delete-account') {
-          store.run('DELETE FROM accounts WHERE id = ?', playerId); send(response, 200, payload(null), { 'Set-Cookie': cookies('') }); return true;
+          store.run('DELETE FROM accounts WHERE id = ?', playerId);
+          send(response, 200, { ...payload(null), popularityScores: store.popularityScores(now()) }, { 'Set-Cookie': cookies('') }); return true;
         } else if (route === 'command') {
           const intent = command(body);
           if (!intent) throw failure('Unknown account action.');
-          result = store.change(playerId, current => applyAccountCommand(current, intent, new Date(now())))?.result || failure('Your account changed.', 409);
+          const at = now();
+          result = store.change(playerId, current => {
+            const outcome = applyAccountCommand(current, intent, new Date(at));
+            if (intent.type === 'game-visit' && outcome.result.ok) {
+              store.recordCatalogVisit(playerId, intent.game.id, at);
+              refreshPopularity = true;
+            }
+            return outcome;
+          })?.result || failure('Your account changed.', 409);
         } else if (route === 'verification/start') result = await startVerification(account, body);
         else if (route === 'verification/check') result = await checkVerification(account, body, token);
         else throw failure('Not found.', 404);
         // A request awaiting an external provider cannot resurrect a logged-out session.
         account = store.session(token, now()) === playerId ? store.read(playerId) : null;
-        send(response, result.status || 200, payload(account, result));
+        const data = payload(account, result);
+        if (refreshPopularity) data.popularityScores = store.popularityScores(now());
+        send(response, result.status || 200, data);
       } catch (error) {
         send(response, error.status || 500, { result: { ok: false, reason: error.status ? error.reason : 'The account service could not complete the request.' } });
       }

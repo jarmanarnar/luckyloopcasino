@@ -1,9 +1,16 @@
 import { parseRoute } from './routes.js';
+import { canEditLocalCatalog } from './catalog-editor-access.js';
 
 export function initSiteFooter({ router, openHowToPlay, openStore }) {
   const footer = document.querySelector('#site-footer');
   if (!footer) return;
 
+  if (canEditLocalCatalog(window.location.hostname)) {
+    const editorLink = document.createElement('a');
+    editorLink.href = 'catalog-editor.html';
+    editorLink.textContent = 'Catalog editor';
+    footer.querySelector('#footer-explore-title')?.parentElement.append(editorLink);
+  }
   footer.querySelector('[data-footer-year]').textContent = String(new Date().getFullYear());
   footer.addEventListener('click', event => {
     const link = event.target.closest('a[href^="#/"]');

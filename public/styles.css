@@ -117,9 +117,6 @@
     @media (max-width: 1024px) {
       body[data-mobile-nav="true"][data-auth="member"]:not([data-view="game"], [data-player-mobile="true"], [data-player-fullscreen="true"]) .content-loading { bottom: var(--mobile-nav-height); }
     }
-    @media (min-width: 75rem) {
-      body[data-chat="open"] .content-loading { right: var(--chat-width); }
-    }
     body[data-reduce-motion="true"] .content-loading { transition: none; }
     @media (prefers-reduced-motion: reduce) {
       .content-loading { transition: none; }

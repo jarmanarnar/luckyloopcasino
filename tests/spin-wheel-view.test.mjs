@@ -13,7 +13,7 @@ const source = (await readFile(new URL('../public/spin-wheel.js', import.meta.ur
   .replace(/^import .*;\r?\n/gm, '').replace('export function initSpinWheel', 'function initSpinWheel');
 
 function wheelPage({ days = 0, pauseSpin, failSpin = false, now = Date.now(), wallet,
-  reducedMotion = true, hideBalance = false, prizeIndex = 1, signedIn = true } = {}) {
+  reducedMotion = true, hideBalance = false, prizeIndex = 1, signedIn = true, openHowToPlay } = {}) {
   const elements = [], subscribers = [], routes = [], intervals = [];
   const frames = new Map(), documentEvents = {};
   let nextFrame = 0;
@@ -91,7 +91,7 @@ function wheelPage({ days = 0, pauseSpin, failSpin = false, now = Date.now(), wa
       saved = outcome.account; notify(); return outcome.result;
     },
   };
-  const context = { requestDialogClose, ...wheelState, document, account, Intl, setTimeout, CURRENCIES, formatBalance, initWalletMenu,
+  const context = { requestDialogClose, ...wheelState, document, account, Intl, setTimeout, CURRENCIES, formatBalance, initWalletMenu, openHowToPlay,
     createWalletCounter: options => createWalletCounter({ ...options, requestFrame, cancelFrame, now: () => now }),
     spinStatus: snapshot => wheelState.spinStatus(snapshot, now),
     setInterval: callback => intervals.push(callback),
@@ -99,7 +99,7 @@ function wheelPage({ days = 0, pauseSpin, failSpin = false, now = Date.now(), wa
     window: { matchMedia: () => ({ matches: false }) },
     createUiIcon: () => new Element('svg'),
     auth: { require: callback => callback() }, router: { subscribe: callback => routes.push(callback) } };
-  const api = vm.runInNewContext(`${source}\ninitSpinWheel({ account, auth, router });`, context);
+  const api = vm.runInNewContext(`${source}\ninitSpinWheel({ account, auth, router, openHowToPlay });`, context);
   return { api, document, account, query: document.querySelector,
     advance(milliseconds) {
       now += milliseconds; intervals.forEach(callback => callback());
@@ -333,8 +333,14 @@ test('closing the reward cancels counting and backgrounding after close is safe'
   assert.equal(page.account.getSnapshot().ledger.length, ledgerLength);
 });
 
-test('the win wallet menu displays both balances and switches its view without changing the main wallet or reward', async () => {
-  const page = wheelPage({ wallet: { currency: 'GC', balances: { GC: 4200, SC: 525 } } }), q = page.query;
+test('the win wallet menu supports balance selection and help while preserving the main wallet and reward', async () => {
+  let helpOpener;
+  const page = wheelPage({ wallet: { currency: 'GC', balances: { GC: 4200, SC: 525 } },
+    openHowToPlay({ returnFocusTo }) {
+      assert.equal(page.query('#spin-win-wallet-menu').hidden, true);
+      helpOpener = returnFocusTo;
+    } });
+  const q = page.query;
   page.api.openSpinWheel(); await q('#spin-wheel-start').click();
   const ledger = page.account.getSnapshot().ledger;
   await q('.spin-win__wallet').click();
@@ -352,9 +358,15 @@ test('the win wallet menu displays both balances and switches its view without c
   assert.equal(q('#spin-win-currency').textContent, 'Super Coins');
   assert.deepEqual(page.account.getSnapshot().ledger, ledger);
   await q('.spin-win__wallet').click();
-  await q('.wallet-hide-balance').click();
-  assert.equal(q('#spin-win-wallet-value').textContent, '••••••');
-  assert.equal(q('#spin-win-wallet-select-SC').querySelector('.wallet-currency-amount').textContent, '••••••');
+  const help = q('#spin-win-wallet-menu').querySelector('.wallet-help');
+  assert.equal(help.textContent, 'How it works?');
+  assert.equal(help.attributes['aria-controls'], 'how-to-play-dialog');
+  await help.click();
+  assert.equal(helpOpener, q('.spin-win__wallet'));
+  assert.equal(q('#spin-win-dialog').open, true);
+  assert.equal(q('#spin-wheel-dialog').open, true);
+  assert.equal(q('#spin-win-wallet-value').textContent, '8.25');
+  assert.deepEqual(page.account.getSnapshot().ledger, ledger);
   await q('.spin-win__close').click();
   assert.equal(q('#spin-win-wallet-menu').hidden, true);
 });

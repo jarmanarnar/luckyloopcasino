@@ -1,17 +1,18 @@
-import { GAME_FAMILIES, getGamesForCategory } from './collections.js';
+import { getCatalogDestination } from './catalog-page-model.js';
+import { GAME_FAMILIES, getVisibleCatalogCollections, merchandising } from './collections.js';
 import { createShelfIcon } from './shelf-icons.js';
+import { createUiIcon } from './ui-icons.js';
 
 let initialized = false;
 let menuController = null;
 
-export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavorites, openProviders, openSearch, openStore, openFeature, openHowToPlay, openSpinWheel } = {}) {
+export function initSiteMenu({ router, openHome, openGames, openCategory, openRecentGames, openFavorites, openProviders, openSearch, openStore, openFeature, openSpinWheel } = {}) {
   if (initialized) return menuController;
   const trigger = document.querySelector('#menu-toggle');
   const dialog = document.querySelector('#site-menu');
   const navigation = document.querySelector('#menu-navigation');
   const buyButton = document.querySelector('#menu-buy');
   const redeemButton = document.querySelector('#menu-redeem');
-  const categories = document.querySelector('#catalog-categories');
   const wallet = document.querySelector('#coin-wallet');
   const sidebar = document.querySelector('#site-sidebar');
   const sidebarHeader = document.querySelector('#sidebar-header');
@@ -23,7 +24,7 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
   const tooltip = document.querySelector('#menu-tooltip');
   const bottomTrigger = document.querySelector('#mobile-nav-menu');
   const bottomNav = document.querySelector('#mobile-nav');
-  if (![trigger, dialog, navigation, buyButton, categories, wallet,
+  if (![router, trigger, dialog, navigation, buyButton, wallet,
     sidebar, sidebarHeader, sidebarContent, menuContent, shortcuts, mobileHeader].every(Boolean)) return;
   initialized = true;
 
@@ -46,8 +47,6 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
   let menuOpener = trigger;
   const items = new Map();
   const featureItems = new Map();
-  const disclosures = new Map();
-  let selectedDestination = null;
 
   function menuButton(icon, title) {
     const button = document.createElement('button');
@@ -58,54 +57,60 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
     const label = document.createElement('span');
     label.className = 'site-menu__label';
     label.textContent = title;
-    button.append(createShelfIcon(icon), label);
+    if (icon) button.append(createShelfIcon(icon));
+    button.append(label);
     return button;
   }
 
   function featureButton(id, title) {
     const button = menuButton(id, title);
     button.dataset.menuFeature = id;
-    if (id === 'how-to-play') {
-      button.setAttribute('aria-haspopup', 'dialog');
-      button.setAttribute('aria-controls', 'how-to-play-dialog');
-    }
     featureItems.set(id, button);
     return button;
   }
 
-  function createDisclosure(id, button) {
-    const list = document.createElement('div');
-    list.id = `menu-${id}-items`;
-    list.className = 'site-menu__subitems';
-    list.hidden = true;
-    const chevron = createShelfIcon('chevron-down');
-    chevron.setAttribute('class', 'site-menu__chevron');
-    button.append(chevron);
-    button.dataset.menuDisclosure = id;
-    button.setAttribute('aria-expanded', 'false');
-    button.setAttribute('aria-controls', list.id);
-    disclosures.set(id, { button, list });
-    return list;
+  function categoryButton(id, title, icon = id) {
+    const button = menuButton(icon, title);
+    button.dataset.menuCategory = id;
+    items.set(id, button);
+    return button;
   }
+  const gamesButton = menuButton('games', 'Games');
+  gamesButton.id = 'menu-group-games';
+  gamesButton.dataset.menuGroup = 'games';
+  gamesButton.append(createUiIcon('down', 'site-menu__chevron'));
+  const gamesPanel = document.createElement('div');
+  gamesPanel.id = 'menu-subitems-games';
+  gamesPanel.className = 'site-menu__subitems';
+  gamesPanel.setAttribute('role', 'group');
+  gamesPanel.setAttribute('aria-labelledby', gamesButton.id);
+  gamesButton.setAttribute('aria-controls', gamesPanel.id);
+  navigation.replaceChildren(gamesButton, gamesPanel, categoryButton('providers', 'Providers'));
 
-  const casinoButton = menuButton('table', 'Game Types');
-  const casinoList = createDisclosure('social-casino', casinoButton);
-  navigation.replaceChildren();
-  navigation.append(casinoButton, casinoList);
-  for (const category of GAME_FAMILIES) {
-    if (getGamesForCategory(category.id).length === 0) continue;
-    const button = menuButton(category.id, category.title);
-    button.dataset.menuCategory = category.id;
-    casinoList.append(button);
-    items.set(category.id, button);
+  let gamesOpen = false;
+  function syncDisclosure() {
+    gamesPanel.hidden = !gamesOpen || (desktop && !expanded);
+    gamesButton.setAttribute('aria-expanded', String(!gamesPanel.hidden));
   }
-  const providersButton = menuButton('providers', 'Providers');
-  providersButton.dataset.menuCategory = 'providers';
-  const providersNavigation = document.createElement('nav');
-  providersNavigation.className = 'site-menu__navigation site-menu__feature-group';
-  providersNavigation.setAttribute('aria-label', 'Game providers');
-  providersNavigation.append(providersButton);
-  items.set('providers', providersButton);
+  gamesButton.addEventListener('click', () => {
+    if (desktop && !expanded) {
+      gamesOpen = true;
+      setExpanded(true);
+    } else {
+      gamesOpen = !gamesOpen;
+      syncDisclosure();
+    }
+  });
+
+  function refreshGamesMenu() {
+    const focused = document.activeElement;
+    const focusedId = gamesPanel.contains(focused) ? focused.dataset.menuCategory : null;
+    for (const child of gamesPanel.children) items.delete(child.dataset.menuCategory);
+    const entries = [{ id: 'games', title: 'All games' }, ...getVisibleCatalogCollections(), ...GAME_FAMILIES];
+    gamesPanel.replaceChildren(...entries.map(item => categoryButton(item.id, item.title, null)));
+    syncDestination(router.getRoute());
+    if (focusedId) (items.get(focusedId) || gamesButton).focus({ preventScroll: true });
+  }
 
   const gamesNavigation = document.createElement('nav');
   gamesNavigation.className = 'site-menu__navigation site-menu__feature-group';
@@ -114,17 +119,14 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
     ['lobby', 'Lobby', 'lobby'],
     ['recent-games', 'Recent Games', 'history'], ['favorites', 'Favorite Games', 'favorites'],
   ]) {
-    const button = menuButton(icon, title);
-    button.dataset.menuCategory = id;
-    items.set(id, button);
-    gamesNavigation.append(button);
+    gamesNavigation.append(categoryButton(id, title, icon));
   }
   menuContent.append(gamesNavigation);
 
   // Separate destinations keep rewards and account tools out of the casino catalog.
   const featureGroups = [
-    { label: 'Achievements', beforeCatalog: true, items: [['achievements', 'Achievements']] },
-    { label: 'Help and preferences', plain: true, items: [['support', 'Live Support'], ['settings', 'Settings'], ['how-to-play', 'How to Play']] },
+    { label: 'Achievements', beforeCatalog: true, plain: true, items: [['achievements', 'Achievements']] },
+    { label: 'Help and preferences', plain: true, items: [['support', 'Live Support'], ['settings', 'Settings']] },
   ];
   for (const group of featureGroups) {
     const section = document.createElement('nav');
@@ -132,20 +134,14 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
     section.setAttribute('aria-label', group.label);
     for (const [id, title] of group.items) section.append(featureButton(id, title));
     menuContent.append(section);
-    if (group.beforeCatalog) menuContent.append(navigation, providersNavigation);
+    if (group.beforeCatalog) menuContent.append(navigation);
   }
   if (redeemButton) redeemButton.disabled = false;
 
-  function setDisclosure(id, open) {
-    const { button, list } = disclosures.get(id);
-    if (!open && list.contains(document.activeElement)) button.focus({ preventScroll: true });
-    list.hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-  }
-
-  function syncMenu() {
-    const selected = categories.dataset.activeMenu
-      ?? categories.querySelector('[data-category][aria-pressed="true"]')?.dataset.category ?? 'lobby';
+  let previousSelection;
+  function syncDestination(route) {
+    const selected = route.type === 'feature' ? route.pageId
+      : route.type === 'store' ? 'store' : getCatalogDestination(route).activeMenu;
     for (const [id, button] of items) {
       if (id === selected) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
@@ -154,23 +150,24 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
       if (id === selected) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
-    const activeItem = items.get(selected) ?? featureItems.get(selected);
-    for (const [id, { button, list }] of disclosures) {
-      const activeChild = list.contains(activeItem);
-      button.dataset.childActive = String(activeChild);
-      if (selected !== selectedDestination && activeChild && (!desktop || expanded)) setDisclosure(id, true);
-    }
-    selectedDestination = selected;
+    const selectedItem = items.get(selected);
+    const containsCurrent = Boolean(selectedItem && gamesPanel.contains(selectedItem));
+    if (containsCurrent && (selected !== previousSelection || gamesButton.dataset.containsCurrent !== 'true')) gamesOpen = true;
+    gamesButton.dataset.containsCurrent = String(containsCurrent);
+    syncDisclosure();
+    previousSelection = selected;
+  }
+
+  function syncCurrency() {
     const code = wallet.dataset.currency === 'SC' ? 'SC' : 'GC';
     dialog.dataset.currency = code;
     sidebar.dataset.currency = code;
   }
 
-  const observer = new MutationObserver(() => { if (desktop || dialog.open) syncMenu(); });
+  const observer = new MutationObserver(() => { if (desktop || dialog.open) syncCurrency(); });
 
-  function observeState() {
-    observer.disconnect();
-    observer.observe(categories, { subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'data-active-menu'] });
+  function observeCurrency() {
+    syncCurrency();
     observer.observe(wallet, { attributes: true, attributeFilter: ['data-currency'] });
   }
 
@@ -182,12 +179,7 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
     sidebar.dataset.expanded = String(value);
     trigger.setAttribute('aria-expanded', String(value));
     trigger.setAttribute('aria-label', value ? 'Collapse sidebar' : 'Expand sidebar');
-    const selected = categories.dataset.activeMenu;
-    const activeItem = items.get(selected) ?? featureItems.get(selected);
-    for (const [id, { list }] of disclosures) {
-      if (!value) setDisclosure(id, false);
-      else if (list.contains(activeItem)) setDisclosure(id, true);
-    }
+    syncDisclosure();
   }
 
   function restoreMenuFocus(preferred = null) {
@@ -230,6 +222,7 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
     trigger.setAttribute('aria-controls', 'site-menu');
     trigger.setAttribute('aria-expanded', 'false');
     trigger.setAttribute('aria-label', 'Open menu');
+    syncDisclosure();
   }
 
   function cancelSidebarExit() {
@@ -311,8 +304,8 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
       // A breakpoint reversal during an exit keeps its current transition instead.
       if (wasHidden) sidebar.getBoundingClientRect();
       setExpanded(expanded);
-      observeState();
-      syncMenu();
+      observeCurrency();
+      syncDestination(router.getRoute());
     } else {
       document.body.dataset.sidebar = 'hidden';
       sidebar.inert = true;
@@ -345,7 +338,7 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
     if (document.body.dataset.auth !== 'member') return;
     finishSidebarExit?.();
     menuOpener = returnFocusTo;
-    syncMenu();
+    syncDestination(router.getRoute());
     afterClose = null;
     // Keep the bottom navigation interactive while the drawer is open.
     dialog.show();
@@ -354,7 +347,7 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
     trigger.setAttribute('aria-expanded', 'true');
     trigger.setAttribute('aria-label', 'Close menu');
     availableControls(dialog)[0]?.focus({ preventScroll: true });
-    observeState();
+    observeCurrency();
   }
 
   function closeMenu(action = null) {
@@ -375,6 +368,7 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
 
   function chooseCategory(id) {
     if (id === 'lobby') closeMenu(() => openHome?.());
+    else if (id === 'games') closeMenu(() => openGames?.());
     else if (id === 'recent-games') closeMenu(() => openRecentGames?.());
     else if (id === 'favorites') closeMenu(() => openFavorites?.());
     else if (id === 'providers') closeMenu(() => openProviders?.());
@@ -392,25 +386,14 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
   });
   redeemButton?.addEventListener('click', () => closeMenu(() => openFeature?.('redeem')));
   searchButton?.addEventListener('click', () => {
-    if (openSearch) closeMenu(() => openSearch({ returnFocusTo: searchButton }));
+    const returnFocusTo = desktop ? searchButton : menuOpener;
+    if (openSearch) closeMenu(() => openSearch({ returnFocusTo }));
   });
   menuContent.addEventListener('click', event => {
     if (!(event.target instanceof Element)) return;
-    const disclosure = event.target.closest('[data-menu-disclosure]');
-    if (disclosure && menuContent.contains(disclosure)) {
-      const id = disclosure.dataset.menuDisclosure;
-      const open = (desktop && !expanded) || disclosures.get(id).list.hidden;
-      hideTooltip();
-      if (desktop && !expanded) setExpanded(true);
-      setDisclosure(id, open);
-      return;
-    }
     const item = event.target.closest('[data-menu-feature]');
     if (item && menuContent.contains(item) && featureItems.has(item.dataset.menuFeature)) {
-      if (item.dataset.menuFeature === 'how-to-play') {
-        const returnFocusTo = desktop ? item : menuOpener;
-        closeMenu(() => openHowToPlay?.({ returnFocusTo }));
-      } else closeMenu(() => openFeature?.(item.dataset.menuFeature));
+      closeMenu(() => openFeature?.(item.dataset.menuFeature));
     }
   });
   menuContent.addEventListener('click', event => {
@@ -501,8 +484,11 @@ export function initSiteMenu({ openHome, openRecentGames, openCategory, openFavo
   menuContent.addEventListener('scroll', hideTooltip, { passive: true });
   window.addEventListener('resize', hideTooltip, { passive: true });
   window.addEventListener('hashchange', () => closeMenu());
+  router.subscribe(route => { if (desktop || dialog.open) syncDestination(route); });
   desktopMedia.addEventListener('change', applyLayout);
   reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) menuMotion?.finish(); });
+  refreshGamesMenu();
+  merchandising.subscribe(refreshGamesMenu);
   applyLayout();
   menuController = { openMenu, closeMenu };
   return menuController;

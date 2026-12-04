@@ -5,7 +5,7 @@ import { initWalletMenu } from './wallet-menu.js';
 let initialized = false;
 let walletController;
 
-export function initWallet({ openStore, account, router } = {}) {
+export function initWallet({ openStore, openHowToPlay, account, router } = {}) {
   if (initialized) return walletController;
   const wallet = document.querySelector('#coin-wallet');
   const switchBalanceCopy = document.querySelector('#coin-type-switch > .wallet-balance-copy');
@@ -38,7 +38,7 @@ export function initWallet({ openStore, account, router } = {}) {
   let layoutFrame = null;
   let fontsChanged = false;
   const menu = document.querySelector('#wallet-currency-menu')
-    ? initWalletMenu({ account, router, selectCurrency: changeCurrency }) : null;
+    ? initWalletMenu({ account, router, selectCurrency: changeCurrency, openHowToPlay }) : null;
 
   function readLayout() {
     const outer = getComputedStyle(wallet);

@@ -1,14 +1,13 @@
 import { GAMES, PROVIDERS } from './catalog.js';
-import { CATEGORIES, GAME_FAMILIES, getGameCategoryIds, getGameReleaseDate } from './collections.js';
+import { GAME_FAMILIES, getCatalogCollections, getGameCategoryIds, getGameReleaseDate } from './collections.js';
 import { GAME_TYPES, getGameTypeId } from './game-types.js';
-import { formatRoute } from './routes.js';
+import { formatRoute, parseRoute } from './routes.js';
 import { createShelfIcon } from './shelf-icons.js';
 import { createGameArt } from './game-artwork-view.js';
 import { GAME_ARTWORK } from './game-artwork.js';
 
 const games = new Map(GAMES.map(game => [game.id, game]));
 const providerNames = new Map(PROVIDERS.map(provider => [provider.id, provider.name]));
-const categoryNames = new Map(CATEGORIES.map(category => [category.id, category.title]));
 let controller;
 
 function node(tag, className, text) {
@@ -90,8 +89,7 @@ export function initGameDetails({ router, member } = {}) {
       { type: 'provider', providerId: game.providerId }));
     const memberships = getGameCategoryIds(game);
     const family = GAME_FAMILIES.find(type => memberships.includes(type.id));
-    addAttribute('Game type', routeLink(family?.title || formatName,
-      family ? { type: 'category', gameTypeId: family.id } : { type: 'category', categoryId: getGameTypeId(game) }));
+    addAttribute('Game type', family ? routeLink(family.title, { type: 'family', gameTypeId: family.id }) : formatName);
     const releaseDate = getGameReleaseDate(game);
     if (releaseDate) {
       const time = node('time', '', new Intl.DateTimeFormat('en', {
@@ -100,12 +98,11 @@ export function initGameDetails({ router, member } = {}) {
       time.dateTime = releaseDate;
       addAttribute('Release date', time);
     }
-    const categories = memberships.filter(id => categoryNames.has(id));
-    if (categories.length) {
+    const collections = getCatalogCollections().filter(collection => memberships.includes(collection.id));
+    if (collections.length) {
       const links = node('div', 'game-details-collections');
-      for (const categoryId of categories) links.append(routeLink(categoryNames.get(categoryId) || categoryId,
-        { type: 'category', categoryId }));
-      addAttribute('Categories', links);
+      for (const { id, title } of collections) links.append(routeLink(title, { type: 'category', categoryId: id }));
+      addAttribute('Collections', links);
     }
     content.append(node('h3', '', 'Game attributes'), attributes);
     return content;
@@ -205,9 +202,14 @@ export function initGameDetails({ router, member } = {}) {
 
     const back = node('button', 'game-details-back');
     back.type = 'button';
-    back.setAttribute('aria-label', 'Back to lobby');
+    const origin = parseRoute(route.from);
+    if (origin.type === 'search') back.dataset.searchReturn = '';
+    back.setAttribute('aria-label', origin.type === 'search' ? 'Back to search results' : 'Back to lobby');
     back.append(arrowIcon(), node('span', '', 'Back'));
-    back.addEventListener('click', () => router.navigate({ type: 'home' }));
+    back.addEventListener('click', () => {
+      if (origin.type === 'search') router.back(origin);
+      else router.navigate({ type: 'home' });
+    });
 
     const hero = node('section', 'game-details-hero');
     hero.setAttribute('aria-labelledby', 'game-details-title');

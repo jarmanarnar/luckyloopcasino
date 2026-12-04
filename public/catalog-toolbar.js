@@ -73,11 +73,11 @@ export function initCatalogToolbar() {
   nav.addEventListener('scroll', update, { passive: true });
   new ResizeObserver(() => { update(); revealActive(); }).observe(nav);
   new MutationObserver(records => {
-    if (!records.some(record => record.oldValue !== record.target.getAttribute('aria-pressed'))) return;
+    if (!records.some(record => record.type === 'childList' || record.oldValue !== record.target.getAttribute('aria-pressed'))) return;
     update();
     revealActive();
   }).observe(nav, {
-    subtree: true, attributes: true, attributeFilter: ['aria-pressed'], attributeOldValue: true,
+    subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed'], attributeOldValue: true,
   });
   update();
   revealActive();

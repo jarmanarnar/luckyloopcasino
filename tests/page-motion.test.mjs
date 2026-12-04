@@ -84,7 +84,7 @@ for (const type of ['favorites', 'home']) {
     const p = page(t, { initialRoute: { type } });
     assert.equal(p.indicator.hidden, true);
     assert.equal(p.overlay.hidden, true);
-    p.navigate({ type: 'category', gameTypeId: 'slots' });
+    p.navigate({ type: 'search', gameTypeId: 'slots' });
     assert.equal(p.overlay.hidden, false);
     assert.equal(p.indicator.hidden, false);
     p.controller.destroy();
@@ -216,6 +216,7 @@ test('rapid navigation lets the new renderer focus its heading and restores it a
 
 test('in-page search, filters, and entering the provider player do not create a page transition', t => {
   const p = page(t, { initialRoute: { type: 'search' } });
+  p.navigate({ type: 'search', gameTypeId: 'slots' }, { preserveScroll: true, focus: false });
   p.navigate({ type: 'search', query: 'gem' }, { preserveScroll: true, focus: false });
   p.navigate({ type: 'search', query: 'gem', providerId: 'netent' });
   assert.equal(p.indicator.hidden, true);

@@ -5,8 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
+import { handleCatalogLayout } from './server/catalog-layout.mjs';
 
-const publicRoot = fileURLToPath(new URL('./public/', import.meta.url));
+const sourceRoot = fileURLToPath(new URL('./public/', import.meta.url));
 const basePath = '/luckyloopcasino/';
 const compress = promisify(gzip);
 const types = new Map(Object.entries({
@@ -41,7 +42,7 @@ function matchesValidator(header = '', tag) {
   });
 }
 
-export function createAppServer({ accountApi = null, previewAssets = null } = {}) {
+export function createAppServer({ accountApi = null, previewAssets = null, publicRoot = sourceRoot, catalogEditor = false } = {}) {
   return http.createServer(async (request, response) => {
     let url, pathname;
     try {
@@ -49,6 +50,10 @@ export function createAppServer({ accountApi = null, previewAssets = null } = {}
       pathname = decodeURIComponent(url.pathname);
     } catch {
       response.writeHead(400).end('Invalid path');
+      return;
+    }
+    if (catalogEditor && pathname === `${basePath}api/catalog-layout`) {
+      await handleCatalogLayout(publicRoot, request, response);
       return;
     }
     if (accountApi && await accountApi.handle(request, response, pathname)) return;
@@ -124,9 +129,9 @@ export function createAppServer({ accountApi = null, previewAssets = null } = {}
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const previewAssets = process.argv.includes('--preview')
-    ? await (await import('./scripts/preview-assets.mjs')).createPreviewAssets(publicRoot)
+    ? await (await import('./scripts/preview-assets.mjs')).createPreviewAssets(sourceRoot)
     : null;
-  const server = createAppServer({ previewAssets });
+  const server = createAppServer({ previewAssets, catalogEditor: true });
   server.once('close', () => { void previewAssets?.close(); });
   server.on('error', error => { console.error(error.message); process.exitCode = 1; });
   server.listen(Number(process.env.PORT || 4320), '127.0.0.1', () => {

@@ -94,9 +94,17 @@ test('member verification and game actions still work and logout closes private 
 test('details claim both currencies once, then show Close while the achievement remains completed', async () => {
   const view = page(); view.api.open('login-streak-4');
   assert.ok(view.find('4 / 4')); assert.ok(view.find('1,500')); assert.ok(view.find('0.15'));
+  const before = structuredClone(view.account.getSnapshot());
+  const close = view.dialog.children[0].children.find(node => node.attributes['aria-label'] === 'Close achievement');
+  close.click();
+  assert.equal(view.dialog.open, false);
+  assert.equal(view.calls, 0);
+  assert.deepEqual(view.account.getSnapshot(), before);
+  view.api.open('login-streak-4');
   const claim = view.find('Claim'); await claim.click(); await claim.click();
   assert.equal(view.account.getSnapshot().wallet.balances.GC, 1500);
   assert.equal(view.account.getSnapshot().wallet.balances.SC, 15);
+  assert.equal(view.account.getSnapshot().ledger.filter(entry => entry.operationKey === 'task:login-streak-4').length, 1);
   assert.ok(view.find('Close')); assert.equal(view.find('Claim'), undefined);
   assert.equal(getAchievements(view.account.getMemberState()).find(item => item.id === 'login-streak-4').ready, false);
 });

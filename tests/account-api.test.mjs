@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -51,6 +52,54 @@ async function fixture(t, options = {}) {
 }
 const round = (playerId, patch = {}) => ({ type: 'round.settled', provider: 'test-operator', roundId: randomUUID(),
   playerId, currency: 'SC', wagerUnits: 10000, playSCUnits: 7000, loyaltySCUnits: 10000, ...patch });
+
+test('public Popular scores count distinct accounts with committed game launches in the last seven days', async t => {
+  const f = await fixture(t), a = f.client(), b = f.client(), guest = f.client();
+  const play = { type: 'game-visit', gameId: 'game-a' }, day = 86400000;
+  await a.register();
+  assert.deepEqual((await guest.request('session')).popularityScores, {});
+  assert.equal((await guest.command(play)).status, 401);
+  assert.equal((await a.command({ ...play, gameId: 'unknown' })).status, 400);
+  await a.command({ type: 'page-visit', pageId: 'game-details' });
+  assert.deepEqual((await guest.request('session')).popularityScores, {});
+  f.api.store.db.exec("CREATE TRIGGER reject_test_save BEFORE UPDATE OF state ON accounts BEGIN SELECT RAISE(ABORT, 'test rollback'); END");
+  assert.equal((await a.command(play)).status, 500);
+  f.api.store.db.exec('DROP TRIGGER reject_test_save');
+  assert.deepEqual((await guest.request('session')).popularityScores, {});
+  const visits = await Promise.all([a.command(play), a.command(play)]);
+  for (const visit of visits) assert.deepEqual(visit.popularityScores, { 'game-a': 1 });
+  f.advance(day);
+  await b.register();
+  await b.command(play);
+  assert.deepEqual((await guest.request('session')).popularityScores, { 'game-a': 2 });
+  f.advance(6 * day);
+  assert.deepEqual((await guest.request('session')).popularityScores, { 'game-a': 1 });
+  assert.deepEqual((await b.request('delete-account', {})).popularityScores, {});
+  assert.deepEqual((await guest.request('session')).popularityScores, {});
+});
+
+test('older databases backfill retained game history once and preserve activity beyond the history list', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'cop-popularity-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const filename = path.join(dir, 'legacy.sqlite'), now = Date.now();
+  const old = new DatabaseSync(filename);
+  old.exec('CREATE TABLE accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, credential TEXT NOT NULL, state TEXT NOT NULL)');
+  const state = { member: { history: [
+    { type: 'game', gameId: 'older', at: new Date(now - 86400000).toISOString() },
+    { type: 'game', gameId: 'older', at: new Date(now).toISOString() },
+    { type: 'reward', gameId: 'unplayed', at: new Date(now).toISOString() },
+  ] } };
+  old.prepare('INSERT INTO accounts VALUES (?, ?, ?, ?)').run('player', 'local@example.test', '', JSON.stringify(state));
+  old.close();
+  let store = openServerAccounts(filename);
+  try {
+    assert.deepEqual(store.popularityScores(now), { older: 1 });
+    store.run('UPDATE accounts SET state = ?', JSON.stringify({ member: { history: [] } }));
+    store.close();
+    store = openServerAccounts(filename);
+    assert.deepEqual(store.popularityScores(now), { older: 1 });
+  } finally { store.close(); }
+});
 
 test('server owns sessions, credentials and commands; untrusted progress, CSRF and stale players cannot mutate it', async t => {
   const f = await fixture(t), a = f.client();

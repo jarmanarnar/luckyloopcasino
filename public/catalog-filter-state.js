@@ -8,9 +8,13 @@ function copyCollectionScope(route) {
   const next = { ...route };
   // Older callers used categoryId for game families. Separate that field from
   // named collections before changing or clearing the selected family.
-  if (gameTypeIds.has(next.categoryId)) delete next.categoryId;
+  if (gameTypeIds.has(next.categoryId)) {
+    next.gameTypeId ||= next.categoryId;
+    delete next.categoryId;
+  }
   // Keep a legacy theme effective even when filtering for a non-slot type.
   if (!next.categoryId && legacyThemeIds.has(next.themeId)) next.categoryId = next.themeId;
+  if (next.type === 'category' && !next.categoryId) next.type = next.gameTypeId ? 'family' : 'games';
   return next;
 }
 
@@ -21,26 +25,22 @@ export function changeCatalogGameType(route, gameTypeId, { favoriteIds = [], his
   if (selectedType && !gameTypeIds.has(selectedType)) return { ...route };
 
   const next = copyCollectionScope(route);
+  if (next.type === 'family') return next;
   delete next.gameTypeId;
   if (selectedType) next.gameTypeId = selectedType;
-  if (next.type === 'category' && !next.categoryId && !selectedType) next.type = 'search';
-
-  const page = getCatalogPage(next, { favoriteIds, history });
-  if (next.sort && !page.allowedSorts?.includes(next.sort)) delete next.sort;
+  if (next.sort && !getCatalogPage(next, { favoriteIds, history }).allowedSorts?.includes(next.sort)) delete next.sort;
   return next;
 }
 
 export function resetCatalogFilters(route, { preserveQuery = false } = {}) {
   const next = copyCollectionScope(route);
-  const familyId = gameTypeIds.has(route.gameTypeId) ? route.gameTypeId
-    : gameTypeIds.has(route.categoryId) ? route.categoryId : '';
-  // A dedicated game-type page keeps its scope when its removable filters clear.
-  const fixedFamily = route.type === 'category' && !next.categoryId ? familyId : '';
   if (!preserveQuery) delete next.query;
-  delete next.gameTypeId;
-  if (fixedFamily) next.gameTypeId = fixedFamily;
+  if (next.type !== 'family') delete next.gameTypeId;
   delete next.sort;
+  if (['games', 'family', 'search'].includes(next.type)) {
+    delete next.categoryId;
+    delete next.themeId;
+  }
   if (next.type !== 'provider') delete next.providerId;
-  if (next.type === 'category' && !next.categoryId && !fixedFamily) next.type = 'search';
   return next;
 }

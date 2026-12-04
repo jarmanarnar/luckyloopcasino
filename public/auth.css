@@ -1,4 +1,5 @@
 .guest-header-actions { display: flex; align-items: center; justify-self: end; gap: .5rem; }
+@media (width > 1024px) { #guest-search { display: none; } }
 .guest-header-actions[hidden], .coin-wallet[hidden], .wallet-switch[hidden] { display: none !important; }
 body[data-auth="guest"] .top-bar__inner { grid-template-columns: minmax(0,1fr) auto; }
 body[data-auth="guest"] .site-logo { display: flex; width: 9rem; height: 3rem; }
@@ -135,6 +136,9 @@ body[data-auth-dialog="open"] { overflow: hidden; }
   .guest-header-actions .auth-button { min-width: var(--touch-target); }
 }
 @media (max-width: 22.4375rem) {
+  body[data-auth="guest"] .top-bar__inner { width: calc(100% - 1rem); }
+  .guest-header-actions { gap: .25rem; }
+  .guest-header-actions .auth-button { padding-inline: .4375rem; }
   body[data-auth="guest"] .header-context { gap: .25rem; }
   body[data-auth="guest"] .site-logo { width: 3rem; }
   .auth-content { padding-inline: 1.125rem; }

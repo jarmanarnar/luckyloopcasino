@@ -80,6 +80,36 @@ test('native close stays synchronous for close/open handoffs and does not animat
   page.controller.destroy();
 });
 
+test('notifications slide one drawer width from the right and return to that edge on dismissal', async () => {
+  for (const mobile of [false, true]) {
+    const page = browser({ mobile }), drawer = new page.Dialog('notifications-drawer');
+    const offscreen = { opacity: 1, translate: '100% 0' };
+    const onscreen = { opacity: 1, translate: '0 0' };
+    drawer.showModal();
+    assert.deepEqual(page.animations.at(-1).frames, [offscreen, onscreen]);
+    await page.finish();
+    requestDialogClose(drawer);
+    assert.equal(drawer.open, true);
+    assert.deepEqual(page.animations.at(-1).frames.at(-1), offscreen);
+    await page.finish();
+    assert.equal(drawer.open, false);
+    page.controller.destroy();
+  }
+});
+
+test('notifications open and close immediately with either reduced-motion preference', () => {
+  for (const systemPreference of [false, true]) {
+    const page = browser({ reduced: systemPreference }), drawer = new page.Dialog('notifications-drawer');
+    if (!systemPreference) page.doc.body.dataset.reduceMotion = 'true';
+    drawer.showModal();
+    assert.equal(drawer.open, true);
+    requestDialogClose(drawer);
+    assert.equal(drawer.open, false);
+    assert.equal(page.animations.length, 0);
+    page.controller.destroy();
+  }
+});
+
 test('early dismissal starts from the visible frame; repeated close and rapid reopen cannot finish a stale exit', async () => {
   const page = browser(), dialog = new page.Dialog();
   dialog.showModal(); dialog.opacity = '.45'; dialog.translate = '0px 11px';

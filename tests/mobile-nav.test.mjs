@@ -342,7 +342,7 @@ test('equivalent filtered Search and category pages share bottom navigation stat
     }
   }
   page.body.dataset.page = 'search';
-  page.nodes['catalog-categories'].dataset.activeMenu = 'search';
+  page.nodes['catalog-categories'].dataset.activeMenu = '';
   page.flush();
   assert.deepEqual(active(page), [], 'global Search is not the Menu drawer');
   assert.equal(page.button('menu').getAttribute('aria-expanded'), 'false');
@@ -357,7 +357,7 @@ test('Search, Menu dismissal and returning to Lobby never leave Menu selected al
   // Search can be entered through the drawer or another navigation surface.
   page.nodes['site-menu'].open = false;
   page.body.dataset.page = 'search';
-  page.nodes['catalog-categories'].dataset.activeMenu = 'search';
+  page.nodes['catalog-categories'].dataset.activeMenu = '';
   page.flush();
   assert.deepEqual(active(page), []);
   assert.equal(page.button('menu').getAttribute('aria-expanded'), 'false');
@@ -440,11 +440,10 @@ test('state follows navigation from other surfaces and distinguishes destination
   assert.deepEqual(active(page), ['lobby'], 'a stale achievements category alone does not claim the current page');
 });
 
-test('header chat leaves the bottom destination intact while dialogs still take precedence', () => {
+test('closing stacked dialogs restores the active bottom destination', () => {
   const page = navPage();
   page.nodes['catalog-categories'].dataset.activeMenu = 'redeem';
   page.body.dataset.page = 'feature';
-  page.body.dataset.chat = 'open';
   page.flush();
   assert.deepEqual(active(page), ['redeem']);
   assert.equal(page.button('redeem').getAttribute('aria-current'), 'page');
@@ -465,9 +464,6 @@ test('header chat leaves the bottom destination intact while dialogs still take 
   page.flush();
   assert.deepEqual(active(page), ['redeem']);
   assert.equal(page.button('store').getAttribute('aria-expanded'), 'false');
-  page.body.dataset.chat = 'closed';
-  page.flush();
-  assert.deepEqual(active(page), ['redeem']);
   assert.equal(page.button('redeem').getAttribute('aria-current'), 'page');
 });
 
@@ -480,8 +476,7 @@ test('initialization is idempotent, requires a complete shell and watches only r
 
   const page = navPage();
   assert.equal(page.nodes['mobile-nav-achievements'], undefined);
-  assert.equal(page.nodes['mobile-nav-chat'], undefined);
-  assert.equal(page.nodes['mobile-nav'].hidden, false, 'the four navigation buttons initialize without a Chat button');
+  assert.equal(page.nodes['mobile-nav'].hidden, false);
   page.initialize();
   assert.equal(page.observers.length, 1);
   assert.equal(page.observations.length, 4);

@@ -3,6 +3,7 @@ import { openAccountStore } from './demo-account-store.js';
 import { MEMBER_STORAGE_KEY, normalizeNotificationReadIds } from './member-state.js';
 import { normalizeDemoEmail, validDemoEmail, createDemoCredential, matchesDemoCredential } from './demo-credentials.js';
 import { SPIN_PRIZES } from './spin-wheel-state.js';
+import { clearPopularityHistory, importPopularityHistory, setServerPopularityScores } from './catalog-popularity.js';
 
 const WALLET_KEYS = ['luckyloopcasino-demo-wallet-v1', 'luckyloop-casino-demo-wallet-v1', 'atomic-design-demo-wallet-v1'];
 function legacyData(storage) {
@@ -21,6 +22,8 @@ export async function openDemoAccount({ indexedDB = globalThis.indexedDB, storag
   const store = await openAccountStore({ indexedDB, name: databaseName, create: () => createDemoAccount(legacyData(storage)) });
   let snapshot = (await store.transact(account => applyAccountCommand(account, { type: 'catalog', gameIds: catalogIds }))).account;
   snapshot = (await store.transact(account => applyAccountCommand(account, { type: 'session-visit' }))).account;
+  setServerPopularityScores(null);
+  importPopularityHistory(snapshot.playerId, snapshot.member.history, storage);
   const listeners = new Set();
   let closed = false;
   const channel = scope?.BroadcastChannel ? new scope.BroadcastChannel(databaseName) : null;
@@ -58,9 +61,13 @@ export async function openDemoAccount({ indexedDB = globalThis.indexedDB, storag
       return applyAccountCommand(account, action);
     });
     if (action.type === 'delete-account' && outcome.result.ok) {
+      clearPopularityHistory(expectedPlayerId, storage);
       for (const key of [...WALLET_KEYS, MEMBER_STORAGE_KEY, `luckyloop-chat-v1:${expectedPlayerId}`]) {
         try { storage?.removeItem?.(key); } catch { /* The committed fresh account remains authoritative. */ }
       }
+    }
+    if (action.type === 'game-visit' && outcome.result.ok) {
+      importPopularityHistory(expectedPlayerId, outcome.account.member.history.slice(-1), storage);
     }
     adopt(outcome.account);
     // Notification is only a hint. Receivers read the committed database state.

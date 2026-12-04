@@ -338,7 +338,8 @@ export function initGameView({ router, account, verifyPhone } = {}) {
         router.navigate({ type: 'home' });
         action();
       } else {
-        router.back(route.type === 'game' && route.from ? parseRoute(route.from) : { type: 'home' });
+        const origin = parseRoute(route.from);
+        router.back(route.type === 'game' || origin.type === 'search' ? origin : { type: 'home' });
       }
       return;
     }

@@ -2,6 +2,7 @@ import { GAMES } from './catalog.js';
 import { GAME_TYPES, getGameTypeId, isTableGame } from './game-types.js';
 import { GAME_RELEASES } from './game-releases.js';
 import { THEME_GAME_IDS, HACKSAW_CARD_GAME_IDS } from './collection-picks.js';
+import { createMerchandising, getNewArrivalGames } from './merchandising.js';
 export { GAME_RELEASES, RELEASES_VERIFIED_ON } from './game-releases.js';
 
 // Fixed game formats are independent from the editorial collections below.
@@ -104,12 +105,75 @@ const memberships = new Map([...collections].map(([id, games]) => [id, new Set(g
 // Keep empty formats addressable through existing links, but do not advertise
 // them in navigation or filters until the visible catalog has games for them.
 export const GAME_FAMILIES = GAME_FAMILY_DEFINITIONS.filter(family => collections.get(family.id).length > 0);
-export const LOBBY_SECTIONS = GAME_FAMILIES;
+export const merchandising = createMerchandising({
+  games: GAMES,
+  families: GAME_FAMILIES.map(family => ({ ...family, games: collections.get(family.id) })),
+  collections: CATEGORIES,
+  topPickIds: PICK_IDS,
+});
 
-export function getGameCategoryIds(game) {
-  return allCategories.filter(category => memberships.get(category.id).has(game.id)).map(category => category.id);
+const arrivals = getNewArrivalGames(GAMES);
+const familyIds = new Set(GAME_FAMILIES.map(family => family.id));
+const layoutCategories = new Set(CATEGORIES.map(category => category.id));
+const fixedCategories = allCategories.filter(category => !layoutCategories.has(category.id));
+let layout = merchandising.read();
+const rankedGames = new Map();
+const alphabeticalGames = [...GAMES].sort((a, b) => a.title.localeCompare(b.title));
+merchandising.subscribe(() => {
+  layout = merchandising.read();
+  rankedGames.clear();
+});
+
+export function getCatalogCollections() {
+  return layout.collections;
+}
+
+export function getVisibleCatalogCollections() {
+  const byId = new Map(layout.collections.map(collection => [collection.id, collection]));
+  return layout.rows.filter(row => row.visible && byId.has(row.id)).map(row => byId.get(row.id));
+}
+
+export function getRecommendedGames() {
+  if (!rankedGames.has('all')) {
+    const pins = new Set(layout.featured.all);
+    rankedGames.set('all', [...gamesForIds([...pins]), ...alphabeticalGames.filter(game => !pins.has(game.id))]);
+  }
+  return rankedGames.get('all');
 }
 
 export function getGamesForCategory(id) {
-  return collections.get(id) || [];
+  if (id === 'all') return getRecommendedGames();
+  if (id === 'new-arrivals') return arrivals;
+  if (rankedGames.has(id)) return rankedGames.get(id);
+  const base = collections.get(id) || [];
+  const category = layout.collections.find(item => item.id === id);
+  let games = base;
+  if (familyIds.has(id)) {
+    const pinned = new Set(layout.featured[id] || []);
+    if (pinned.size) games = [...gamesForIds([...pinned]), ...base.filter(game => !pinned.has(game.id))];
+  } else if (category?.kind === 'manual') {
+    if (base.length !== category.gameIds.length || base.some((game, i) => game.id !== category.gameIds[i])) {
+      games = gamesForIds(category.gameIds);
+    }
+  }
+  rankedGames.set(id, games);
+  return games;
 }
+
+export function getGameCategoryIds(game) {
+  const fixed = fixedCategories.filter(category => memberships.get(category.id).has(game.id));
+  const editable = layout.collections.filter(category => getGamesForCategory(category.id).some(item => item.id === game.id));
+  return [...fixed, ...editable].map(category => category.id);
+}
+
+export function getLobbySections() {
+  const sections = new Map([...GAME_FAMILIES, ...layout.collections,
+    { id: 'popular', title: 'Popular' }, { id: 'providers', title: 'Game Providers' }]
+    .map(section => [section.id, section]));
+  return layout.rows.filter(row => row.visible).map(row => sections.get(row.id))
+    .filter(section => section && (section.id === 'providers' ||
+      (section.id === 'popular' ? GAMES : getGamesForCategory(section.id)).length));
+}
+
+// Snapshot of the initial game rows for callers that only inspect the default lobby.
+export const LOBBY_SECTIONS = getLobbySections().filter(section => section.id !== 'providers');

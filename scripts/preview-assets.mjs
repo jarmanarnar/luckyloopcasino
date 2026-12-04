@@ -39,7 +39,11 @@ export async function createPreviewAssets(source) {
   try { await refresh(); } catch (error) { close(); throw error; }
   async function get(relative) {
     if (relative === 'index.html' && builtGeneration !== generation) {
-      inFlight ??= refresh().finally(() => { inFlight = undefined; });
+      inFlight ??= refresh().catch(error => {
+        // A multi-file edit can briefly leave imports unresolved. Keep serving
+        // the complete previous preview until a new bundle is ready.
+        console.warn('Preview rebuild failed; serving the previous build.', error.message);
+      }).finally(() => { inFlight = undefined; });
       await inFlight;
     }
     return assets.get(relative) ?? null;

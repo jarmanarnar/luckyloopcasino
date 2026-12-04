@@ -6,6 +6,7 @@ import { GAME_ARTWORK } from '../public/game-artwork.js';
 import { launchHacksawDemo } from '../public/hacksaw-demo.js';
 import { getLaunchUrl } from '../public/game-presentation.js';
 import { getGameReleaseDate, getGamesForCategory } from '../public/collections.js';
+import { getCatalogAddedAt } from '../public/catalog-arrivals.js';
 import { getCatalogPage } from '../public/catalog-page-model.js';
 
 const game = HACKSAW_GAMES.find(game => game.providerGameId === '1309');
@@ -83,14 +84,16 @@ test('leaving before SDK resolution or provider load ignores stale callbacks', (
   assert.deepEqual(active.loaded, []);
 });
 
-test('reviewed undated games sort after dated games and populate their provider page', () => {
-  const page = getCatalogPage({ type: 'search', sort: 'newest' });
-  const firstUnknown = page.games.findIndex(game => !getGameReleaseDate(game));
+test('Recently added keeps reviewed Hacksaw games accessible while sorting known catalog additions first', () => {
+  const page = getCatalogPage({ type: 'games', sort: 'added' });
+  const firstUnknown = page.games.findIndex(game => getCatalogAddedAt(game) === null);
   assert.ok(firstUnknown > 0);
-  assert.ok(page.games.slice(firstUnknown).every(game => !getGameReleaseDate(game)));
+  const undated = page.games.slice(firstUnknown);
+  assert.ok(undated.every(game => getCatalogAddedAt(game) === null));
+  assert.ok(undated.some(game => getGameReleaseDate(game)), 'a studio release date does not establish when a game joined this site');
   assert.deepEqual(new Set(page.games.filter(game => game.providerId === 'hacksaw-gaming').map(game => game.id)),
     new Set(Object.keys(HACKSAW_REVIEWED_ARTWORK)));
-  const provider = getCatalogPage({ type: 'provider', providerId: 'hacksaw-gaming', sort: 'newest' });
+  const provider = getCatalogPage({ type: 'provider', providerId: 'hacksaw-gaming', sort: 'added' });
   assert.equal(provider.activeMenu, 'providers');
   assert.equal(provider.games.length, 94);
 });

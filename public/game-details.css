@@ -88,4 +88,4 @@
 }
 /* Members choose a play mode in the embedded player. Guests see the game introduction. */
 body:not([data-auth="guest"]) .game-details-view > .game-details-hero,
-.game-details-view > .game-details-back { display: none; }
+.game-details-view > .game-details-back:not([data-search-return]) { display: none; }
