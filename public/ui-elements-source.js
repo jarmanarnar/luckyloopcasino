@@ -15,7 +15,10 @@ export function createExample(root, title, wide = false) {
 }
 
 export function getAppTemplate() {
-  templateRequest ??= fetch('./', { credentials: 'same-origin' }).then(async response => {
+  const templateUrl = new URL('./', import.meta.url);
+  const release = new URL(import.meta.url).searchParams.get('v');
+  if (release) templateUrl.searchParams.set('v', release);
+  templateRequest ??= fetch(templateUrl, { credentials: 'same-origin' }).then(async response => {
     if (!response.ok) throw new Error('Could not load the application template');
     return new DOMParser().parseFromString(await response.text(), 'text/html');
   }).catch(error => {

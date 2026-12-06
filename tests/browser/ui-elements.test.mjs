@@ -22,6 +22,15 @@ test('the gallery uses real controls, searches across families and isolates save
   await page.goto(base + 'ui-elements.html#fields-title');
   const ready = page.locator('#library-content[aria-busy="false"]');
   await ready.waitFor();
+  const release = 'deaf123';
+  const [templateRequest] = await Promise.all([
+    page.waitForRequest(request => request.resourceType() === 'fetch' && new URL(request.url()).pathname === new URL(base).pathname),
+    page.evaluate(async version => {
+      const { getAppTemplate } = await import(`./ui-elements-source.js?v=${version}`);
+      await getAppTemplate();
+    }, release),
+  ]);
+  assert.equal(new URL(templateRequest.url()).searchParams.get('v'), release, 'Gallery markup and styles follow the module release');
   const visibleFamilies = () => page.locator('.library-section:visible').evaluateAll(sections =>
     sections.map(section => section.getAttribute('aria-labelledby')));
   assert.deepEqual(await visibleFamilies(), ['fields-title']);
