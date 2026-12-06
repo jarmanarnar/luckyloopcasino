@@ -211,6 +211,14 @@ export function initAuthView({ account, router, popupNavigation, restartSession 
     } else open(button.dataset.authOpen);
   });
   document.querySelector('#auth-close').addEventListener('click', dismiss);
+  // Give the floating close button room when the tabs reach its corner.
+  const promo = dialog.querySelector('.auth-promo');
+  if (promo && typeof IntersectionObserver === 'function') {
+    const promoObserver = new IntersectionObserver(([entry]) => {
+      dialog.toggleAttribute('data-promo-scrolled', dialog.open && !entry.isIntersecting);
+    }, { root: dialog, rootMargin: '-48px 0px 0px' });
+    promoObserver.observe(promo);
+  }
   dialog.addEventListener('cancel', abandon);
   dialog.addEventListener('click', event => {
     if (event.target !== dialog) return;

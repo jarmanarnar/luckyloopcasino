@@ -17,14 +17,14 @@
     --mobile-dialog-footer-space: calc(1rem + env(safe-area-inset-bottom, 0px));
   }
 
-  html:has(dialog:is(.store-dialog, .redeem-dialog, .auth-dialog, .profile-summary,
+  html:has(dialog:is(.store-dialog, .redeem-dialog, .profile-summary,
     .how-to-play-dialog, .phone-verification, .achievement-dialog, .notifications-drawer,
     .spin-wheel, .spin-win)[open]) {
     overflow: hidden;
     overscroll-behavior: none;
   }
 
-  dialog:is(#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary,
+  dialog:is(#store-dialog, #redeem-dialog, #profile-summary,
     #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
     #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog) {
     position: fixed;
@@ -40,7 +40,7 @@
     transition: none;
   }
 
-  dialog:is(#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary,
+  dialog:is(#store-dialog, #redeem-dialog, #profile-summary,
     #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
     #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog)[open] {
     display: flex;
@@ -49,7 +49,7 @@
     translate: 0 0;
   }
 
-  dialog:is(#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary,
+  dialog:is(#store-dialog, #redeem-dialog, #profile-summary,
     #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
     #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog) {
     inset: var(--popup-viewport-top, 0px) 0 auto;
@@ -75,7 +75,7 @@
     background: var(--surface-glow);
   }
 
-  :is(#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary,
+  :is(#store-dialog, #redeem-dialog, #profile-summary,
     #how-to-play-dialog, #phone-verification-dialog, #notifications-drawer) > header,
   #spin-wheel-dialog > .spin-wheel__controls,
   #spin-win-dialog > .spin-win__header {
@@ -105,7 +105,6 @@
 
   :is(#store-dialog, #redeem-dialog, #phone-verification-dialog) > :is(.store-dialog__body, .redeem-dialog__body, .phone-verification__body),
   #profile-summary > .profile-summary__body,
-  #auth-dialog > .auth-layout,
   #how-to-play-dialog > .how-to-play-body,
   #notifications-drawer > .notifications-drawer__body,
   #spin-wheel-dialog > .spin-wheel__body,

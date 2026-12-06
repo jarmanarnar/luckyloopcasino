@@ -1,0 +1,169 @@
+.auth-promo {
+  position: relative;
+  isolation: isolate;
+  container: auth-promo / size;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 0% 48%, #32171c 0%, transparent 54%),
+    radial-gradient(ellipse at 100% 44%, #102039 0%, transparent 58%),
+    #090910;
+  color: #fff8ef;
+  font-family: "Poppins", Arial, sans-serif;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.auth-promo__scene {
+  position: absolute;
+  bottom: 30.5%;
+  left: 50%;
+  height: min(51.5cqh, calc(100cqw * 940 / 783));
+  aspect-ratio: 783 / 940;
+  transform: translateX(-50%);
+  isolation: isolate;
+}
+
+/* Anchor the bench to the seated figure as they scale and move together. */
+.auth-promo__scene::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  top: -6%;
+  left: 50%;
+  height: 120%;
+  aspect-ratio: 3 / 2;
+  transform: translateX(-50%);
+  background: url("assets/auth/patrol-cabin.webp") center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 88%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 88%, transparent);
+}
+
+.auth-promo__scene::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -3%;
+  background:
+    radial-gradient(ellipse 31% 4% at 47% 74%, #08060bde, transparent),
+    radial-gradient(ellipse 14% 1.6% at 10% 96%, #030407d9, transparent),
+    radial-gradient(ellipse 16% 1.8% at 86% 96%, #030407d9, transparent);
+}
+
+.auth-promo__officer {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.auth-promo__masthead,
+.auth-promo__offer {
+  position: absolute;
+  inset-inline: 3%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.auth-promo__masthead { top: 3.75%; }
+.auth-promo__offer { bottom: 3.7%; }
+
+.auth-promo__metal {
+  position: relative;
+  display: block;
+  padding-inline: .09em;
+  font-weight: 800;
+  line-height: .97;
+  letter-spacing: -.05em;
+  word-spacing: .055em;
+  white-space: nowrap;
+  transform: skewX(-10deg);
+  color: var(--metal-ink);
+}
+
+.auth-promo__brand {
+  --metal-ink: #f5f1ff;
+  --metal-edge: #e8e4f3;
+  --metal-side: #484151;
+  --metal-face: linear-gradient(177deg, #fff 15%, #dad6e0 39%, #9a91a9 53%, #faf6ff 57%, #c4becf 75%, #a5a6b5 93%);
+  font-size: min(15cqw, 10cqh);
+}
+
+.auth-promo__gold {
+  --metal-ink: #ffcc59;
+  --metal-edge: #fce4a4;
+  --metal-side: #784013;
+  --metal-face: linear-gradient(176deg, #fff8c1 8%, #ffe58a 30%, #ffba37 48%, #e39117 56%, #ffdf71 60%, #ffbc42 77%, #e58a1d 95%);
+  font-size: min(19cqw, 11.6cqh);
+}
+
+.auth-promo__blue {
+  --metal-ink: #83d8ff;
+  --metal-edge: #b9edff;
+  --metal-side: #1a4586;
+  --metal-face: linear-gradient(176deg, #e9fdff 9%, #8fe7ff 34%, #369de6 54%, #b6edff 58%, #459ffa 76%, #397ce4 90%);
+  font-size: min(16.5cqw, 9.4cqh);
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .auth-promo__metal {
+    background-image: linear-gradient(126deg, transparent 18%, #ffffffbf 19%, transparent 22%, transparent 69%, #ffffff7a 70%, transparent 74%), var(--metal-face);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-stroke: .012em var(--metal-edge);
+    filter: drop-shadow(0 .035em 0 var(--metal-side)) drop-shadow(0 .045em .045em #05040c);
+  }
+}
+
+.auth-promo__subtitle,
+.auth-promo__free {
+  color: #fff8f0;
+  font-style: italic;
+  line-height: 1.16;
+  letter-spacing: .035em;
+  text-shadow: 0 .065em .15em #11091e;
+}
+
+.auth-promo__subtitle { margin-top: .27em; font-size: min(4.5cqw, 3.5cqh); }
+.auth-promo__free { margin-top: .28em; font-size: min(6.4cqw, 4.2cqh); }
+
+/* The same pieces form a left-hand offer and a right-hand portrait in a wide banner. */
+@container auth-promo (min-aspect-ratio: 1 / 1) {
+  .auth-promo__scene {
+    top: 3.5%;
+    bottom: auto;
+    left: 76.125%;
+    height: min(163cqh, calc(56.75cqw * 940 / 783));
+  }
+  .auth-promo__scene::before {
+    left: auto;
+    right: -8%;
+    transform: none;
+    background-image:
+      linear-gradient(90deg, #0c0b14 0%, #0c0b14e8 22%, transparent 64%),
+      url("assets/auth/patrol-cabin.webp");
+  }
+  .auth-promo__masthead,
+  .auth-promo__offer {
+    left: max(3.5%, env(safe-area-inset-left, 0px));
+    right: 47%;
+  }
+  .auth-promo__masthead { top: 10%; }
+  .auth-promo__offer { bottom: 10%; }
+  .auth-promo__brand { font-size: min(8.2cqw, 16cqh); }
+  .auth-promo__subtitle { font-size: max(.625rem, min(3.2cqw, 6.7cqh)); }
+  .auth-promo__gold { font-size: min(10.1cqw, 20cqh); }
+  .auth-promo__blue { font-size: min(7.5cqw, 15cqh); }
+  .auth-promo__free { font-size: max(.6875rem, min(3.8cqw, 7.5cqh)); }
+}
+
+@media (forced-colors: active) {
+  .auth-promo__metal {
+    color: CanvasText;
+    background: Canvas;
+    -webkit-text-stroke: 0;
+    filter: none;
+  }
+}
