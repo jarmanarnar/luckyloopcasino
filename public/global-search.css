@@ -78,7 +78,7 @@ html:has(.global-search[open]) { overflow: hidden; }
   min-height: var(--catalog-control-size);
   padding: 0 .75rem;
   border: 0;
-  border-radius: .625rem;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--text-secondary);
   font: inherit;

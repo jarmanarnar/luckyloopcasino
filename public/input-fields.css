@@ -1,8 +1,23 @@
 :root {
   --field-height: 3rem;
   --ui-field-inset: .75rem;
-  --ui-field-radius: .625rem;
   --ui-field-focus: #aacdff;
+}
+
+label.ui-form-label {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  min-width: 0;
+  color: #d4d6e0;
+  font: 500 .8125rem/1.5 var(--app-font-family);
+  text-align: start;
+}
+
+.ui-form-control:is(.ui-field-shell, .feature-input) {
+  --field-edge: rgb(192 202 223 / 22%);
+  --field-surface: linear-gradient(115deg, rgb(211 222 247 / 5%), transparent), rgb(12 14 20 / 76%);
+  --field-shadow: inset 0 1px 3px rgb(0 0 0 / 22%);
 }
 
 /* A field can wrap icons/actions or be a native input, select or textarea. */
@@ -13,7 +28,7 @@
   min-height: var(--field-height);
   padding: 0 var(--ui-field-inset);
   border: 1px solid var(--ui-field-border, var(--field-edge, var(--border-default)));
-  border-radius: var(--ui-field-radius);
+  border-radius: var(--ui-control-radius);
   background: var(--field-surface, var(--surface-inset), var(--surface-glow));
   box-shadow: var(--field-shadow, inset 0 1px 0 var(--surface-subtle));
 }

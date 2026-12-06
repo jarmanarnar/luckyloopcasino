@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 const source = (await readFile(new URL('../public/identity-verification.js', import.meta.url), 'utf8'))
-  .replace(/^import .*;\r?\n/gm, '').replace('export function initIdentityVerification', 'function initIdentityVerification');
+  .replace(/^import .*;\r?\n/gm, '').replace(/^export function /gm, 'function ');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function page({ hold } = {}) {
   let time = Date.now(), sent = 0, requested, signedIn = true;

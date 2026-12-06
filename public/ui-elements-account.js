@@ -92,7 +92,10 @@ export async function mountAccountComponents(root) {
     subscribe: () => {},
     navigate(route) {
       const id = route.pageId || (route.type === 'home' ? 'achievements' : route.type);
-      document.getElementById(`sample-account-${id}`)?.scrollIntoView({ block: 'start' });
+      const target = document.getElementById(`sample-account-${id}`);
+      if (!target) return;
+      if (target.closest('[hidden]')) location.hash = target.id;
+      else target.scrollIntoView({ block: 'start' });
     },
   };
   const auth = { require: callback => callback() };
@@ -109,11 +112,11 @@ export async function mountAccountComponents(root) {
   shortcuts.querySelector('#menu-redeem').disabled = false;
   shortcutsSample.append(shortcuts);
 
-  const profileSample = example(root, 'profile', 'פרופיל, פרסים ותפריטי חשבון');
+  const profileSample = example(root, 'profile', 'פרופיל ותפריט החשבון');
   const memberButtons = node('div', 'header-member-actions');
   const profileButton = clone('#header-profile');
   profileButton.hidden = false;
-  memberButtons.append(profileButton, clone('#header-rewards'));
+  memberButtons.append(profileButton);
   profileSample.append(memberButtons);
 
   const packagesSample = example(root, 'store', 'חבילות מטבעות ותגי מבצע', true);

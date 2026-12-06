@@ -9,7 +9,7 @@ import { initRouter } from '../public/routes.js';
 import { routeBrowser } from './helpers/route-browser.mjs';
 
 const source = (await readFile(new URL('../public/site-menu.js', import.meta.url), 'utf8'))
-  .replace(/^import .*;\r?\n/gm, '').replace('export function initSiteMenu', 'function initSiteMenu');
+  .replace(/^import .*;\r?\n/gm, '').replace(/^export function /gm, 'function ');
 
 function menuPage({ desktop = false, routeFromGame = false, hash = '#/', storage = new Map(), favorites = [],
   reduced = false, siteReduced = false, sidebarDuration = '240ms', guest = false, animations = false, hidden = false, hover = true } = {}) {

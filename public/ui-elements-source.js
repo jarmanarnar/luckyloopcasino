@@ -14,6 +14,34 @@ export function createExample(root, title, wide = false) {
   return preview;
 }
 
+export function describeExample(preview, usage, sources) {
+  const footer = document.createElement('footer');
+  footer.className = 'library-spec';
+  const description = document.createElement('p');
+  description.textContent = usage;
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'מקור בעיצוב ובקוד';
+  const sourceList = document.createElement('div');
+  sourceList.className = 'library-source-list';
+  for (const value of sources.flatMap(source => source.split(' · '))) {
+    const isFile = /^[\w-]+\.(css|js|html)$/.test(value);
+    const item = document.createElement(isFile ? 'a' : 'code');
+    item.dir = 'ltr';
+    item.textContent = value;
+    if (isFile) {
+      item.href = 'https://github.com/jarmanarnar/luckyloopcasino/blob/main/public/' + value;
+      item.target = '_blank';
+      item.rel = 'noopener';
+    }
+    sourceList.append(item);
+  }
+  details.append(summary, sourceList);
+  footer.append(description, details);
+  preview.after(footer);
+  return details;
+}
+
 export function getAppTemplate() {
   const templateUrl = new URL('./', import.meta.url);
   const release = new URL(import.meta.url).searchParams.get('v');

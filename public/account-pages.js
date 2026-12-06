@@ -1,3 +1,5 @@
+import { createUiIcon } from './ui-icons.js';
+
 const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 function when(value) {
@@ -20,7 +22,7 @@ function card(ctx, title, text) {
 }
 
 function field(ctx, label, input) {
-  const wrap = ctx.node('label', 'feature-field');
+  const wrap = ctx.node('label', 'feature-field ui-form-label');
   wrap.append(ctx.node('span', '', label), input);
   return wrap;
 }
@@ -174,18 +176,20 @@ function support(ctx) {
   }
   const form = ctx.node('form', 'feature-card feature-stack');
   form.append(ctx.node('h2', 'feature-section-title', 'Live Support'));
-  const topic = ctx.node('select', 'feature-input');
+  const topicControl = ctx.node('span', 'support-topic-control');
+  const topic = ctx.node('select', 'feature-input ui-form-control');
   for (const text of ['Games', 'Coins & rewards', 'Profile', 'Something else']) {
     const option = ctx.node('option', '', text); option.value = text; topic.append(option);
   }
-  const message = ctx.node('textarea', 'feature-input');
+  topicControl.append(topic, createUiIcon('down'));
+  const message = ctx.node('textarea', 'feature-input ui-form-control');
   message.rows = 5; message.maxLength = 2000; message.required = true;
   message.placeholder = 'Describe what you need help with';
   const preview = ctx.node('button', 'feature-button', 'Preview message');
   preview.type = 'submit';
   const result = ctx.node('div', 'feature-stack');
   result.setAttribute('role', 'status');
-  form.append(field(ctx, 'Topic', topic), field(ctx, 'Message', message), preview, result);
+  form.append(field(ctx, 'Topic', topicControl), field(ctx, 'Message', message), preview, result);
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (!message.value.trim()) return;

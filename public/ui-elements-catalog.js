@@ -6,8 +6,9 @@ import { PROVIDER_LOGOS } from './provider-assets.js';
 import { initRewardsPopover } from './rewards-popover.js';
 import { formatRoute } from './routes.js';
 import { createShelfIcon } from './shelf-icons.js';
+import { createSiteMenuItem } from './site-menu.js';
 import { createUiIcon } from './ui-icons.js';
-import { getAppTemplate, createExample as example } from './ui-elements-source.js';
+import { getAppTemplate, createExample as example, describeExample } from './ui-elements-source.js';
 import { openGalleryStore } from './ui-elements-account.js';
 import { openGalleryWheel } from './ui-elements-extras.js';
 import { openGalleryOverlay } from './ui-elements-overlays.js';
@@ -82,18 +83,28 @@ function appendGuestHeader(root, source) {
 
 function appendNavigation(root, source) {
   const side = example(root, 'ניווט צדדי');
-  const menu = node('nav', 'site-menu__navigation');
+  side.parentElement.id = 'sample-sidebar-navigation';
+  describeExample(side, 'ניווט בין עמודי האתר. בחירה בשורה מסמנת את העמוד הפעיל.', ['site-menu.css', 'site-menu.js']);
+  const shell = node('div', 'site-menu');
+  // Keep the live menu variables and contain the normally fixed shell in the card.
+  Object.assign(shell.style, {
+    position: 'static', height: 'auto', maxWidth: 'var(--sidebar-expanded-width)', marginInline: 'auto',
+    transform: 'none', opacity: '1', pointerEvents: 'auto',
+  });
+  const content = document.importNode(source.querySelector('#menu-content'), false);
+  content.removeAttribute('id');
+  const menu = node('nav', 'site-menu__navigation site-menu__feature-group');
   menu.id = 'catalog-sample-menu';
-  menu.style.setProperty('--menu-group-radius', '.625rem');
-  menu.setAttribute('aria-label', 'Sidebar example');
-  for (const [icon, title] of [['lobby', 'Lobby'], ['achievements', 'Achievements'], ['providers', 'Providers']]) {
-    const item = node('button', 'site-menu__item');
-    item.append(createShelfIcon(icon), node('span', 'site-menu__label', title));
+  menu.setAttribute('aria-label', 'Games');
+  for (const [id, title] of [['lobby', 'Lobby'], ['recent-games', 'Recent Games'], ['favorites', 'Favorite Games']]) {
+    const item = createSiteMenuItem(id, title);
     item.addEventListener('click', () => markCurrent(menu, item));
     menu.append(item);
   }
   markCurrent(menu, menu.firstElementChild);
-  side.append(menu);
+  content.append(menu);
+  shell.append(content);
+  side.append(shell);
 
   const nav = document.importNode(source.querySelector('#mobile-nav'), true);
   nav.removeAttribute('id');

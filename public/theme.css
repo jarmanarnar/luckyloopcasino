@@ -51,6 +51,7 @@
   --top-bar-divider: var(--border-default);
   --sidebar-surface: var(--surface-page);
   --sidebar-divider: var(--border-default);
+  --ui-control-radius: .375rem;
   --game-card-background: var(--surface-card);
   --catalog-active-background: var(--surface-control);
   --catalog-accent: var(--primary-accent);

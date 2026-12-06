@@ -3,8 +3,9 @@ import { GAMES } from './catalog.js';
 import { getCatalogPage } from './catalog-page-model.js';
 import { bindPasswordToggle, bindSearchClear } from './field-actions.js';
 import { initGlobalSearch } from './global-search.js';
+import { createIdentityVerificationFields } from './identity-verification.js';
 import { createUiIcon } from './ui-icons.js';
-import { getAppTemplate, createExample } from './ui-elements-source.js';
+import { getAppTemplate, createExample, describeExample } from './ui-elements-source.js';
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -117,11 +118,34 @@ export async function mountFieldComponents(root) {
   invalid.append(invalidInput, error);
   profile.append(defaultName, invalid);
 
-  const phone = example(root, 'טלפון וקוד אימות במצב מושבת', 'feature-stack');
-  phone.append(
+  const phone = createExample(root, 'טלפון וקוד אימות');
+  phone.parentElement.id = 'sample-verification-fields';
+  const verification = node('div', 'feature-stack');
+  const { contactField, codeField } = createIdentityVerificationFields(document, 'fields-identity-verification');
+  const previewDisabled = [
     cloneField(template, 'label:has(#phone-verification-number)', 'fields-'),
     cloneField(template, 'label:has(#phone-verification-code)', 'fields-'),
-  );
+  ];
+  const state = node('label', 'library-field-state');
+  state.dir = 'rtl';
+  state.lang = 'he';
+  const disabled = node('input');
+  disabled.type = 'checkbox';
+  state.append(disabled, 'הצגת שדות מושבתים');
+  verification.append(contactField, codeField);
+  disabled.addEventListener('change', () => {
+    verification.replaceChildren(...(disabled.checked ? previewDisabled : [contactField, codeField]));
+  });
+  phone.append(verification, state);
+  describeExample(phone, 'שדות ממסלול אימות הזהות. ההקלדה כאן משמשת לתצוגה מקדימה בלבד.', ['identity-verification.js', 'input-fields.css', 'phone-verification.css']);
+
+  const support = createExample(root, 'בחירת נושא והודעה לתמיכה');
+  support.parentElement.id = 'sample-support-fields';
+  const supportFields = node('div', 'support-page feature-stack');
+  const supportPage = renderAccountPage('support', { node });
+  supportFields.append(...supportPage.querySelectorAll('form .feature-field'));
+  support.append(supportFields);
+  describeExample(support, 'בחירת נושא וכתיבת הודעה בעמוד Live Support.', ['account-pages.js', 'input-fields.css', 'feature-pages.css']);
 
   const terms = example(root, 'אישור גיל ותנאים');
   const accepted = cloneField(template, '#auth-register-fields', 'fields-');
@@ -133,8 +157,4 @@ export async function mountFieldComponents(root) {
     termsButton.setAttribute('aria-expanded', String(!details.hidden));
   });
   terms.append(accepted);
-
-  const support = example(root, 'בחירת נושא והודעה לתמיכה', 'support-page feature-stack');
-  const supportPage = renderAccountPage('support', { node });
-  support.append(...supportPage.querySelectorAll('form .feature-field'));
 }

@@ -82,7 +82,7 @@
   min-height: var(--touch-target);
   padding: .5rem .25rem;
   border: 1px solid var(--primary-button-border);
-  border-radius: .375rem;
+  border-radius: var(--ui-control-radius);
   background: var(--primary-button-surface);
   box-shadow: var(--primary-button-shadow);
   color: var(--primary-button-ink);

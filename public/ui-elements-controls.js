@@ -1,67 +1,38 @@
 import { createUiIcon, uiIconNames } from './ui-icons.js';
 import { createShelfIcon } from './shelf-icons.js';
-import { getAppTemplate, createExample as example } from './ui-elements-source.js';
-
-
-function specimen(template, selector) {
-  const element = template.querySelector(selector).cloneNode(true);
-  for (const node of [element, ...element.querySelectorAll('[id]')]) node.removeAttribute('id');
-  element.removeAttribute('aria-controls');
-  element.removeAttribute('autofocus');
-  element.hidden = false;
-  element.type = 'button';
-  return element;
-}
+import { openGalleryOverlay } from './ui-elements-overlays.js';
+import { mountSharedControls } from './ui-elements-shape.js';
+import { getAppTemplate, createExample as example, describeExample } from './ui-elements-source.js';
 
 export async function mountActions(root) {
   const template = await getAppTemplate();
-  const states = example(root, 'מצבי הכפתור הראשי', true);
-  const primaryStates = document.createElement('div');
-  primaryStates.className = 'auth-dialog library-auth-context';
-  const stateRow = document.createElement('div');
-  stateRow.className = 'library-states';
-  primaryStates.append(stateRow);
-  states.append(primaryStates);
-  for (const [state, caption] of [['default','רגיל'], ['hover','ריחוף'], ['pressed','לחיצה'], ['focus','פוקוס'], ['disabled','מושבת']]) {
-    const item = document.createElement('div');
-    item.className = 'library-state';
-    const label = document.createElement('small');
-    label.lang = 'he';
-    label.textContent = caption;
-    const button = specimen(template, '#auth-submit');
-    button.classList.remove('auth-submit');
-    button.dataset.state = state;
-    button.disabled = state === 'disabled';
-    if (state === 'focus') button.classList.add('library-focus-sample');
-    item.append(label, button);
-    stateRow.append(item);
-  }
-  tunePixels(states, { label: 'עומק בלחיצה', key: 'press', token: '--primary-button-press-offset', min: 0, max: 3, initial: 0 });
-  function authControls(preview) {
-    const context = document.createElement('div');
-    context.className = 'auth-dialog library-auth-context';
-    preview.append(context);
-    return context;
-  }
-  const buttons = example(root, 'פעולה משנית וקישור טקסט');
-  buttons.classList.add('library-flex');
-  authControls(buttons).append(specimen(template, '#auth-recovery-back'), specimen(template, '#auth-forgot'));
-  const social = example(root, 'כניסה דרך Google ו־Facebook');
-  const row = document.createElement('div');
-  row.className = 'auth-social-row';
-  for (const btn of template.querySelectorAll('.auth-social-row button')) row.append(specimen(template, '[data-auth-social="' + btn.dataset.authSocial + '"]'));
-  authControls(social).append(row);
-  const close = example(root, 'סגירת חלון וכפתורי אייקון');
-  close.classList.add('library-flex');
-  close.append(specimen(template, '#auth-close'), specimen(template, '.dialog-close'));
-  const photo = example(root, 'פעולות תמונת פרופיל');
-  photo.classList.add('library-flex');
-  const remove = specimen(template, '#profile-photo-remove');
-  photo.append(remove);
-  const profileActions = document.createElement('div');
-  profileActions.className = 'profile-editor__actions';
-  profileActions.append(specimen(template, '#profile-editor-cancel'), specimen(template, '#profile-editor-save'));
-  photo.append(profileActions);
+  const details = mountSharedControls(root, template);
+  mountPressSetting(details);
+
+  const text = example(root, 'פעולת טקסט');
+  text.parentElement.id = 'sample-text-action';
+  const forgot = document.importNode(template.querySelector('#auth-forgot'), true);
+  forgot.removeAttribute('id');
+  forgot.addEventListener('click', () => {
+    if (openGalleryOverlay('login', forgot)) document.querySelector('#auth-dialog #auth-forgot').click();
+  });
+  text.append(forgot);
+  describeExample(text, 'שחזור גישה מתוך טופס ההתחברות.', ['auth.css', '.auth-text-button', '.auth-forgot']);
+
+  const social = example(root, 'התחברות דרך ספק חיצוני');
+  social.parentElement.id = 'sample-social-actions';
+  const context = document.createElement('div');
+  context.className = 'auth-dialog library-auth-context';
+  const row = document.importNode(template.querySelector('#auth-dialog .auth-social-row'), true);
+  row.addEventListener('click', event => {
+    const action = event.target.closest('[data-auth-social]');
+    if (action && openGalleryOverlay('login', action)) {
+      document.querySelector('#auth-dialog [data-auth-social="' + action.dataset.authSocial + '"]').click();
+    }
+  });
+  context.append(row);
+  social.append(context);
+  describeExample(social, 'Google ו־Facebook בחלון ההתחברות וההרשמה.', ['auth.css', '.auth-social']);
 }
 
 export function mountTabs(root) {
@@ -112,34 +83,38 @@ function saveDraft() {
   try { localStorage.setItem(draftKey, JSON.stringify(draft)); } catch { /* Preview still works. */ }
 }
 
-function tunePixels(preview, { label, key, token, min, max, initial }) {
+function mountPressSetting(details) {
   const group = document.createElement('div');
-  group.className = 'library-scale';
+  group.className = 'library-action-settings library-scale';
   group.dir = 'rtl';
   group.lang = 'he';
   const caption = document.createElement('label');
-  const range = document.createElement('input');
-  range.type = 'range';
-  range.min = min;
-  range.max = max;
-  range.id = 'preview-tune-' + key;
-  caption.htmlFor = range.id;
-  caption.textContent = label;
-  const output = document.createElement('output');
-  output.htmlFor.add(range.id);
-  const reset = document.createElement('button');
-  reset.type = 'button';
-  reset.textContent = 'איפוס';
-  function setValue(value) {
-    range.value = value;
-    output.value = range.value + 'px';
-    document.documentElement.style.setProperty(token, output.value);
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = '0';
+  input.max = '3';
+  input.id = 'preview-tune-press';
+  caption.htmlFor = input.id;
+  caption.textContent = 'הזזת הכפתור הראשי בלחיצה (px)';
+  input.value = '0';
+  const styles = document.documentElement.style;
+  if (Number.isInteger(draft.press) && draft.press >= 0 && draft.press <= 3) {
+    input.value = String(draft.press);
+    styles.setProperty('--primary-button-press-offset', input.value + 'px');
   }
-  setValue(Number.isInteger(draft[key]) && draft[key] >= min && draft[key] <= max ? draft[key] : initial);
-  range.addEventListener('input', () => { setValue(range.value); draft[key] = range.valueAsNumber; saveDraft(); });
-  reset.addEventListener('click', () => { setValue(initial); delete draft[key]; saveDraft(); });
-  group.append(caption, output, range, reset);
-  preview.append(group);
+  input.addEventListener('change', () => {
+    if (input.value && input.validity.valid) {
+      draft.press = input.valueAsNumber;
+      styles.setProperty('--primary-button-press-offset', input.value + 'px');
+    } else {
+      input.value = '0';
+      delete draft.press;
+      styles.removeProperty('--primary-button-press-offset');
+    }
+    saveDraft();
+  });
+  group.append(caption, input);
+  details.append(group);
 }
 
 export function mountFoundations(root) {
@@ -179,20 +154,6 @@ export function mountFoundations(root) {
   reset.addEventListener('click', () => { resetters.forEach(fn => fn()); saveDraft(); });
   paletteCard.classList.add('library-stack');
   paletteCard.append(swatches, reset);
-  const radius = example(root, 'עיגול פינות השדות');
-  radius.dir = 'rtl';
-  radius.lang = 'he';
-  tunePixels(radius, { label: 'רדיוס שדות', key: 'radius', token: '--ui-field-radius', min: 4, max: 20, initial: 10 });
-  const sampleField = document.createElement('input');
-  sampleField.className = 'feature-input';
-  sampleField.type = 'text';
-  sampleField.dir = 'ltr';
-  sampleField.placeholder = 'Display name';
-  sampleField.setAttribute('aria-label','Display name');
-  const note = document.createElement('p');
-  note.className = 'library-note';
-  note.textContent = 'הבחירות נשמרות לתצוגה בעמוד הרכיבים בדפדפן הזה.';
-  radius.append(sampleField, note);
   const brands = example(root, 'סמלי המותג');
   brands.classList.add('library-flex','library-brands');
   for (const [file, alt] of [['wordmark','COP COIN'], ['cc','CC'], ['beacons','Beacons']]) {
@@ -203,10 +164,10 @@ export function mountFoundations(root) {
   }
   const type = example(root, 'טיפוגרפיה');
   type.classList.add('library-stack');
-  for (const [label, className] of [['Top Picks','game-shelf__title'],['Display name','feature-field'],['Email','auth-field'],['Forgot your password?','auth-text-button']]) {
+  for (const [label, className] of [['Top Picks','game-shelf__title'],['Display name','feature-field'],['Email','ui-form-label'],['Forgot your password?','auth-text-button']]) {
     const row = document.createElement('div');
     row.className = 'library-type-row';
-    const sample = document.createElement('span');
+    const sample = document.createElement(className === 'ui-form-label' ? 'label' : 'span');
     sample.textContent = label;
     sample.className = className;
     const spec = document.createElement('small');

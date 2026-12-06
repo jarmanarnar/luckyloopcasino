@@ -19,7 +19,7 @@ body:is([data-player-mobile="true"], [data-player-fullscreen="true"]) .lobby-pro
   height: 2.75rem;
   padding: .25rem;
   border: 1px solid rgba(var(--promotion-color), .45);
-  border-radius: .75rem;
+  border-radius: var(--ui-control-radius);
   background: radial-gradient(ellipse at 50% 110%, rgba(var(--promotion-color), .38), transparent 78%), #10141b;
   box-shadow: inset 0 1px 0 #ffffff24, 0 3px 10px #0006;
   cursor: pointer;
@@ -59,7 +59,7 @@ body:is([data-player-mobile="true"], [data-player-fullscreen="true"]) .lobby-pro
 .promotion-dialog__coin strong { font-size: 1.25rem; }
 .promotion-dialog__coin > span { color: var(--text-secondary); font-size: .75rem; }
 .promotion-dialog__condition { margin: 1rem 0 1.5rem; color: var(--text-secondary); font-size: .75rem; line-height: 1.6; }
-.promotion-dialog__action { width: 100%; min-height: 3rem; border-radius: .625rem; font-size: .9375rem; font-weight: 600; cursor: pointer; }
+.promotion-dialog__action { width: 100%; min-height: 3rem; border-radius: var(--ui-control-radius); font-size: .9375rem; font-weight: 600; cursor: pointer; }
 @media (width <= 599px) {
   .lobby-promotions { top: calc(var(--top-bar-height) + 1.5rem); }
   .promotion-dialog { padding: 1.25rem; }

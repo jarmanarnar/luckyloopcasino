@@ -8,17 +8,23 @@ import { mountOverlayComponents } from './ui-elements-overlays.js';
 import { mountExtraComponents } from './ui-elements-extras.js';
 import { initUiIcons } from './ui-icons.js';
 
-const families = [
-  ['lighting-title', 'תאורה ומשטחים', 'גלואו glow רקע background lights', mountLightingComponents],
-  ['buttons-title', 'כפתורים ופעולות', 'כפתור button actions', mountActions],
-  ['fields-title', 'שדות וטפסים', 'שדה אינפוט input fields form', mountFieldComponents],
-  ['tabs-title', 'טאבים ובחירה', 'טאב tabs segmented', mountTabs],
-  ['catalog-title', 'לובי, ניווט וקטלוג', 'navigation lobby catalog משחקים', mountCatalogComponents],
-  ['account-title', 'חשבון וארנק', 'account wallet חבר', mountAccountComponents],
-  ['overlays-title', 'חלונות ומשוב', 'פופאפים דיאלוג dialogs overlays drawer', mountOverlayComponents],
-  ['extras-title', 'משחק, מבצעים ופוטר', 'game player promotions footer', mountExtraComponents],
-  ['foundations-title', 'צבעים, מותג וטיפוגרפיה', 'עריכה יסודות foundations palette typography branding', mountFoundations],
-  ['icons-title', 'אייקונים', 'icons סמלים', mountIcons],
+const groups = [
+  ['רכיבי בסיס', [
+    ['buttons-title', 'כפתורים ופעולות', 'כפתור button actions', mountActions],
+    ['fields-title', 'שדות וטפסים', 'שדה אינפוט input fields form', mountFieldComponents],
+    ['tabs-title', 'טאבים ובחירה', 'טאב tabs segmented', mountTabs],
+  ]],
+  ['יסודות העיצוב', [
+    ['foundations-title', 'צבע, מותג וטיפוגרפיה', 'עריכה יסודות מותג foundations palette typography branding', mountFoundations],
+    ['lighting-title', 'תאורה ומשטחים', 'גלואו glow רקע background lights', mountLightingComponents],
+    ['icons-title', 'אייקונים', 'icons סמלים', mountIcons],
+  ]],
+  ['רכיבים מורכבים', [
+    ['catalog-title', 'לובי, ניווט וקטלוג', 'navigation lobby catalog משחקים', mountCatalogComponents],
+    ['account-title', 'חשבון וארנק', 'account wallet חבר', mountAccountComponents],
+    ['overlays-title', 'חלונות ומשוב', 'פופאפים דיאלוג dialogs overlays drawer', mountOverlayComponents],
+    ['extras-title', 'משחק, מבצעים ופוטר', 'game player promotions footer', mountExtraComponents],
+  ]],
 ];
 const search = document.getElementById('library-search');
 const links = document.getElementById('library-links');
@@ -26,24 +32,25 @@ const content = document.getElementById('library-content');
 const familyRoot = document.getElementById('library-families');
 const loading = document.getElementById('library-loading');
 const sections = new Map();
+const basics = new Set(groups[0][1].map(([id]) => id));
 const legacy = { 'close-title': 'buttons-title', 'context-title': 'account-title', 'lab-title': 'all' };
 
-function addLink(id, title) {
+const picker = document.createElement('select');
+picker.className = 'library-mobile-picker';
+picker.setAttribute('aria-label', 'בחירת משפחת רכיבים');
+links.before(picker);
+
+function addLink(id, title, group, options) {
   const link = document.createElement('a');
   link.href = '#' + id;
   link.dataset.section = id;
-  const label = document.createElement('span');
-  label.textContent = title;
-  const count = document.createElement('span');
-  count.className = 'library-count';
-  count.setAttribute('aria-hidden','true');
-  link.append(label, count);
-  links.append(link);
-  return count;
+  link.textContent = title;
+  group.append(link);
+  options.append(new Option(title, id));
 }
-const allCount = addLink('all', 'כל הרכיבים');
+addLink('all', 'כל הרכיבים', links, picker);
 
-function makeSection([id, title, keywords, mount]) {
+function makeSection([id, title, keywords, mount], group, options) {
   const element = document.createElement('section');
   element.className = 'library-section';
   element.setAttribute('aria-labelledby',id);
@@ -57,12 +64,25 @@ function makeSection([id, title, keywords, mount]) {
   bar.append(heading);
   element.append(bar,grid);
   familyRoot.append(element);
-  sections.set(id, { element, grid, mount, keywords: title + ' ' + keywords, cards: [], count: addLink(id,title) });
+  addLink(id, title, group, options);
+  sections.set(id, { element, grid, mount, keywords: title + ' ' + keywords, cards: [] });
 }
-families.forEach(makeSection);
+for (const [label, families] of groups) {
+  const group = document.createElement('div');
+  group.className = 'library-nav-group';
+  const heading = document.createElement('h2');
+  heading.textContent = label;
+  const options = document.createElement('optgroup');
+  options.label = label;
+  group.append(heading);
+  links.append(group);
+  picker.append(options);
+  for (const family of families) makeSection(family, group, options);
+}
 
 function currentFamily() {
   const hash = location.hash.slice(1);
+  if (!hash) return 'buttons-title';
   if (sections.has(hash)) return hash;
   if (legacy[hash]) return legacy[hash];
   return document.getElementById(hash)?.closest('.library-section')?.getAttribute('aria-labelledby') || 'all';
@@ -72,7 +92,6 @@ function searchWords(text) {
   return text.toLowerCase().normalize('NFKC').replace(/[-_־]/g,' ').replace(/\s+/g,' ').trim();
 }
 function indexSections() {
-  let total = 0;
   for (const section of sections.values()) {
     section.cards = [...section.grid.querySelectorAll(':scope > .component-example')].map(card => {
       const attributes = [...card.querySelectorAll('[aria-label],[placeholder],img[alt],input[type]')].map(el =>
@@ -80,17 +99,14 @@ function indexSections() {
       const text = searchWords([section.keywords,card.textContent,...attributes].join(' '));
       return { card, text };
     });
-    section.count.textContent = String(section.cards.length);
-    total += section.cards.length;
   }
-  allCount.textContent = String(total);
 }
 function updateView() {
   const terms = searchWords(search.value).split(' ').filter(Boolean);
   const active = terms.length ? 'all' : currentFamily();
   let visible = 0;
   for (const [id, section] of sections) {
-    const show = active === 'all' || id === active;
+    const show = active === 'all' || id === active || (basics.has(active) && basics.has(id));
     let matches = 0;
     for (const {card, text} of section.cards) {
       card.hidden = !terms.every(word => text.includes(word));
@@ -103,6 +119,7 @@ function updateView() {
     if (link.dataset.section === active) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
+  picker.value = active;
   document.getElementById('library-empty').hidden = !terms.length || !!visible;
   document.getElementById('library-results').textContent = terms.length ? 'רכיבים שנמצאו: ' + visible : '';
 }
@@ -110,13 +127,30 @@ function switchCategory(event) {
   const link = event.target.closest('a');
   if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
+  selectFamily(link.hash);
+}
+function selectFamily(hash) {
   search.value = '';
-  if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+  if (location.hash !== hash) history.pushState(null, '', hash);
   updateView();
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  scrollToLocation(hash);
 }
 links.addEventListener('click', switchCategory);
-window.addEventListener('hashchange', () => { search.value = ''; updateView(); });
+picker.addEventListener('change', () => selectFamily('#' + picker.value));
+function scrollToLocation(hash) {
+  const target = document.getElementById(hash.slice(1));
+  if (target?.closest('.component-example') || basics.has(target?.id)) {
+    target.scrollIntoView({ block: 'start' });
+  } else {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+}
+function showLocation() {
+  search.value = '';
+  updateView();
+  if (location.hash) scrollToLocation(location.hash);
+}
+window.addEventListener('hashchange', showLocation);
 search.addEventListener('input', updateView);
 
 async function start() {
@@ -128,7 +162,7 @@ async function start() {
   }
   initUiIcons();
   indexSections();
-  updateView();
+  showLocation();
   loading.hidden = true;
   content.setAttribute('aria-busy','false');
 }

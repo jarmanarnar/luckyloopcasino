@@ -21,7 +21,7 @@ html:has(#how-to-play-dialog[open]) { overflow: hidden; }
   width: var(--touch-target);
   height: var(--touch-target);
   border: 1px solid var(--border-default);
-  border-radius: .625rem;
+  border-radius: var(--ui-control-radius);
   background: var(--surface-inset), var(--surface-glow);
   box-shadow: inset 0 1px 0 var(--surface-subtle);
   color: var(--text-secondary);

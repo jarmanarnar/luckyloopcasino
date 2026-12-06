@@ -6,6 +6,19 @@ import { createUiIcon } from './ui-icons.js';
 let initialized = false;
 let menuController = null;
 
+export function createSiteMenuItem(icon, title) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'site-menu__item';
+  button.dataset.tooltip = title;
+  button.setAttribute('aria-label', title);
+  const label = document.createElement('span');
+  label.className = 'site-menu__label';
+  label.textContent = title;
+  button.append(createShelfIcon(icon), label);
+  return button;
+}
+
 export function initSiteMenu({ router, openHome, openGames, openCategory, openRecentGames, openFavorites, openProviders, openSearch, openStore, openFeature, openSpinWheel } = {}) {
   if (initialized) return menuController;
   const trigger = document.querySelector('#menu-toggle');
@@ -48,33 +61,20 @@ export function initSiteMenu({ router, openHome, openGames, openCategory, openRe
   const items = new Map();
   const featureItems = new Map();
 
-  function menuButton(icon, title) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'site-menu__item';
-    button.dataset.tooltip = title;
-    button.setAttribute('aria-label', title);
-    const label = document.createElement('span');
-    label.className = 'site-menu__label';
-    label.textContent = title;
-    button.append(createShelfIcon(icon), label);
-    return button;
-  }
-
   function featureButton(id, title) {
-    const button = menuButton(id, title);
+    const button = createSiteMenuItem(id, title);
     button.dataset.menuFeature = id;
     featureItems.set(id, button);
     return button;
   }
 
   function categoryButton(id, title) {
-    const button = menuButton(id, title);
+    const button = createSiteMenuItem(id, title);
     button.dataset.menuCategory = id;
     items.set(id, button);
     return button;
   }
-  const gamesButton = menuButton('categories', 'Top Categories');
+  const gamesButton = createSiteMenuItem('categories', 'Top Categories');
   gamesButton.id = 'menu-group-games';
   gamesButton.dataset.menuGroup = 'games';
   gamesButton.append(createUiIcon('down', 'site-menu__chevron'));
