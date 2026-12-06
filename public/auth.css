@@ -66,10 +66,10 @@ body[data-auth="guest"] #site-footer a[href="#/recent-games"],
 body[data-auth="guest"] #site-footer a[href="#/favorites"] { display: none !important; }
 body[data-auth-dialog="open"] { overflow: hidden; }
 
-.auth-dialog { box-sizing: border-box; position: fixed; max-width: calc(100vw - 2rem); width: 46rem; max-height: calc(100dvh - 2rem); padding: 0; margin: auto; border: 1px solid var(--border-default); border-radius: 1.25rem; color: var(--text-primary); background: var(--surface-glow); box-shadow: inset 0 1px 0 var(--surface-subtle), 0 1.5rem 4rem var(--shadow-color); overflow: auto; overscroll-behavior: contain; }
+.auth-dialog { box-sizing: border-box; position: fixed; max-width: calc(100vw - 2rem); width: 46rem; max-height: calc(100dvh - 2rem); aspect-ratio: 736 / 594; padding: 0; margin: auto; border: 1px solid var(--border-default); border-radius: 1.25rem; color: var(--text-primary); background: var(--surface-glow); box-shadow: inset 0 1px 0 var(--surface-subtle), 0 1.5rem 4rem var(--shadow-color); overflow: hidden; overscroll-behavior: contain; }
+.auth-dialog[open] { display: grid; grid-template-columns: min(45%, calc((100dvh - 2rem - 2px) * 760 / 1361)) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 .auth-dialog::backdrop { background: var(--overlay-backdrop); }
 /* Dialog typography follows the account panels without changing the guest header. */
-.auth-dialog .dialog-header > h2 { font-size: 1.25rem; font-weight: 600; }
 .auth-dialog .auth-button { font-size: .9375rem; font-weight: 500; }
 .auth-dialog .auth-social { font-size: .8125rem; font-weight: 500; }
 .auth-dialog .auth-divider { font-size: .875rem; font-weight: 400; }
@@ -79,12 +79,12 @@ body[data-auth-dialog="open"] { overflow: hidden; }
 @media (hover: hover) and (pointer: fine) {
   .auth-dialog :is(.auth-social, .auth-button--secondary):hover { background: var(--surface-control); }
 }
-.auth-layout { display: grid; grid-template-columns: 45% 55%; min-height: 35.5rem; }
-.auth-promo { position: relative; min-width: 0; margin: .25rem; overflow: hidden; border-radius: .95rem; background: var(--surface-page); }
-.auth-promo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.auth-dialog__header { position: sticky; z-index: 5; top: 0; }
-.auth-content { box-sizing: border-box; min-width: 0; padding: 2rem 2rem 1.5rem; }
-.auth-tabs { display: flex; border-bottom: 1px solid var(--border-default); margin-bottom: 1.5rem; }
+.auth-promo { grid-area: 1 / 1 / -1 / 2; min-width: 0; min-height: 0; }
+.auth-promo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.auth-controls { grid-column: 2; display: flex; align-items: center; gap: .75rem; padding: 1.5rem 2rem 0; }
+.auth-controls .auth-close { flex: none; }
+.auth-layout { grid-column: 2; min-width: 0; min-height: 0; padding: 1.5rem 2rem; overflow: auto; overscroll-behavior: contain; }
+.auth-tabs { display: flex; flex: 1; min-width: 0; border-bottom: 1px solid var(--border-default); }
 .auth-tabs > button { flex: 1; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: .875rem .25rem 1rem; background: transparent; color: var(--text-secondary); font: 400 1rem/1.4 var(--header-font-family); cursor: pointer; }
 .auth-tabs > button:focus-visible { background: var(--surface-subtle); color: var(--text-primary); }
 @media (hover: hover) and (pointer: fine) {
@@ -127,11 +127,11 @@ body[data-auth-dialog="open"] { overflow: hidden; }
   body[data-auth="guest"] .site-logo__image--mark { display: block; }
 }
 @media (max-width: 44.99rem) {
-  .auth-dialog { width: 25rem; border-radius: 1rem; }
-  .auth-layout { display: block; min-height: 0; }
+  .auth-dialog { width: 25rem; aspect-ratio: auto; border-radius: 1rem; }
+  .auth-dialog[open] { grid-template-columns: minmax(0, 1fr); }
   .auth-promo { display: none; }
-  .auth-content { padding: 1.75rem 1.5rem 1.5rem; }
-  .auth-tabs { margin-bottom: 1.25rem; }
+  .auth-controls { grid-column: 1; padding: 1.25rem 1.5rem 0; }
+  .auth-layout { grid-column: 1; padding: 1.25rem 1.5rem 1.5rem; }
 }
 @media (width <= 599px) {
   .guest-header-actions .auth-button { min-width: var(--touch-target); }
@@ -142,7 +142,6 @@ body[data-auth-dialog="open"] { overflow: hidden; }
   .guest-header-actions .auth-button { padding-inline: .4375rem; }
   body[data-auth="guest"] .header-context { gap: .25rem; }
   body[data-auth="guest"] .site-logo { width: 3rem; }
-  .auth-content { padding-inline: 1.125rem; }
   /* Keep the password hint clear of the eye control on the narrowest phones; entered text stays 16px. */
   .auth-input-wrap input::placeholder { font-size: .8125rem; }
 }

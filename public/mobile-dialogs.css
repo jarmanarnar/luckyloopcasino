@@ -123,8 +123,6 @@
     scroll-padding-block: 1rem;
   }
 
-  #auth-dialog > .auth-layout { display: block; padding: 0; }
-  #auth-dialog .auth-content { padding: 1rem var(--mobile-dialog-inset-right) var(--mobile-dialog-footer-space) var(--mobile-dialog-inset-left); }
   #profile-summary > .profile-summary__body { align-content: start; }
   #profile-summary > #profile-editor { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
   #profile-editor > .profile-editor__fields { display: grid; gap: 1.25rem; flex: 1 1 auto; min-height: 0; padding: 1rem var(--mobile-dialog-inset-right) 1.25rem var(--mobile-dialog-inset-left); overflow: auto; overscroll-behavior: contain; }
