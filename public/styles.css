@@ -177,6 +177,17 @@
       width: var(--page-content-width);
       margin: var(--hero-gap) auto 0;
     }
+    .page-section-title {
+      display: flex;
+      align-items: center;
+      gap: .625rem;
+    }
+    .page-section-title > .game-shelf__icon {
+      flex: none;
+      width: 1em;
+      height: 1em;
+      color: var(--primary-accent);
+    }
     .catalog-toolbar {
       box-sizing: border-box;
       position: sticky;

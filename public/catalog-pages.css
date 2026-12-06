@@ -9,14 +9,7 @@
   color: var(--text-primary);
 }
 
-.catalog-page-back {
-  width: 36px;
-  height: 36px;
-  border-radius: .5rem;
-}
-.catalog-page-back svg { width: 16px; height: 16px; }
-
-#catalog-page-title {
+.catalog-page-header .page-section-title {
   min-width: 0;
   margin: 0;
   color: var(--text-primary);

@@ -21,6 +21,8 @@ async function memberPage(initialRoute, storage = new Map(), { guest = false, lo
     constructor(tag = 'div') { this.tagName = tag; this.dataset = {}; this.children = []; this.listeners = new Map(); }
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = children; }
+    get textContent() { return this.children.map(child => typeof child === 'string' ? child : child.textContent).join(''); }
+    set textContent(text) { this.children = [text]; }
     addEventListener(type, listener) { this.listeners.set(type, listener); }
     setAttribute(key, value) { this[key] = value; }
     removeAttribute(key) { delete this[key]; }
@@ -55,7 +57,7 @@ async function memberPage(initialRoute, storage = new Map(), { guest = false, lo
     openNotifications: () => dialogOpens.push('notifications'),
     auth: { open: mode => authOpens.push(mode) },
     createMemberState, MEMBER_STORAGE_KEY,
-    createShelfIcon: () => new Node('svg'), formatRoute,
+    createShelfIcon: iconId => Object.assign(new Node('svg'), { iconId }), formatRoute,
     GAMES: [{ id: 'alpha', title: 'Alpha', providerId: 'studio', providerName: 'Studio' }],
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     CustomEvent: class { constructor(type) { this.type = type; } },
@@ -123,6 +125,7 @@ test('member pages render and remain navigable without a page Back control', asy
     page.router.navigate({ type: 'feature', pageId });
     assert.equal(page.nodes['feature-view'].hidden, false, pageId);
     assert.equal(page.nodes['feature-title'].textContent, FEATURE_PAGES[pageId].title);
+    assert.equal(page.nodes['feature-title'].children[0].iconId, pageId);
     page.router.navigate({ type: 'home' });
     assert.equal(page.navigations.at(-1).type, 'home', pageId);
     assert.equal(page.nodes['feature-view'].hidden, true);

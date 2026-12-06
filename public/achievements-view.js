@@ -26,7 +26,10 @@ export function renderAchievements(ctx, entries, collect) {
     const el = n('button', className, text); el.type = 'button'; el.addEventListener('click', action); return el;
   };
   const hero = n('section', 'achievements-hero'); hero.setAttribute('aria-label', 'Achievement overview');
-  const intro = n('div', 'achievements-hero__intro'), copy = n('div', 'achievements-hero__copy'); copy.append(n('h2', '', 'Your Achievements'));
+  const intro = n('div', 'achievements-hero__intro'), copy = n('div', 'achievements-hero__copy');
+  const title = n('h2', 'page-section-title');
+  title.append(ctx.icon('achievements'), n('span', '', 'Your Achievements'));
+  copy.append(title);
   const total = n('div', 'achievements-hero__total');
   total.append(ctx.icon('jackpot'), n('strong', '', `${completed.length}/${entries.length}`));
   total.setAttribute('aria-label', `${completed.length} of ${entries.length} achievements completed`); copy.append(total);

@@ -103,7 +103,6 @@ export function initCatalogView({ router, member, openSearch } = {}) {
   const count = document.querySelector('#catalog-count');
   const empty = document.querySelector('#catalog-empty');
   const header = document.querySelector('#catalog-page-header');
-  const back = document.querySelector('#catalog-page-back');
   const title = document.querySelector('#catalog-page-title');
   const controls = document.querySelector('#catalog-page-controls');
   const input = document.querySelector('#catalog-page-search-input');
@@ -120,7 +119,7 @@ export function initCatalogView({ router, member, openSearch } = {}) {
   const details = document.querySelector('#catalog-provider-details');
   const hero = document.querySelector('#hero-carousel');
   const toolbar = document.querySelector('.catalog-toolbar');
-  if (!router || ![root, shelves, categories, more, count, empty, header, back, title, controls, input,
+  if (!router || ![root, shelves, categories, more, count, empty, header, title, controls, input,
     providerSelect, gameTypeSelect, collectionSelect, sortSelect, sortNote, pagination, details, browser, searchClear, lobbySearchLink,
     filterPanel, hero, toolbar].every(Boolean)) return;
   const tracks = new Set(), scrollTargets = new WeakMap();
@@ -331,6 +330,7 @@ export function initCatalogView({ router, member, openSearch } = {}) {
     controls.hidden = home;
     lobbySearchLink.hidden = !home;
     title.textContent = model.title;
+    if (model.activeMenu) title.prepend(createShelfIcon(model.activeMenu));
     document.title = home ? 'COP COIN' : `${model.title} · COP COIN`;
     categories.dataset.activeMenu = home ? 'lobby' : model.activeMenu;
     categories.setAttribute('aria-label', 'Browse game categories');
@@ -430,10 +430,6 @@ export function initCatalogView({ router, member, openSearch } = {}) {
   const openProvider = id => router.navigate({ type: 'provider', providerId: id });
   const openStore = () => router.navigate({ type: 'store' });
   lobbySearchLink.addEventListener('click', () => openSearch({ returnFocusTo: lobbySearchLink }));
-  back.addEventListener('click', () => {
-    window.clearTimeout(inputTimer);
-    router.back({ type: 'home' });
-  });
   categories.addEventListener('click', event => {
     const button = event.target.closest('[data-category]');
     if (!button) return;

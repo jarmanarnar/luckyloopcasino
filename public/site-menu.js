@@ -68,8 +68,8 @@ export function initSiteMenu({ router, openHome, openGames, openCategory, openRe
     return button;
   }
 
-  function categoryButton(id, title, icon = id) {
-    const button = menuButton(icon, title);
+  function categoryButton(id, title) {
+    const button = menuButton(id, title);
     button.dataset.menuCategory = id;
     items.set(id, button);
     return button;
@@ -114,11 +114,11 @@ export function initSiteMenu({ router, openHome, openGames, openCategory, openRe
   const gamesNavigation = document.createElement('nav');
   gamesNavigation.className = 'site-menu__navigation site-menu__feature-group';
   gamesNavigation.setAttribute('aria-label', 'Games');
-  for (const [id, title, icon] of [
-    ['lobby', 'Lobby', 'lobby'],
-    ['recent-games', 'Recent Games', 'history'], ['favorites', 'Favorite Games', 'favorites'],
+  for (const [id, title] of [
+    ['lobby', 'Lobby'],
+    ['recent-games', 'Recent Games'], ['favorites', 'Favorite Games'],
   ]) {
-    gamesNavigation.append(categoryButton(id, title, icon));
+    gamesNavigation.append(categoryButton(id, title));
   }
   menuContent.append(gamesNavigation);
 

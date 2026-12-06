@@ -1,7 +1,7 @@
 import { createUiIcon } from './ui-icons.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const sharedIcons = { history: 'history', logout: 'logout', 'how-to-play': 'help', support: 'support', collections: 'cards', 'scratch-tap': 'cards', scratchcards: 'cards', 'video-poker': 'cards' };
+const sharedIcons = { 'recent-games': 'history', history: 'history', logout: 'logout', 'how-to-play': 'help', support: 'support', collections: 'cards', 'scratch-tap': 'cards', scratchcards: 'cards', 'video-poker': 'cards' };
 
 function shape(tag, attributes) {
   const node = document.createElementNS(SVG_NS, tag);

@@ -53,7 +53,7 @@ export async function mountActions(root) {
   authControls(social).append(row);
   const close = example(root, 'סגירת חלון וכפתורי אייקון');
   close.classList.add('library-flex');
-  close.append(specimen(template, '#auth-close'), specimen(template, '.dialog-close'), specimen(template, '#catalog-page-back'));
+  close.append(specimen(template, '#auth-close'), specimen(template, '.dialog-close'));
   const photo = example(root, 'פעולות תמונת פרופיל');
   photo.classList.add('library-flex');
   const remove = specimen(template, '#profile-photo-remove');

@@ -82,8 +82,13 @@ async function checkCatalogMenu(page, baseUrl, mobile = false) {
   await allGames.waitFor({ state: 'hidden' });
   assert.equal(new URL(page.url()).hash, '#/');
   await games.click();
+  const iconDrawing = locator => locator.evaluate(svg => svg.innerHTML);
+  const allGamesDrawing = await iconDrawing(allGames.locator('svg'));
   await allGames.click();
   await checkPage(page, '#/games', 'All Games');
+  const titleIcon = page.locator('#catalog-page-title > svg[aria-hidden="true"]');
+  assert.equal(await iconDrawing(titleIcon), allGamesDrawing);
+  assert.equal(await page.locator('#catalog-page-header button').count(), 0);
   if (mobile) await menu.waitFor({ state: 'hidden' });
   await selectFilter(page, gameType(page), 'Game type', 'Slots');
   await checkPage(page, '#/games?type=slots', 'All Games');
@@ -95,8 +100,10 @@ async function checkCatalogMenu(page, baseUrl, mobile = false) {
   if (mobile) await drawerTrigger.click();
   assert.equal(await slots.getAttribute('aria-current'), 'page');
   const christmas = menu.getByRole('button', { name: 'Christmas Special', exact: true });
+  const christmasDrawing = await iconDrawing(christmas.locator('svg'));
   await christmas.click();
   await checkPage(page, '#/collections/christmas-special', 'Christmas Special');
+  assert.equal(await iconDrawing(titleIcon), christmasDrawing);
   if (mobile) await menu.waitFor({ state: 'hidden' });
   else assert.equal(await christmas.getAttribute('aria-current'), 'page');
   await page.goBack();

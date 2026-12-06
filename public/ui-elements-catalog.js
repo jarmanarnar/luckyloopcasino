@@ -324,6 +324,12 @@ function appendSearchAndShelf(root, source, onSelectGame) {
 export async function mountCatalogComponents(root) {
   const source = await getAppTemplate();
   appendGuestHeader(root, source);
+  const headingPreview = example(root, 'כותרת עמוד קטגוריה');
+  const header = node('header', 'catalog-page-header');
+  const heading = node('h2', 'page-section-title');
+  heading.append(createShelfIcon('top-picks'), 'Top Picks');
+  header.append(heading);
+  headingPreview.append(header);
   const fragment = document.createDocumentFragment();
   const displayGame = appendGameDetails(fragment);
   appendSearchAndShelf(root, source, displayGame);

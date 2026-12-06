@@ -150,7 +150,7 @@ export function initFeatureView({ router, wallet, account, auth, openRedeem, ope
     header.className = page.showHeader ? 'feature-header' : 'feature-header visually-hidden';
     document.body.dataset.page = 'feature';
     document.querySelector('#catalog-categories').dataset.activeMenu = currentPage;
-    title.textContent = page.title;
+    title.replaceChildren(createShelfIcon(page.id), page.title);
     document.title = `${page.title} · COP COIN`;
     notice.textContent = '';
     if (currentPage === 'history' && meta.historyFilter === 'transaction') ctx.ui.historyFilter = 'transaction';
