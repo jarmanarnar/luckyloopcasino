@@ -62,7 +62,7 @@ function wheelFace(mini, id) {
   return svg;
 }
 
-function createDial(mini = false) {
+export function createDial(mini = false) {
   const dial = node('div', `spin-dial${mini ? ' spin-dial--mini' : ''}`);
   dial.setAttribute('aria-hidden', 'true');
   const frame = node('div', 'spin-dial__frame');

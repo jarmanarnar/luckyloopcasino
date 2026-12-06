@@ -106,7 +106,7 @@ body:has(#notifications-drawer[open]) #header-notifications {
   }
 }
 /* The luminous frame is clipped to the existing Rewards control. */
-#header-rewards {
+:is(#header-rewards, .header-rewards) {
   --rewards-radius: .75rem;
   --rewards-frame-width: 2px;
   --rewards-orbit-animation: rewards-border-turn 1s linear infinite;
@@ -133,7 +133,7 @@ body:has(#notifications-drawer[open]) #header-notifications {
   opacity: .9;
   pointer-events: none;
 }
-#header-rewards::before {
+:is(#header-rewards, .header-rewards)::before {
   content: '';
   position: absolute;
   z-index: 1;
@@ -142,7 +142,7 @@ body:has(#notifications-drawer[open]) #header-notifications {
   background: color-mix(in srgb, var(--surface-page) 90%, transparent);
   pointer-events: none;
 }
-#header-rewards::after {
+:is(#header-rewards, .header-rewards)::after {
   content: '';
   position: absolute;
   z-index: 3;
@@ -156,18 +156,18 @@ body:has(#notifications-drawer[open]) #header-notifications {
   transition: transform var(--rewards-shine-duration) ease-in;
   pointer-events: none;
 }
-#header-rewards:is(:focus-visible, :active)::after,
-body:has(#rewards-popover:popover-open) #header-rewards::after { transform: translateX(280%) skewX(-12deg); }
-#header-rewards:is(:focus-visible, :active) .header-rewards__light,
+:is(#header-rewards, .header-rewards):is(:focus-visible, :active)::after,
+body:has(#rewards-popover:popover-open) :is(#header-rewards, .header-rewards)::after { transform: translateX(280%) skewX(-12deg); }
+:is(#header-rewards, .header-rewards):is(:focus-visible, :active) .header-rewards__light,
 body:has(#rewards-popover:popover-open) .header-rewards__light { animation: var(--rewards-orbit-animation); }
 @media (hover: hover) and (pointer: fine) {
-  #header-rewards:hover::after { transform: translateX(280%) skewX(-12deg); }
-  #header-rewards:hover .header-rewards__light { animation: var(--rewards-orbit-animation); }
+  :is(#header-rewards, .header-rewards):hover::after { transform: translateX(280%) skewX(-12deg); }
+  :is(#header-rewards, .header-rewards):hover .header-rewards__light { animation: var(--rewards-orbit-animation); }
 }
 @keyframes rewards-border-turn { to { transform: rotate(360deg); } }
-body[data-reduce-motion="true"] #header-rewards { --rewards-orbit-animation: none; --rewards-shine-duration: 0s; }
+body[data-reduce-motion="true"] :is(#header-rewards, .header-rewards) { --rewards-orbit-animation: none; --rewards-shine-duration: 0s; }
 @media (prefers-reduced-motion: reduce) {
-  #header-rewards { --rewards-orbit-animation: none; --rewards-shine-duration: 0s; }
+  :is(#header-rewards, .header-rewards) { --rewards-orbit-animation: none; --rewards-shine-duration: 0s; }
 }
 .header-member-action.header-profile {
   padding: 3px;

@@ -4,9 +4,10 @@ import { ACHIEVEMENTS, formatAchievementRewards } from './achievement-catalog.js
 import { sortAchievements } from './achievement-order.js';
 import { initPopoverMotion } from './popover-motion.js';
 
-export function initRewardsPopover({ router, account, openAchievement, openRegistration }) {
-  const trigger = document.querySelector('#header-rewards');
-  const panel = document.querySelector('#rewards-popover');
+export function initRewardsPopover({
+  router, account, openAchievement, openRegistration,
+  trigger = document.querySelector('#header-rewards'), panel = document.querySelector('#rewards-popover'),
+}) {
   if (!trigger || !panel) return;
   const badge = document.createElement('span');
   badge.className = 'rewards-count header-rewards__count';
@@ -15,7 +16,7 @@ export function initRewardsPopover({ router, account, openAchievement, openRegis
   const titleBadge = document.createElement('span');
   titleBadge.className = 'rewards-count';
   titleBadge.setAttribute('aria-hidden', 'true');
-  panel.querySelector('#rewards-popover-title')?.append(titleBadge);
+  panel.querySelector('h2')?.append(titleBadge);
   function updateCount() {
     const signed = account.isSignedIn();
     const ready = signed ? getAchievements(account.getMemberState()).filter(task => task.ready) : [];
@@ -35,7 +36,7 @@ export function initRewardsPopover({ router, account, openAchievement, openRegis
     return;
   }
 
-  const missions = panel.querySelector('#rewards-missions');
+  const missions = panel.querySelector('ul');
   const empty = document.createElement('p');
   empty.className = 'rewards-popover__empty';
   empty.textContent = 'No rewards ready to claim.';

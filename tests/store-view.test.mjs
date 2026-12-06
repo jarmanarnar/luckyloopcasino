@@ -7,7 +7,7 @@ import * as packages from '../public/store-packages.js';
 
 const source = (await readFile(new URL('../public/store-view.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '')
-  .replace('export function initStoreView', 'function initStoreView');
+  .replace(/^export function /gm, 'function ');
 
 function storePage({ signedIn = true, route = { type: 'provider', providerId: 'netent' } } = {}) {
   const navigation = [], pending = [], subscribers = [];

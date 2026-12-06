@@ -46,7 +46,6 @@ html:has(.global-search[open]) { overflow: hidden; }
   padding-block: clamp(.75rem, 2.5vw, 2rem) 1rem;
   background: var(--surface-page);
 }
-.global-search .catalog-page-search:focus-within { border-color: var(--surface-active); }
 .global-search__heading {
   display: flex;
   align-items: baseline;

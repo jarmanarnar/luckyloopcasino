@@ -16,7 +16,7 @@ function coin(code, size = 32) {
   img.setAttribute('aria-hidden', 'true');
   return img;
 }
-function renderPackages(list, headingTag) {
+export function renderPackages(list, headingTag) {
   if (list.firstElementChild) return;
   for (const packageInfo of STORE_PACKAGES) {
     const card = node('li', 'store-package');

@@ -128,7 +128,7 @@ export function initGameDetails({ router, member } = {}) {
     identity.append(node('span', 'game-details-name', game.title), provider);
     summary.append(identity, disclosure);
     const body = node('div', 'game-details-body');
-    const tabs = node('div', 'game-details-tabs');
+    const tabs = node('div', 'ui-tabs game-details-tabs');
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', 'Game details');
     const panels = [createInformation(game, formatName), node('div', 'game-details-description')];
@@ -136,7 +136,7 @@ export function initGameDetails({ router, member } = {}) {
       node('p', '', `${game.title} is a ${descriptionType} game by ${game.providerName}.`),
       node('p', '', "Play the provider's demo from this page. The demo has its own balance and does not use your Gold Coins or Super Coins balance."));
     const buttons = ['Information', 'Description'].map((label, index) => {
-      const button = node('button', 'game-details-tab', label);
+      const button = node('button', '', label);
       button.type = 'button';
       button.id = `game-details-tab-${index}`;
       button.setAttribute('role', 'tab');

@@ -22,6 +22,7 @@ const paths = {
   check: 'm20.1 5.1-11 11-5.2-5.2-1.8 1.8 7 7 12.8-12.8-1.8-1.8Z',
 };
 const SVG_NS = 'http://www.w3.org/2000/svg';
+export const uiIconNames = Object.freeze(Object.keys(paths));
 
 function paintIcon(svg, name) {
   if (!Object.hasOwn(paths, name)) throw new Error(`Unknown UI icon: ${name}`);

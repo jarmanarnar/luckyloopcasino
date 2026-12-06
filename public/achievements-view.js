@@ -62,7 +62,7 @@ export function renderAchievements(ctx, entries, collect) {
   }
   if (!completed.length) medals.append(n('p', 'feature-muted', 'Your completed achievements will appear here.'));
   showcase.append(heading, medals); hero.append(intro, showcase);
-  const toolbar = n('div', 'achievements-toolbar'), filters = n('div', 'achievement-filters');
+  const toolbar = n('div', 'achievements-toolbar'), filters = n('div', 'ui-tabs');
   filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', 'Filter achievements');
   for (const [value, label] of [['in-progress', 'In progress'], ['completed', 'Completed'], ['all', 'All']]) {
     const tab = button(label, 'achievement-filter', () => {

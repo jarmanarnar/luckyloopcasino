@@ -14,13 +14,12 @@ button, select, input, .editor-header a {
   background: var(--secondary-button-surface);
 }
 button, select { cursor: pointer; }
-button:hover:enabled, .editor-header a:hover { background: var(--secondary-button-hover); }
+button:where(:hover:enabled), .editor-header a:hover { background: var(--secondary-button-hover); }
 button:disabled { opacity: .35; cursor: default; }
 :is(button, select, input, a, summary):focus-visible { outline: 2px solid var(--redeem-accent); outline-offset: 2px; }
 .editor-header, .section-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .editor-header a { flex: none; text-decoration: none; }
-#views { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.75rem 0; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border-default); }
-#views [aria-pressed="true"] { background: var(--primary-accent); color: var(--on-accent); }
+#views { margin: 1.75rem 0; }
 .scope, .form-row label, .query { display: grid; gap: .35rem; color: var(--text-secondary); font-size: .8125rem; }
 input, select { width: 100%; min-width: 0; color: var(--text-primary); font-size: .9375rem; }
 .scope { max-width: 24rem; margin: 1rem 0 .5rem; }

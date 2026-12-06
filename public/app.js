@@ -70,7 +70,6 @@ export async function initApplication() {
   initGameDetails({ router, member: features.member });
   initSiteFooter({ router, openHowToPlay: help.openHowToPlay, openStore: store.openStore });
   const menu = initSiteMenu({ router, ...catalog, ...features, ...wheel, openSearch, openStore: store.openStore });
-  document.querySelector('#guest-search').addEventListener('click', event => openSearch({ returnFocusTo: event.currentTarget }));
   initMobileNav({ ...catalog, ...features, ...menu, openStore: store.openStore });
   const hero = initHeroCarousel({ account, ...catalog, ...wheel, openFeature: features.openFeature, openStore: store.openStore });
   initLobbyPromotions({ router, account });

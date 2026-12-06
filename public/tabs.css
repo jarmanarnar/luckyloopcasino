@@ -1,0 +1,61 @@
+.ui-tabs {
+  box-sizing: border-box;
+  display: flex;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  gap: .25rem;
+  padding: .25rem;
+  overflow-x: auto;
+  border: 1px solid var(--border-default);
+  border-radius: .625rem;
+  background: var(--surface-page);
+}
+
+.ui-tabs > button {
+  box-sizing: border-box;
+  flex: none;
+  min-height: 2.75rem;
+  padding: .625rem 1rem;
+  border: 0;
+  border-radius: .375rem;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 400 .9375rem/1.4 var(--app-font-family);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ui-tabs--stretch { width: 100%; }
+.ui-tabs--stretch > button { flex: 1 1 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-tabs > button:where(:enabled):hover {
+    background: var(--surface-control);
+    color: var(--text-primary);
+  }
+}
+
+.ui-tabs > button:is([aria-selected="true"], [aria-pressed="true"]) {
+  background: linear-gradient(110deg, color-mix(in srgb, var(--primary-accent) 65%, var(--surface-page)), var(--primary-accent));
+  color: var(--on-accent);
+  box-shadow: inset 0 1px 1px var(--button-inner-highlight);
+}
+
+.ui-tabs > button:enabled:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.ui-tabs > button:disabled { opacity: .55; cursor: default; }
+
+@media (width < 45rem) {
+  .ui-tabs > button { padding-inline: .875rem; font-size: .875rem; }
+}
+
+@media (forced-colors: active) {
+  .ui-tabs > button:is([aria-selected="true"], [aria-pressed="true"]) {
+    border: 1px solid Highlight;
+    text-decoration: underline;
+  }
+}

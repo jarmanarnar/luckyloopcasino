@@ -91,7 +91,7 @@
   .achievement-claim,
   .ui-button--primary
 ):is(:active, [data-state="pressed"]):not(:disabled):not([aria-disabled="true"]) {
-  transform: scale(.98);
+  transform: translateY(var(--primary-button-press-offset, 0px)) scale(.98);
   box-shadow: var(--primary-button-pressed-shadow);
 }
 

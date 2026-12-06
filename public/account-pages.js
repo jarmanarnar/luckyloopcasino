@@ -34,7 +34,7 @@ function empty(ctx, title, text, link) {
 
 function activity(ctx) {
   const root = ctx.node('div', 'feature-stack activity-history');
-  const filters = ctx.node('div', 'feature-tabs');
+  const filters = ctx.node('div', 'ui-tabs');
   filters.setAttribute('role', 'group');
   filters.setAttribute('aria-label', 'Filter history');
   const panel = ctx.node('div', 'feature-stack');
@@ -84,7 +84,7 @@ function activity(ctx) {
     panel.append(list);
   };
   for (const [type, label] of labels) {
-    const filter = button(ctx, label, () => { selected = type; if (ctx.ui) ctx.ui.historyFilter = type; render(); }, 'feature-tab');
+    const filter = button(ctx, label, () => { selected = type; if (ctx.ui) ctx.ui.historyFilter = type; render(); }, '');
     filter.dataset.type = type;
     filters.append(filter);
   }

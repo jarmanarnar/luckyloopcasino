@@ -28,19 +28,16 @@ test('registration reflows its bonus and floats the close control independently 
   const tabs = dialog.getByRole('tablist');
   const close = dialog.getByRole('button', { name: 'Close login and registration' });
   const panel = dialog.getByRole('tabpanel');
-  for (const copy of ['COP COIN', '150K GC', '+ 1 SC', /for free/i]) {
+  for (const copy of ['COP COIN', /welcome bonus/i, '150K GC', '+ 1 SC', /for free/i]) {
     await promo.getByText(copy, { exact: true }).waitFor();
   }
-  const foreground = promo.locator('img');
-  await foreground.waitFor();
-  await page.waitForFunction(() => document.querySelector('.auth-promo img')?.naturalWidth > 0);
-  await foreground.evaluate(image => image.decode());
 
   const shell = await dialog.boundingBox();
   assert.ok(Math.abs(shell.width - 390) <= 1 && Math.abs(shell.height - 844) <= 1, 'Mobile dialog fills the viewport');
   const banner = await promo.boundingBox();
   const mobileClose = await close.boundingBox();
   const mobileTabs = await tabs.boundingBox();
+  assert.ok(Math.abs(banner.width - shell.width) <= 2, 'Promo spans the mobile dialog');
   assert.ok(Math.abs(banner.y - shell.y) <= 1, 'Artwork starts at the top of the mobile dialog');
   assert.ok(mobileClose.x > banner.x + banner.width * .75 && mobileClose.y >= banner.y - 1 &&
     mobileClose.y + mobileClose.height / 2 < banner.y + banner.height / 3, 'Close overlays the upper right of the artwork');

@@ -3,57 +3,11 @@
   isolation: isolate;
   container: auth-promo / size;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 0% 48%, #32171c 0%, transparent 54%),
-    radial-gradient(ellipse at 100% 44%, #102039 0%, transparent 58%),
-    #090910;
   color: #fff8ef;
   font-family: "Poppins", Arial, sans-serif;
   font-weight: 800;
   text-align: center;
   text-transform: uppercase;
-}
-
-.auth-promo__scene {
-  position: absolute;
-  bottom: 30.5%;
-  left: 50%;
-  height: min(51.5cqh, calc(100cqw * 940 / 783));
-  aspect-ratio: 783 / 940;
-  transform: translateX(-50%);
-  isolation: isolate;
-}
-
-/* Anchor the bench to the seated figure as they scale and move together. */
-.auth-promo__scene::before {
-  content: "";
-  position: absolute;
-  z-index: -2;
-  top: -6%;
-  left: 50%;
-  height: 120%;
-  aspect-ratio: 3 / 2;
-  transform: translateX(-50%);
-  background: url("assets/auth/patrol-cabin.webp") center / cover no-repeat;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 88%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 88%, transparent);
-}
-
-.auth-promo__scene::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 -3%;
-  background:
-    radial-gradient(ellipse 31% 4% at 47% 74%, #08060bde, transparent),
-    radial-gradient(ellipse 14% 1.6% at 10% 96%, #030407d9, transparent),
-    radial-gradient(ellipse 16% 1.8% at 86% 96%, #030407d9, transparent);
-}
-
-.auth-promo__officer {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 .auth-promo__masthead,
@@ -129,22 +83,7 @@
 .auth-promo__subtitle { margin-top: .27em; font-size: min(4.5cqw, 3.5cqh); }
 .auth-promo__free { margin-top: .28em; font-size: min(6.4cqw, 4.2cqh); }
 
-/* The same pieces form a left-hand offer and a right-hand portrait in a wide banner. */
 @container auth-promo (min-aspect-ratio: 1 / 1) {
-  .auth-promo__scene {
-    top: 3.5%;
-    bottom: auto;
-    left: 76.125%;
-    height: min(163cqh, calc(56.75cqw * 940 / 783));
-  }
-  .auth-promo__scene::before {
-    left: auto;
-    right: -8%;
-    transform: none;
-    background-image:
-      linear-gradient(90deg, #0c0b14 0%, #0c0b14e8 22%, transparent 64%),
-      url("assets/auth/patrol-cabin.webp");
-  }
   .auth-promo__masthead,
   .auth-promo__offer {
     left: max(3.5%, env(safe-area-inset-left, 0px));

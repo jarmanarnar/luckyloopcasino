@@ -1,0 +1,59 @@
+:root {
+  --light-red-strength: 1;
+  --light-blue-strength: 1;
+  --light-surface-base: #111218;
+}
+
+.ui-light-surface,
+.auth-dialog {
+  --light-surface-background:
+    radial-gradient(ellipse 80% 69% at 1% -8%,
+      rgb(220 65 76 / calc(.37 * var(--light-red-strength))),
+      rgb(197 53 69 / calc(.25 * var(--light-red-strength))) 32%,
+      rgb(174 43 63 / calc(.07 * var(--light-red-strength))) 70%, transparent),
+    radial-gradient(ellipse 76% 67% at 105% 102%,
+      rgb(66 132 233 / calc(.40 * var(--light-blue-strength))),
+      rgb(55 117 220 / calc(.27 * var(--light-blue-strength))) 32%,
+      rgb(44 94 183 / calc(.08 * var(--light-blue-strength))) 70%, transparent),
+    var(--light-surface-base);
+}
+
+.ui-light-surface { background: var(--light-surface-background); }
+
+.light-editor {
+  display: grid;
+  gap: 1.25rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.light-editor__sample {
+  min-height: clamp(7rem, 14vw, 12rem);
+  border: 1px solid var(--border-default);
+  border-radius: 1rem;
+}
+
+.light-editor__ranges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+
+.light-editor__range { display: grid; gap: .35rem; min-width: 0; }
+.light-editor__range > span { display: flex; justify-content: space-between; gap: .75rem; }
+.light-editor__range output { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.light-editor__range input { width: 100%; margin: 0; }
+.light-editor__range input[data-light="red"] { accent-color: #e38790; }
+.light-editor__range input[data-light="blue"] { accent-color: #89b4fa; }
+.light-editor__presets { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.light-editor__presets .ui-tabs { flex-wrap: wrap; }
+
+.surface-samples {
+  display: grid;
+  width: 100%;
+  gap: .75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+}
+.surface-samples figure { margin: 0; min-width: 0; }
+.surface-samples figcaption { margin-block-start: .5rem; color: var(--text-secondary); font-size: .8125rem; }
+.surface-samples__swatch { height: 5rem; border: 1px solid var(--border-default); border-radius: .625rem; }

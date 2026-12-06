@@ -10,7 +10,7 @@ import { CURRENCIES, formatBalance } from '../public/wallet-state.js';
 import { initWalletMenu } from '../public/wallet-menu.js';
 
 const source = (await readFile(new URL('../public/spin-wheel.js', import.meta.url), 'utf8'))
-  .replace(/^import .*;\r?\n/gm, '').replace('export function initSpinWheel', 'function initSpinWheel');
+  .replace(/^import .*;\r?\n/gm, '').replace(/^export (?=function )/gm, '');
 
 function wheelPage({ days = 0, pauseSpin, failSpin = false, now = Date.now(), wallet,
   reducedMotion = true, hideBalance = false, prizeIndex = 1, signedIn = true, openHowToPlay } = {}) {

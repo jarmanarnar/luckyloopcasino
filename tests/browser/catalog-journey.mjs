@@ -307,6 +307,7 @@ export async function checkCatalogJourney(page, baseUrl) {
 
 export async function checkMobileCatalogJourney(page, baseUrl) {
   await page.goto(new URL('#/', baseUrl).href);
+  assert.equal(await page.locator('.top-bar').getByRole('button', { name: /search/i, includeHidden: true }).count(), 0);
   const open = browse(page).getByRole('button', { name: 'Search games' });
   await open.click();
   const dialog = await checkFullScreenSearch(page);
@@ -320,7 +321,8 @@ export async function checkMobileCatalogJourney(page, baseUrl) {
   await shelf.getByRole('button', { name: /^View all / }).click();
   await checkPage(page, '#/scratchcards', 'Scratchcards');
   assert.equal(await gameType(page).count(), 0);
-  await page.locator('#guest-search').click();
+  await page.goBack();
+  await open.click();
   await checkFullScreenSearch(page);
   await dialog.getByRole('searchbox').fill('Nunchucks');
   await dialog.getByRole('button', { name: 'View Nunchucks by NetEnt', exact: true }).waitFor();
@@ -332,7 +334,8 @@ export async function checkMobileCatalogJourney(page, baseUrl) {
   assert.equal(await dialog.getByRole('list').getByRole('button').count(), 1);
   assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), 'All filters fit inside the mobile dialog');
   await page.goBack();
-  await checkPage(page, '#/scratchcards', 'Scratchcards');
+  await page.waitForURL(url => url.hash === '#/');
+  await open.waitFor();
   await dialog.waitFor({ state: 'hidden' });
 
   // The mobile sidebar is available to signed-in players.
