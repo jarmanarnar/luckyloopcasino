@@ -284,7 +284,7 @@ function menuPage({ desktop = false, routeFromGame = false, hash = '#/', storage
     setTimeout(action, delay) { timers.set(++timerId, { action, delay }); return timerId; },
     clearTimeout(id) { timers.delete(id); },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
-    createShelfIcon: () => new Node(),
+    createShelfIcon: id => Object.assign(new Node('svg'), { iconId: id }),
     createUiIcon: () => new Node('svg'),
     window: {
       innerWidth: 1280, innerHeight: 900,
@@ -359,7 +359,7 @@ test('menu opens once, focuses BUY, and keeps Providers visible', () => {
   assert.equal(page.nodes['menu-toggle'].listeners.get('click').length, 1);
   assert.ok(page.item('lobby'));
   assert.equal(page.item('search'), undefined, 'the Search shortcut is an action');
-  assert.equal(page.group('games').getAttribute('aria-label'), 'Games');
+  assert.equal(page.group('games').getAttribute('aria-label'), 'Top Categories');
   assert.equal(page.item('games').getAttribute('aria-label'), 'All games');
   assert.equal(page.item('all'), undefined, 'one entry opens the full Games catalog');
   for (const id of ['popular', 'new-releases']) {
@@ -367,8 +367,10 @@ test('menu opens once, focuses BUY, and keeps Providers visible', () => {
   }
   const providers = page.item('providers');
   assert.equal(page.feature('achievements').parentElement.nextSibling, providers.parentElement);
-  assert.deepEqual(providers.parentElement.children.filter(node => node.tagName === 'BUTTON'),
-    [page.group('games'), providers]);
+  assert.deepEqual(providers.parentElement.children, [providers, page.feature('support')]);
+  const categories = page.group('games').parentElement;
+  assert.equal(providers.parentElement.nextSibling, categories);
+  assert.equal(categories.nextSibling, null);
   assert.equal(providers.getClientRects().length, 1);
 });
 
@@ -484,6 +486,8 @@ test('the Games menu keeps published collections between All games and game type
   const labels = () => group.nextSibling.children.map(node => node.getAttribute('aria-label'));
   const families = GAME_FAMILIES.map(family => family.title);
   assert.deepEqual(labels(), ['All games', 'Top Picks', 'Christmas Special', 'New Arrivals', ...families]);
+  assert.equal(group.children[0].iconId, 'categories');
+  assert.equal(page.item('games').children[0].iconId, 'games');
   assert.equal(page.item('popular'), undefined);
   page.setCollections([
     { id: 'new-arrivals', title: 'New Arrivals' },
@@ -491,6 +495,9 @@ test('the Games menu keeps published collections between All games and game type
   ]);
   assert.equal(group.getAttribute('aria-expanded'), 'true');
   assert.deepEqual(labels(), ['All games', 'New Arrivals', 'Weekend selection', ...families]);
+  for (const button of group.nextSibling.children) {
+    assert.equal(button.children[0].iconId, button.dataset.menuCategory);
+  }
   assert.equal(page.item('top-picks'), undefined);
   page.item(customId).focus();
   page.setCollections([{ id: customId, title: 'Weekend picks' }]);
@@ -750,8 +757,7 @@ test('Providers navigation runs only after the drawer closes', () => {
 
 test('member destinations navigate after the mobile drawer closes', () => {
   const page = menuPage();
-  for (const id of ['achievements',
-    'support', 'settings']) {
+  for (const id of ['achievements', 'support']) {
     assert.ok(page.feature(id), `${id} has a dedicated sidebar entry`);
     assert.equal(page.feature(id).dataset.tooltip, page.feature(id).getAttribute('aria-label'));
   }
@@ -812,7 +818,8 @@ test('desktop and mobile leave coin help out of the sidebar', () => {
   for (const desktop of [true, false]) {
     const page = menuPage({ desktop });
     assert.equal(page.feature('how-to-play'), undefined);
-    assert.equal(page.feature('settings').nextSibling, null);
+    assert.equal(page.feature('settings'), undefined);
+    assert.equal(page.item('providers').nextSibling, page.feature('support'));
   }
 });
 
@@ -1015,12 +1022,12 @@ test('reduced motion from either preference completes the sidebar handoff immedi
 test('focus leaves outgoing inert controls immediately and is not stolen at transition completion', () => {
   const page = menuPage({ desktop: true });
   page.nodes['mobile-nav-menu'].visible = true;
-  page.feature('settings').focus();
-  assert.equal(page.document.activeElement, page.feature('settings'));
+  page.feature('support').focus();
+  assert.equal(page.document.activeElement, page.feature('support'));
   page.resize(false, { settle: false });
   assert.equal(page.nodes['site-sidebar'].inert, true);
   assert.equal(page.document.activeElement, page.nodes['mobile-nav-menu']);
-  page.feature('settings').focus();
+  page.feature('support').focus();
   assert.equal(page.document.activeElement, page.nodes['mobile-nav-menu'], 'outgoing controls cannot regain focus');
   page.finishExit();
   assert.equal(page.document.activeElement, page.nodes['mobile-nav-menu']);

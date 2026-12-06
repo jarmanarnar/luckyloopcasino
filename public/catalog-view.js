@@ -137,7 +137,7 @@ export function initCatalogView({ router, member, openSearch } = {}) {
   const filterMenus = [gameTypeSelect, collectionSelect, providerSelect, sortSelect].map(select =>
     enhanceCatalogSelect(select));
   function renderLobbyCategories(sections) {
-    const links = [{ id: 'games', title: 'Games' }, ...sections.filter(section => section.id !== 'providers')];
+    const links = [{ id: 'games', title: 'All Games' }, ...sections.filter(section => section.id !== 'providers')];
     categories.replaceChildren(...links.map(section => {
       const button = node('button', 'catalog-category');
       button.type = 'button';

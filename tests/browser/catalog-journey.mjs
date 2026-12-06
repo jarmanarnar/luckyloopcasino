@@ -58,19 +58,20 @@ async function checkCatalogMenu(page, baseUrl, mobile = false) {
   const menu = page.locator(mobile ? '#site-menu' : '#site-sidebar');
   const drawerTrigger = page.locator('#mobile-nav-menu');
   if (mobile) await drawerTrigger.click();
-  const games = menu.getByRole('button', { name: 'Games', exact: true });
+  const games = menu.getByRole('button', { name: 'Top Categories', exact: true });
   const allGames = menu.locator('[data-menu-category="games"]');
   const slots = menu.locator('[data-menu-category="slots"]');
   await games.waitFor();
-  const order = await menu.locator('[data-menu-group], [data-menu-category="providers"]')
-    .evaluateAll(buttons => buttons.map(button => button.dataset.menuGroup || button.dataset.menuCategory));
-  assert.deepEqual(order, ['games', 'providers']);
+  const order = await menu.locator('[data-menu-feature="support"], [data-menu-category="providers"], [data-menu-group]')
+    .evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
+  assert.deepEqual(order, ['Providers', 'Live Support', 'Top Categories']);
+  assert.equal(await games.evaluate(button => getComputedStyle(button.parentElement).borderTopStyle), 'solid');
   if (!mobile) assert.equal(await menu.getAttribute('data-expanded'), 'false');
   // The member drawer may remember the group used for the preceding Scratchcards visit.
   if (mobile && await games.getAttribute('aria-expanded') === 'true') await games.click();
   await games.click();
   await allGames.waitFor();
-  const destinations = menu.getByRole('group', { name: 'Games', exact: true }).getByRole('button');
+  const destinations = menu.getByRole('group', { name: 'Top Categories', exact: true }).getByRole('button');
   assert.deepEqual(await destinations.allTextContents(), [
     'All games', 'Top Picks', 'Christmas Special', 'New Arrivals', ...GAME_FAMILIES.map(family => family.title),
   ]);
@@ -82,10 +83,10 @@ async function checkCatalogMenu(page, baseUrl, mobile = false) {
   assert.equal(new URL(page.url()).hash, '#/');
   await games.click();
   await allGames.click();
-  await checkPage(page, '#/games', 'Games');
+  await checkPage(page, '#/games', 'All Games');
   if (mobile) await menu.waitFor({ state: 'hidden' });
   await selectFilter(page, gameType(page), 'Game type', 'Slots');
-  await checkPage(page, '#/games?type=slots', 'Games');
+  await checkPage(page, '#/games?type=slots', 'All Games');
   if (mobile) await drawerTrigger.click();
   assert.equal(await allGames.getAttribute('aria-current'), 'page');
   assert.equal(await slots.getAttribute('aria-current'), null);
@@ -109,8 +110,8 @@ async function checkCatalogMenu(page, baseUrl, mobile = false) {
 async function checkAllGamesFilters(page, baseUrl) {
   const menu = page.locator('#site-sidebar');
   await page.goto(new URL('#/', baseUrl).href);
-  await browse(page).getByRole('button', { name: 'Games', exact: true }).click();
-  await checkPage(page, '#/games', 'Games');
+  await browse(page).getByRole('button', { name: 'All Games', exact: true }).click();
+  await checkPage(page, '#/games', 'All Games');
   assert.equal(await gameType(page).innerText(), 'All game types');
   assert.equal(await sort(page).innerText(), 'Recommended');
   const orderings = await filterOptions(page, sort(page), 'Sort games');
@@ -119,10 +120,10 @@ async function checkAllGamesFilters(page, baseUrl) {
   const activeMenu = menu.locator('[aria-current="page"]');
   const activeBeforeFiltering = await activeMenu.allTextContents();
   await selectFilter(page, gameType(page), 'Game type', 'Slots');
-  await checkPage(page, '#/games?type=slots', 'Games');
+  await checkPage(page, '#/games?type=slots', 'All Games');
   assert.deepEqual(await activeMenu.allTextContents(), activeBeforeFiltering);
   await selectFilter(page, gameType(page), 'Game type', 'Table Games');
-  await checkPage(page, '#/games?type=table', 'Games');
+  await checkPage(page, '#/games?type=table', 'All Games');
   assert.deepEqual(await activeMenu.allTextContents(), activeBeforeFiltering);
   assert.equal(await menu.getByRole('button', { name: 'Search games' }).getAttribute('aria-current'), null);
   await selectFilter(page, gameType(page), 'Game type', 'Slots');
@@ -136,7 +137,7 @@ async function checkAllGamesFilters(page, baseUrl) {
       && filters.get('type') === 'slots' && filters.get('provider') === 'relax';
   });
   const filteredUrl = page.url();
-  const grid = results(page, 'Games');
+  const grid = results(page, 'All Games');
   const matches = grid.getByRole('button', { name: /^View .+ by Relax Gaming$/ });
   await matches.first().waitFor();
   assert.equal(await matches.count(), await grid.getByRole('button').count());
@@ -149,7 +150,7 @@ async function checkAllGamesFilters(page, baseUrl) {
   await page.waitForURL(filteredUrl);
   await grid.getByRole('button', { name: label, exact: true }).waitFor();
   await page.reload();
-  await heading(page, 'Games').waitFor();
+  await heading(page, 'All Games').waitFor();
   assert.equal(page.url(), filteredUrl);
   assert.equal(await input.inputValue(), 'gold');
   assert.equal(await value(gameType(page)), 'Slots');
@@ -162,7 +163,7 @@ async function checkDependentFilters(page, baseUrl) {
   assert.deepEqual(await filterOptions(page, gameType(page), 'Game type'), ['All game types', 'Slots']);
   await selectFilter(page, gameType(page), 'Game type', 'Slots');
   await selectFilter(page, provider(page), 'Game provider', 'Relax Gaming');
-  const grid = results(page, 'Games');
+  const grid = results(page, 'All Games');
   const allowed = new Set(getGamesForCategory('christmas-special').filter(game => game.providerId === 'relax').map(game => game.id));
   assert.ok(allowed.size > 0);
   assert.deepEqual(new Set(await cardIds(grid.locator('[data-game]'))), allowed);
@@ -174,13 +175,13 @@ async function checkDependentFilters(page, baseUrl) {
   }
   await selectFilter(page, gameType(page), 'Game type', 'All game types');
   await page.getByRole('searchbox').fill('Nunchucks');
-  await checkPage(page, '#/games?q=Nunchucks', 'Games');
+  await checkPage(page, '#/games?q=Nunchucks', 'All Games');
   assert.equal(await grid.getByRole('button').count(), 1);
   assert.deepEqual(await filterOptions(page, provider(page), 'Game provider'), ['All providers', 'NetEnt']);
   assert.equal(await value(sort(page)), 'Best match');
 
   await page.goto(new URL('#/games?sort=newest', baseUrl).href);
-  await checkPage(page, '#/games?sort=added', 'Games');
+  await checkPage(page, '#/games?sort=added', 'All Games');
   assert.equal(await value(sort(page)), 'Recently added');
   const gameById = new Map(GAMES.map(game => [game.id, game]));
   const dates = (await cardIds(grid.locator('[data-game]'))).map(id => getCatalogAddedAt(gameById.get(id)));
@@ -233,8 +234,8 @@ async function checkLobbyDestinations(page, baseUrl) {
   const shelfIds = await cardIds(popularCards);
   assert.equal(new Set(shelfIds).size, 24);
   await popular.getByRole('button', { name: /^See all / }).click();
-  await checkPage(page, '#/games?sort=popular', 'Games');
-  const resultIds = await cardIds(results(page, 'Games').locator('[data-game]'));
+  await checkPage(page, '#/games?sort=popular', 'All Games');
+  const resultIds = await cardIds(results(page, 'All Games').locator('[data-game]'));
   assert.deepEqual(resultIds.slice(0, shelfIds.length), shelfIds);
 }
 

@@ -47,7 +47,7 @@ test('home links and type filters expose the same games with independent destina
   assert.deepEqual(LOBBY_CATEGORIES, LOBBY_SECTIONS.map(section => section.id));
   for (const family of GAME_FAMILIES) assert.ok(LOBBY_CATEGORIES.includes(family.id));
   for (const id of ['top-picks', 'new-arrivals', 'christmas-special']) assert.ok(LOBBY_CATEGORIES.includes(id), id);
-  for (const [hash, title, menu] of [['#/scratchcards', 'Scratchcards', 'scratchcards'], ['#/games?type=scratchcards', 'Games', 'games']]) {
+  for (const [hash, title, menu] of [['#/scratchcards', 'Scratchcards', 'scratchcards'], ['#/games?type=scratchcards', 'All Games', 'games']]) {
     const scratch = getCatalogPage(parseRoute(hash));
     assert.equal(scratch.title, title);
     assert.equal(scratch.activeMenu, menu);
@@ -91,7 +91,7 @@ test('instant and crash games remain accessible through providers and search', (
 test('Games is the complete searchable catalog distinct from the Lobby overview', () => {
   const page = getCatalogPage({ type: 'games', query: '' });
   assert.equal(page.type, 'games');
-  assert.equal(page.title, 'Games');
+  assert.equal(page.title, 'All Games');
   assert.equal(page.activeMenu, 'games');
   assert.equal(page.games.length, GAMES.length);
   assert.equal(pageSlice(page.games).visible.length, PAGE_SIZE);
@@ -240,7 +240,7 @@ test('provider directory search and individual provider pages have separate iden
 test('Games can find names across studios or restrict a collection', () => {
   const page = getCatalogPage({ type: 'games', query: '  DRAGON  ', providerId: 'taparoo' });
   assert.equal(page.type, 'games');
-  assert.equal(page.title, 'Games');
+  assert.equal(page.title, 'All Games');
   assert.equal(page.activeMenu, 'games');
   assert.deepEqual(ids(page), ['dragonslucktapar']);
 
@@ -457,14 +457,14 @@ test('named collections retain their destination when the same collection filter
     const first = getCatalogPage(parseRoute(direct));
     const second = getCatalogPage(parseRoute(search));
     assert.equal(first.title, title);
-    assert.equal(second.title, 'Games');
+    assert.equal(second.title, 'All Games');
     assert.equal(first.activeMenu, activeMenu);
     assert.equal(second.activeMenu, 'games');
     assert.deepEqual(ids(first), ids(second));
     for (const field of ['gameTypeFacets', 'providerFacets']) assert.deepEqual(first[field], second[field]);
   }
   const providerFilter = getCatalogPage({ type: 'games', providerId: 'netent' });
-  assert.equal(providerFilter.title, 'Games');
+  assert.equal(providerFilter.title, 'All Games');
   assert.equal(providerFilter.activeMenu, 'games');
   const fixedProvider = getCatalogPage({ type: 'provider', providerId: 'netent', gameTypeId: 'slots', categoryId: 'fruit' });
   assert.equal(fixedProvider.title, 'NetEnt');
@@ -531,7 +531,7 @@ test('zero-result queries retain selected filters for clearing, including legacy
   const legacy = getCatalogPage({ type: 'games', categoryId: 'blackjack', query: 'no-such-catalog-game' });
   assert.deepEqual(legacy.games, []);
   assert.equal(legacy.categoryId, 'blackjack');
-  assert.equal(legacy.title, 'Games');
+  assert.equal(legacy.title, 'All Games');
   assert.equal(legacy.collectionTitle, 'Blackjack');
   assert.deepEqual(legacy.gameTypeFacets, []);
   assert.deepEqual(legacy.providerFacets, []);

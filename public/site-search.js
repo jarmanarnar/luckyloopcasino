@@ -19,7 +19,9 @@ export function initSiteSearch({ router, account, beforeOpen, createOverlay = in
         if (route.type === 'search' && meta.previous.type === 'search' && route.from === meta.previous.from) return;
         const page = pageFor(route), previous = pageFor(meta.previous);
         if (formatRoute(page) === formatRoute(previous)) return;
-        return listener(page, { ...meta, previous, focus: route.type === 'search' ? false : meta.focus });
+        // The origin page can render behind search without taking focus or showing a page loader.
+        const background = route.type === 'search' ? { focus: false, preserveScroll: true } : {};
+        return listener(page, { ...meta, previous, ...background });
       }, options);
     },
   };

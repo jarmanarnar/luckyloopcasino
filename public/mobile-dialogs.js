@@ -4,7 +4,7 @@ import { initDialogMotion } from './dialog-motion.js';
 // Shared motion retains native focus/modal behavior through each dismissal.
 export function initMobileDialogs({ window: scope = window, document: doc = document } = {}) {
   const motion = initDialogMotion({ window: scope, document: doc });
-  const mobile = scope.matchMedia('(width <= 599px)');
+  const mobile = scope.matchMedia('(width <= 1024px)');
   const viewport = scope.visualViewport;
   const style = doc.documentElement.style;
   let frame = null;

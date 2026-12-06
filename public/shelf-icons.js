@@ -52,6 +52,23 @@ export function createShelfIcon(id) {
     case 'slots':
       svg.append(path('M4 3h16v3.6L10.1 21H4.7l9.7-13.8H8.2v2.3H4V3Z'));
       break;
+    case 'categories':
+      svg.append(path('M1.5 5.5 7.7 10 12 2.5l4.3 7.5 6.2-4.5-2.8 11.7H4.3L1.5 5.5ZM4.5 19h15v2.5h-15Z'));
+      break;
+    case 'games':
+      svg.append(
+        path('M8 5h8c3.2 0 5 2.2 5.7 5.6l1 5.1c.7 3.7-2.9 5.4-5.4 3l-3-2.7H9.7l-3 2.7c-2.5 2.4-6.1.7-5.4-3l1-5.1C3 7.2 4.8 5 8 5Zm-1 3v2H5v2h2v2h2v-2h2v-2H9V8H7Zm10.8.1a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Zm-3.1 3a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z'),
+      );
+      break;
+    case 'christmas-special':
+      svg.append(path('M12 1 5.5 9H9l-5 5.5h3.6L2.5 20H10v3h4v-3h7.5l-5.1-5.5H20L15 9h3.5L12 1Z'));
+      break;
+    case 'new-arrivals':
+      svg.append(path('M9.5 3.5C10.7 9.3 12.7 11.3 18 12.5c-5.3 1.2-7.3 3.2-8.5 9-1.2-5.8-3.2-7.8-8.5-9 5.3-1.2 7.3-3.2 8.5-9ZM19 1c.6 2.7 1.5 3.6 4 4.2-2.5.6-3.4 1.5-4 4.3-.6-2.8-1.5-3.7-4-4.3 2.5-.6 3.4-1.5 4-4.2Z'));
+      break;
+    case 'popular':
+      svg.append(path('M13 1c.8 4.9-1.5 7.3-3.8 9.8C8 9.6 7.7 8.2 8 6.6 5.3 9 3 12.1 3 15.1 3 19.7 6.7 23 12 23s9-3.7 9-8.5c0-3.5-1.8-6.6-4.5-9 .2 2.1-.3 3.4-1.2 4.4C16 6.6 15.5 3.5 13 1Zm-.6 11.8c.1 2.9 2.6 3.7 2.6 5.6a3 3 0 0 1-6 0c0-1.7 2.1-3 3.4-5.6Z'));
+      break;
     case 'hacksaw-gaming':
       svg.append(path('M2 4h20v4H2V4Zm2 6h16l-2 4-2-2-2 4-2-2-2 4-2-2-2 4-2-2V10Z'));
       break;
@@ -111,10 +128,15 @@ export function createShelfIcon(id) {
       svg.append(path('m17 7-7 3 4 4 3-7Z'));
       break;
     case 'providers':
+      svg.append(
+        shape('circle', { cx: '10', cy: '5.5', r: '4' }),
+        shape('rect', { x: '8.5', y: '8', width: '3', height: '8' }),
+        shape('rect', { x: '16', y: '12.5', width: '4', height: '4', rx: '1' }),
+        shape('rect', { x: '2', y: '15.5', width: '20', height: '6', rx: '1.75' }),
+      );
+      break;
     default:
-      for (const [x, y] of [[3, 3], [14, 3], [3, 14], [14, 14]]) {
-        svg.append(shape('rect', { x, y, width: '7', height: '7', rx: '1.5' }));
-      }
+      return createUiIcon('cards', 'game-shelf__icon');
   }
   return svg;
 }

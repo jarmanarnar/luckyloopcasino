@@ -260,7 +260,7 @@ body[data-auth="guest"] .site-menu__mobile-header { display: none; }
   gap: var(--menu-item-gap);
   padding-inline-start: .75rem;
 }
-.site-menu__subitems .site-menu__item { height: var(--menu-control-size); padding-inline-start: 1.875rem; }
+.site-menu__subitems .site-menu__item { height: var(--menu-control-size); }
 .site-menu__subitems .site-menu__label { overflow: hidden; text-overflow: ellipsis; }
 /* Touch scrolling must not leave the browser's emulated hover highlighted. */
 @media (hover: hover) and (pointer: fine) {

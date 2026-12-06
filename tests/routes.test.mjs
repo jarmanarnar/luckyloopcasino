@@ -15,7 +15,7 @@ test('retired discovery links open Games while preserving usable search filters'
       assert.equal(formatRoute(parseRoute(hash)), '#/games?q=gold&provider=netent&type=slots&sort=added');
     }
     const page = getCatalogPage(parseRoute(`#/${id}?sort=featured`));
-    assert.equal(page.title, 'Games');
+    assert.equal(page.title, 'All Games');
     assert.equal(page.categoryId, '');
     assert.equal(page.sort, 'featured');
   }
@@ -59,21 +59,21 @@ test('filtering Games keeps its destination on apply, clear, Back and reload', (
   const filteredUrl = page.scope.location.hash;
   assert.equal(filtered.gameTypeId, 'slots');
   assert.equal(filtered.providerId, 'netent');
-  assert.deepEqual(identity(filtered), ['Games', 'games']);
-  assert.deepEqual(identity(initRouter({ window: browser(filteredUrl).scope }).getRoute()), ['Games', 'games']);
+  assert.deepEqual(identity(filtered), ['All Games', 'games']);
+  assert.deepEqual(identity(initRouter({ window: browser(filteredUrl).scope }).getRoute()), ['All Games', 'games']);
 
   router.navigate(resetCatalogFilters(filtered));
   assert.equal(page.scope.location.hash, '#/games');
-  assert.deepEqual(identity(router.getRoute()), ['Games', 'games']);
+  assert.deepEqual(identity(router.getRoute()), ['All Games', 'games']);
   page.move(-1);
   assert.deepEqual(router.getRoute(), filtered);
-  assert.deepEqual(identity(router.getRoute()), ['Games', 'games']);
+  assert.deepEqual(identity(router.getRoute()), ['All Games', 'games']);
 
   router.navigate({ type: 'category', gameTypeId: 'slots' });
   assert.equal(page.scope.location.hash, '#/slots');
   assert.deepEqual(identity(router.getRoute()), ['Slots', 'slots']);
   page.move(-1);
-  assert.deepEqual(identity(router.getRoute()), ['Games', 'games']);
+  assert.deepEqual(identity(router.getRoute()), ['All Games', 'games']);
 });
 
 test('session readiness follows the current destination when a previous page is still rendering', async () => {

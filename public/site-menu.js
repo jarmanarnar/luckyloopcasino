@@ -57,8 +57,7 @@ export function initSiteMenu({ router, openHome, openGames, openCategory, openRe
     const label = document.createElement('span');
     label.className = 'site-menu__label';
     label.textContent = title;
-    if (icon) button.append(createShelfIcon(icon));
-    button.append(label);
+    button.append(createShelfIcon(icon), label);
     return button;
   }
 
@@ -75,7 +74,7 @@ export function initSiteMenu({ router, openHome, openGames, openCategory, openRe
     items.set(id, button);
     return button;
   }
-  const gamesButton = menuButton('games', 'Games');
+  const gamesButton = menuButton('categories', 'Top Categories');
   gamesButton.id = 'menu-group-games';
   gamesButton.dataset.menuGroup = 'games';
   gamesButton.append(createUiIcon('down', 'site-menu__chevron'));
@@ -85,7 +84,7 @@ export function initSiteMenu({ router, openHome, openGames, openCategory, openRe
   gamesPanel.setAttribute('role', 'group');
   gamesPanel.setAttribute('aria-labelledby', gamesButton.id);
   gamesButton.setAttribute('aria-controls', gamesPanel.id);
-  navigation.replaceChildren(gamesButton, gamesPanel, categoryButton('providers', 'Providers'));
+  navigation.replaceChildren(gamesButton, gamesPanel);
 
   let gamesOpen = false;
   function syncDisclosure() {
@@ -107,7 +106,7 @@ export function initSiteMenu({ router, openHome, openGames, openCategory, openRe
     const focusedId = gamesPanel.contains(focused) ? focused.dataset.menuCategory : null;
     for (const child of gamesPanel.children) items.delete(child.dataset.menuCategory);
     const entries = [{ id: 'games', title: 'All games' }, ...getVisibleCatalogCollections(), ...GAME_FAMILIES];
-    gamesPanel.replaceChildren(...entries.map(item => categoryButton(item.id, item.title, null)));
+    gamesPanel.replaceChildren(...entries.map(item => categoryButton(item.id, item.title)));
     syncDestination(router.getRoute());
     if (focusedId) (items.get(focusedId) || gamesButton).focus({ preventScroll: true });
   }
@@ -123,19 +122,17 @@ export function initSiteMenu({ router, openHome, openGames, openCategory, openRe
   }
   menuContent.append(gamesNavigation);
 
-  // Separate destinations keep rewards and account tools out of the casino catalog.
-  const featureGroups = [
-    { label: 'Achievements', beforeCatalog: true, plain: true, items: [['achievements', 'Achievements']] },
-    { label: 'Help and preferences', plain: true, items: [['support', 'Live Support'], ['settings', 'Settings']] },
-  ];
-  for (const group of featureGroups) {
+  for (const [label, ...buttons] of [
+    ['Achievements', featureButton('achievements', 'Achievements')],
+    ['Providers and support', categoryButton('providers', 'Providers'), featureButton('support', 'Live Support')],
+  ]) {
     const section = document.createElement('nav');
-    section.className = `site-menu__navigation site-menu__feature-group${group.plain ? ' site-menu__navigation--plain' : ''}`;
-    section.setAttribute('aria-label', group.label);
-    for (const [id, title] of group.items) section.append(featureButton(id, title));
+    section.className = 'site-menu__navigation site-menu__feature-group site-menu__navigation--plain';
+    section.setAttribute('aria-label', label);
+    section.append(...buttons);
     menuContent.append(section);
-    if (group.beforeCatalog) menuContent.append(navigation);
   }
+  menuContent.append(navigation);
   if (redeemButton) redeemButton.disabled = false;
 
   let previousSelection;

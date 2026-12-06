@@ -9,26 +9,36 @@ html:has(.global-search[open]) { overflow: hidden; }
   height: var(--popup-viewport-height, 100dvh);
   max-height: none;
   margin: 0;
-  padding: 0;
-  overflow-y: auto;
+  padding: env(safe-area-inset-top, 0px) 0 0;
+  overflow: hidden;
   overscroll-behavior: contain;
   border: 0;
   background: var(--surface-page);
   color: var(--text-primary);
   font-family: var(--app-font-family);
 }
+.global-search[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
 .global-search::backdrop { background: var(--surface-page); }
+.global-search__bar,
 .global-search__content {
   box-sizing: border-box;
+  width: 100%;
   max-width: var(--page-max-width);
   margin-inline: auto;
-  padding: env(safe-area-inset-top, 0px) max(var(--page-gutter), env(safe-area-inset-right, 0px))
-    max(2rem, env(safe-area-inset-bottom, 0px)) max(var(--page-gutter), env(safe-area-inset-left, 0px));
+  padding-inline: max(var(--page-gutter), env(safe-area-inset-left, 0px)) max(var(--page-gutter), env(safe-area-inset-right, 0px));
+}
+.global-search__body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.global-search__content {
+  padding-bottom: max(2rem, env(safe-area-inset-bottom, 0px));
 }
 .global-search__bar {
-  position: sticky;
-  z-index: 1;
-  top: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -104,7 +114,6 @@ html:has(.global-search[open]) { overflow: hidden; }
   padding: 0;
   list-style: none;
 }
-.global-search__games .game-launch { scroll-margin-block-start: 6rem; }
 .global-search__games .game-launch:focus-visible { box-shadow: 0 0 0 2px var(--text-primary); }
 .global-search__more, .global-search__reset { display: block; margin: 1.5rem auto 0; }
 .global-search__more[hidden], .global-search__reset[hidden] { display: none; }

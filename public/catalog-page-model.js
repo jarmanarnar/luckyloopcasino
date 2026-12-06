@@ -14,7 +14,7 @@ const familyByGame = new Map(GAME_FAMILIES.flatMap(family => getGamesForCategory
 const gamesById = new Map(GAMES.map(game => [game.id, game]));
 const additionRanks = new Map(getDatedCatalogGames(GAMES).map((game, index) => [game.id, index]));
 const byName = (a, b) => a.title.localeCompare(b.title);
-const pageTitles = { games: 'Games', search: 'Search', favorites: 'Favorite Games', 'recent-games': 'Recent Games' };
+const pageTitles = { games: 'All Games', search: 'Search', favorites: 'Favorite Games', 'recent-games': 'Recent Games' };
 
 export function getFavoriteGames(favoriteIds = []) {
   return [...new Set(favoriteIds)].reverse().map(id => gamesById.get(id)).filter(Boolean);

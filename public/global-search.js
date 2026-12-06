@@ -16,36 +16,39 @@ export function initGlobalSearch({ onClose, onGame, onChange }) {
   dialog.dir = 'ltr';
   dialog.setAttribute('aria-label', 'Search all games');
   dialog.innerHTML = `
-    <div class="global-search__content">
-      <div class="global-search__bar">
-        <form class="catalog-page-search" role="search">
-          <input id="global-search-input" type="search" aria-label="Search all games" placeholder="Search all games"
-            autocomplete="off" enterkeyhint="search" autofocus>
-          <button class="catalog-search-clear" type="button" aria-label="Clear search" hidden></button>
-        </form>
-        <button class="global-search__close dialog-close icon-button" type="button" aria-label="Close search"></button>
-      </div>
-      <div class="global-search__heading">
-        <h2>Games</h2>
-        <span role="status" aria-atomic="true"></span>
-      </div>
-      <div class="global-search__filters">
-        <div class="global-search__types" role="group" aria-label="Game type"></div>
-        <div class="global-search__selects">
-          <div class="catalog-page-filter">
-            <span class="visually-hidden" id="global-search-provider-label">Provider</span>
-            <select id="global-search-provider" aria-label="Game provider"></select>
-          </div>
-          <div class="catalog-page-filter">
-            <span class="visually-hidden" id="global-search-sort-label">Sort by</span>
-            <select id="global-search-sort" aria-label="Sort games"></select>
+    <div class="global-search__bar">
+      <form class="catalog-page-search" role="search">
+        <input id="global-search-input" type="search" aria-label="Search all games" placeholder="Search all games"
+          autocomplete="off" enterkeyhint="search">
+        <button class="catalog-search-clear" type="button" aria-label="Clear search" hidden></button>
+      </form>
+      <button class="global-search__close dialog-close icon-button" type="button" aria-label="Close search"></button>
+    </div>
+    <div class="global-search__body">
+      <div class="global-search__content">
+        <div class="global-search__heading">
+          <h2>Games</h2>
+          <span role="status" aria-atomic="true"></span>
+        </div>
+        <div class="global-search__filters">
+          <div class="global-search__types" role="group" aria-label="Game type"></div>
+          <div class="global-search__selects">
+            <div class="catalog-page-filter">
+              <span class="visually-hidden" id="global-search-provider-label">Provider</span>
+              <select id="global-search-provider" aria-label="Game provider"></select>
+            </div>
+            <div class="catalog-page-filter">
+              <span class="visually-hidden" id="global-search-sort-label">Sort by</span>
+              <select id="global-search-sort" aria-label="Sort games"></select>
+            </div>
           </div>
         </div>
+        <ul class="global-search__games" id="global-search-results" aria-label="Games"></ul>
+        <button class="global-search__reset text-control" type="button" hidden>Clear filters</button>
+        <button class="global-search__more text-control" type="button" aria-controls="global-search-results" hidden>Show more</button>
       </div>
-      <ul class="global-search__games" id="global-search-results" aria-label="Games"></ul>
-      <button class="global-search__reset text-control" type="button" hidden>Clear filters</button>
-      <button class="global-search__more text-control" type="button" aria-controls="global-search-results" hidden>Show more</button>
     </div>`;
+  const scrollBody = dialog.querySelector('.global-search__body');
   const input = dialog.querySelector('input');
   const form = dialog.querySelector('form');
   const clear = form.querySelector('button');
@@ -108,7 +111,7 @@ export function initGlobalSearch({ onClose, onGame, onChange }) {
     appendCards();
     reset.hidden = Boolean(games.length || !(criteria.gameTypeId || criteria.providerId));
     status.textContent = games.length ? '' : 'No matching games.';
-    dialog.scrollTop = 0;
+    scrollBody.scrollTop = 0;
   }
   function update(changes) {
     const next = { ...criteria, ...changes };
@@ -160,7 +163,7 @@ export function initGlobalSearch({ onClose, onGame, onChange }) {
     const card = event.target.closest('button[data-game]');
     if (!card) return;
     returnCard = card;
-    resultScroll = dialog.scrollTop;
+    resultScroll = scrollBody.scrollTop;
     onGame(card.dataset.game, card);
   });
   return {
@@ -183,11 +186,13 @@ export function initGlobalSearch({ onClose, onGame, onChange }) {
       clear.hidden = !query;
       const restoring = returnCard && sameCriteria(criteria, next);
       if (!restoring) render(next);
+      // Give the native dialog the right initial focus before it can raise the keyboard.
+      const focusTarget = restoring ? returnCard : input;
+      focusTarget.autofocus = true;
       dialog.showModal();
-      if (restoring) {
-        dialog.scrollTop = resultScroll;
-        returnCard.focus({ preventScroll: true });
-      } else input.focus({ preventScroll: true });
+      focusTarget.autofocus = false;
+      focusTarget.focus({ preventScroll: true });
+      scrollBody.scrollTop = restoring ? resultScroll : 0;
       returnCard = null;
     },
     close({ restoreFocus = true } = {}) {
