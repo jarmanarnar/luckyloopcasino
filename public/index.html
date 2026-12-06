@@ -231,7 +231,7 @@
     </header>
     <section id="catalog-browser" class="catalog-browser" aria-label="Browse games" lang="en" dir="ltr">
       <div id="catalog-page-controls" class="catalog-page-controls">
-        <form id="catalog-page-search-form" class="catalog-page-search" role="search">
+        <form id="catalog-page-search-form" class="catalog-page-search ui-field-shell" role="search">
           <svg data-ui-icon="search" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg>
           <input id="catalog-page-search-input" type="search" placeholder="Search games" aria-label="Search games" autocomplete="off" enterkeyhint="search">
           <button id="catalog-search-clear" class="catalog-search-clear" type="button" aria-label="Clear search" hidden><svg data-ui-icon="close" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
@@ -397,11 +397,11 @@
         <circle cx="73" cy="74" r="18" fill="url(#verification-check-shade)" stroke="var(--surface-panel)" stroke-width="3"/><path d="m66 74 5 5 9-10" stroke="var(--on-accent)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
       <form id="phone-verification-number-form" class="phone-verification__form" method="dialog" autocomplete="off">
-        <label class="phone-verification__field"><span aria-hidden="true">+1</span><input id="phone-verification-number" disabled type="tel" aria-label="US phone number" placeholder="(201) 555-0123" maxlength="18" autocomplete="off" required></label>
+        <label class="phone-verification__field ui-field-shell"><span aria-hidden="true">+1</span><input id="phone-verification-number" disabled type="tel" aria-label="US phone number" placeholder="(201) 555-0123" maxlength="18" autocomplete="off" required></label>
         <button class="phone-verification__submit" type="submit" disabled>Send Code</button>
       </form>
       <form id="phone-verification-code-form" class="phone-verification__form" method="dialog" autocomplete="off" hidden>
-        <label class="phone-verification__field"><input id="phone-verification-code" disabled type="text" inputmode="numeric" aria-label="Verification code" placeholder="6-digit code" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required></label>
+        <label class="phone-verification__field ui-field-shell"><input id="phone-verification-code" disabled type="text" inputmode="numeric" aria-label="Verification code" placeholder="6-digit code" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required></label>
         <button class="phone-verification__submit" type="submit" disabled>Verify Code</button>
         <button class="phone-verification__back" type="button">Change number</button>
         <p class="phone-verification__status" role="status"></p>
@@ -598,8 +598,8 @@
     </div>
     <div class="auth-layout" id="auth-panel" role="tabpanel" aria-labelledby="auth-tab-login">
       <form id="auth-form" class="auth-form">
-        <label class="auth-field" for="auth-email"><span>Email</span><span class="auth-input-wrap"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm8 8 8-5V7l-8 5-8-5v1l8 5Z"/></svg><input id="auth-email" name="email" type="email" placeholder="Enter your email" autocomplete="email" maxlength="254" required></span></label>
-        <label class="auth-field" for="auth-password"><span>Password</span><span class="auth-input-wrap"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 9V7a5 5 0 0 1 10 0v2h1a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h1Zm2 0h6V7a3 3 0 0 0-6 0v2Zm3 5a2 2 0 0 0-1 3.7V19h2v-1.3a2 2 0 0 0-1-3.7Z"/></svg><input id="auth-password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="8" maxlength="256" required><button id="auth-password-toggle" type="button" aria-label="Show password" aria-pressed="false"><svg data-ui-icon="eye-off" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg><svg data-ui-icon="eye" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button></span></label>
+        <label class="auth-field" for="auth-email"><span>Email</span><span class="auth-input-wrap ui-field-shell"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm8 8 8-5V7l-8 5-8-5v1l8 5Z"/></svg><input id="auth-email" name="email" type="email" placeholder="Enter your email" autocomplete="email" maxlength="254" required></span></label>
+        <label class="auth-field" for="auth-password"><span>Password</span><span class="auth-input-wrap ui-field-shell"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 9V7a5 5 0 0 1 10 0v2h1a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3h1Zm2 0h6V7a3 3 0 0 0-6 0v2Zm3 5a2 2 0 0 0-1 3.7V19h2v-1.3a2 2 0 0 0-1-3.7Z"/></svg><input id="auth-password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="8" maxlength="256" required><button id="auth-password-toggle" type="button" aria-label="Show password" aria-pressed="false"><svg data-ui-icon="eye-off" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg><svg data-ui-icon="eye" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button></span></label>
         <button id="auth-forgot" class="auth-text-button auth-forgot" type="button">Forgot your password?</button>
         <div id="auth-register-fields" hidden>
           <label class="auth-accept"><input id="auth-accepted" name="accepted" type="checkbox"><span>I confirm I am 18+ and understand the <button id="auth-terms-toggle" class="auth-inline-link" type="button" aria-expanded="false" aria-controls="auth-terms">terms of service</button>.</span></label>

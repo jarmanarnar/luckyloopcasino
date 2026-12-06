@@ -38,9 +38,8 @@
 .catalog-sort-note { margin: .5rem 0 0; color: var(--text-secondary); font-size: .875rem; }
 
 .catalog-page-search {
+  --ui-field-focus: var(--ui-field-border, var(--field-edge, var(--border-default)));
   --field-height: var(--catalog-control-size, 2.75rem);
-  --field-padding: 0 .75rem;
-  --field-gap: .5rem;
   position: relative;
   margin: 0;
 }

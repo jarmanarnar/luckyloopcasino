@@ -4,7 +4,7 @@ import test from 'node:test';
 import { chromium } from 'playwright-core';
 import { createAppServer } from '../../server.mjs';
 
-test('mobile search keeps its controls clear of the status bar, scrolls results independently and restores the selected card', async t => {
+async function startSearchDemo(t) {
   const server = createAppServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -16,12 +16,73 @@ test('mobile search keeps its controls clear of the status bar, scrolls results 
   });
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
   t.after(() => browser.close());
+  return { browser, baseUrl: `http://127.0.0.1:${server.address().port}/luckyloopcasino/` };
+}
+
+const hasFocus = locator => locator.evaluate(el => el === document.activeElement);
+const fieldBorder = input => input.evaluate(el => getComputedStyle(el.form).borderTopColor);
+
+test('catalog and fullscreen search preserve their focus and border through typing and clearing', async t => {
+  const { browser, baseUrl } = await startSearchDemo(t);
+  for (const width of [390, 1440]) {
+    await t.test(`${width}px`, async device => {
+      const page = await browser.newPage({ viewport: { width, height: 844 }, isMobile: width === 390, hasTouch: width === 390 });
+      device.after(() => page.close());
+      page.setDefaultTimeout(8_000);
+
+      await page.goto(baseUrl + '#/games');
+      const catalog = page.locator('#catalog-page-search-input');
+      await catalog.waitFor();
+      assert.equal(await hasFocus(catalog), false);
+      const idleBorder = await fieldBorder(catalog);
+      await catalog.click();
+      assert.ok(await hasFocus(catalog));
+      assert.equal(await fieldBorder(catalog), idleBorder);
+
+      async function clearUsingKeyboard(input, clear, expectedBorder) {
+        await input.fill('roulette');
+        await input.press('Tab');
+        assert.ok(await hasFocus(clear));
+        assert.equal(await fieldBorder(input), expectedBorder);
+        await clear.press('Enter');
+        assert.equal(await input.inputValue(), '');
+        assert.ok(await hasFocus(input));
+        assert.equal(await fieldBorder(input), expectedBorder);
+      }
+      await clearUsingKeyboard(catalog, page.locator('#catalog-search-clear'), idleBorder);
+
+      await page.goto(baseUrl + '#/');
+      const open = page.getByRole('region', { name: 'Browse games' }).getByRole('button', { name: 'Search games' });
+      await open.click();
+      const dialog = page.getByRole('dialog', { name: 'Search all games' });
+      const input = dialog.getByRole('searchbox');
+      await input.waitFor();
+      assert.ok(await hasFocus(input));
+      const activeBorder = await dialog.evaluate(el => {
+        const sample = document.createElement('span');
+        sample.style.color = 'var(--surface-active)';
+        el.append(sample);
+        const color = getComputedStyle(sample).color;
+        sample.remove();
+        return color;
+      });
+      assert.equal(await fieldBorder(input), activeBorder);
+      await clearUsingKeyboard(input, dialog.getByRole('button', { name: 'Clear search' }), activeBorder);
+      await input.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      await page.waitForFunction(button => document.activeElement === button, await open.elementHandle());
+    });
+  }
+});
+
+test('mobile search keeps its controls clear of the status bar, scrolls results independently and restores the selected card', async t => {
+  const { browser, baseUrl } = await startSearchDemo(t);
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   page.setDefaultTimeout(8_000);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 44, bottom: 34 } });
 
-  await page.goto(`http://127.0.0.1:${server.address().port}/luckyloopcasino/#/`);
+  await page.goto(baseUrl + '#/');
   const open = page.getByRole('region', { name: 'Browse games' }).getByRole('button', { name: 'Search games' });
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Search all games' });

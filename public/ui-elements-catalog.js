@@ -11,6 +11,7 @@ import { getAppTemplate, createExample as example } from './ui-elements-source.j
 import { openGalleryStore } from './ui-elements-account.js';
 import { openGalleryWheel } from './ui-elements-extras.js';
 import { openGalleryOverlay } from './ui-elements-overlays.js';
+import { bindSearchClear } from './field-actions.js';
 
 const gameIds = ['hacksaw-1233', 'SanQuentin2', 'relax-money-train-4', 'jackandbeanstalk',
   'hacksaw-1067', 'Mental2', 'piggyrichesbegin', 'hacksaw-1352', 'buffalocollector'];
@@ -210,6 +211,7 @@ function appendSearchAndShelf(root, source, onSelectGame) {
   const search = document.importNode(source.querySelector('#catalog-page-search-form'), true);
   const input = search.querySelector('input');
   const clear = search.querySelector('button');
+  const syncClear = bindSearchClear(input, clear, render);
   for (const el of [search, input, clear]) el.removeAttribute('id');
   input.id = 'catalog-sample-search';
   search.querySelectorAll('[data-ui-icon]').forEach(svg => svg.replaceWith(createUiIcon(svg.dataset.uiIcon)));
@@ -285,7 +287,7 @@ function appendSearchAndShelf(root, source, onSelectGame) {
       card.querySelector('button').addEventListener('click', () => onSelectGame(game));
       return card;
     }));
-    clear.hidden = !input.value;
+    syncClear();
     empty.hidden = results.length > 0;
     syncArrows();
   }
@@ -294,7 +296,6 @@ function appendSearchAndShelf(root, source, onSelectGame) {
   input.addEventListener('input', render);
   filter.addEventListener('change', render);
   search.addEventListener('submit', event => event.preventDefault());
-  clear.addEventListener('click', () => { input.value = ''; render(); input.focus(); });
   render();
 
   const providerHost = example(root, 'כרטיסי ספקים');

@@ -22,6 +22,7 @@ html:has(.global-search[open]) { overflow: hidden; }
   grid-template-rows: auto minmax(0, 1fr);
 }
 .global-search::backdrop { background: var(--surface-page); }
+.global-search .catalog-page-search { --ui-field-focus: var(--surface-active); }
 .global-search__bar,
 .global-search__content {
   box-sizing: border-box;

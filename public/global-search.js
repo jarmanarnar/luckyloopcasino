@@ -3,6 +3,7 @@ import { getCatalogPage, PAGE_SIZE } from './catalog-page-model.js';
 import { catalogSortLabels, enhanceCatalogSelect } from './catalog-select.js';
 import { GAME_FAMILIES } from './collections.js';
 import { createUiIcon } from './ui-icons.js';
+import { bindSearchClear } from './field-actions.js';
 
 function sameCriteria(a, b) {
   return a && a.query === b.query && a.gameTypeId === b.gameTypeId && a.providerId === b.providerId && a.sort === b.sort;
@@ -17,7 +18,7 @@ export function initGlobalSearch({ onClose, onGame, onChange }) {
   dialog.setAttribute('aria-label', 'Search all games');
   dialog.innerHTML = `
     <div class="global-search__bar">
-      <form class="catalog-page-search" role="search">
+      <form class="ui-field-shell catalog-page-search" role="search">
         <input id="global-search-input" type="search" aria-label="Search all games" placeholder="Search all games"
           autocomplete="off" enterkeyhint="search">
         <button class="catalog-search-clear" type="button" aria-label="Clear search" hidden></button>
@@ -52,6 +53,7 @@ export function initGlobalSearch({ onClose, onGame, onChange }) {
   const input = dialog.querySelector('input');
   const form = dialog.querySelector('form');
   const clear = form.querySelector('button');
+  const syncClear = bindSearchClear(input, clear, () => update({ query: '' }));
   const closeButton = dialog.querySelector('.global-search__close');
   const status = dialog.querySelector('[role="status"]');
   const typeGroup = dialog.querySelector('.global-search__types');
@@ -120,7 +122,7 @@ export function initGlobalSearch({ onClose, onGame, onChange }) {
     onChange?.(criteria);
   }
   function updateQuery() {
-    clear.hidden = !input.value;
+    syncClear();
     update({ query: input.value.trim() });
   }
   form.addEventListener('submit', event => {
@@ -137,11 +139,6 @@ export function initGlobalSearch({ onClose, onGame, onChange }) {
   sortSelect.addEventListener('change', () => update({ sort: sortSelect.value }));
   reset.addEventListener('click', () => {
     update({ gameTypeId: '', providerId: '' });
-    input.focus({ preventScroll: true });
-  });
-  clear.addEventListener('click', () => {
-    input.value = '';
-    updateQuery();
     input.focus({ preventScroll: true });
   });
   closeButton.addEventListener('click', onClose);
@@ -173,7 +170,7 @@ export function initGlobalSearch({ onClose, onGame, onChange }) {
       if (dialog.open) {
         if (!sameCriteria(criteria, next)) {
           input.value = query;
-          clear.hidden = !query;
+          syncClear();
           render(next);
         }
         return;
@@ -183,7 +180,7 @@ export function initGlobalSearch({ onClose, onGame, onChange }) {
         returnCard = null;
       } else if (!returnCard) trigger = document.activeElement;
       input.value = query;
-      clear.hidden = !query;
+      syncClear();
       const restoring = returnCard && sameCriteria(criteria, next);
       if (!restoring) render(next);
       // Give the native dialog the right initial focus before it can raise the keyboard.

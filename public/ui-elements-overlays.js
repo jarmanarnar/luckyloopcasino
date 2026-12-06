@@ -1,4 +1,5 @@
 import { initDialogMotion, requestDialogClose } from './dialog-motion.js';
+import { bindPasswordToggle } from './field-actions.js';
 import { initHowToPlay } from './how-to-play.js';
 import { initNotificationsDrawer } from './notifications-drawer.js';
 import { createUiIcon } from './ui-icons.js';
@@ -44,7 +45,7 @@ function authPreview(dialog) {
   const recovery = dialog.querySelector('#auth-recovery');
   const terms = dialog.querySelector('#auth-terms');
   const termsToggle = dialog.querySelector('#auth-terms-toggle');
-  const passwordToggle = dialog.querySelector('#auth-password-toggle');
+  const setPasswordVisible = bindPasswordToggle(password, dialog.querySelector('#auth-password-toggle'));
   const feedback = dialog.querySelector('#auth-feedback');
   let opener;
 
@@ -64,10 +65,8 @@ function authPreview(dialog) {
     forgot.hidden = register;
     recovery.hidden = true;
     password.value = '';
-    password.type = 'password';
+    setPasswordVisible(false);
     password.autocomplete = register ? 'new-password' : 'current-password';
-    passwordToggle.setAttribute('aria-pressed', 'false');
-    passwordToggle.setAttribute('aria-label', 'Show password');
     feedback.textContent = '';
   }
   tabs.forEach((tab, index) => {
@@ -86,12 +85,6 @@ function authPreview(dialog) {
   }
   form.addEventListener('submit', event => { event.preventDefault(); finish(); });
   for (const social of dialog.querySelectorAll('[data-auth-social]')) social.addEventListener('click', finish);
-  passwordToggle.addEventListener('click', () => {
-    const show = password.type === 'password';
-    password.type = show ? 'text' : 'password';
-    passwordToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-    passwordToggle.setAttribute('aria-pressed', String(show));
-  });
   termsToggle.addEventListener('click', () => {
     terms.hidden = !terms.hidden;
     termsToggle.setAttribute('aria-expanded', String(!terms.hidden));

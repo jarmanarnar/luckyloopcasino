@@ -39,40 +39,21 @@ html:has(#phone-verification-dialog[open]) { overflow: hidden; }
 }
 
 .phone-verification__field {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--touch-target);
-  padding-inline: .875rem;
-  border: 1px solid var(--border-default);
-  border-radius: .625rem;
-  background: var(--surface-inset), var(--surface-panel);
-  box-shadow: inset 0 1px 0 var(--surface-subtle);
+  --field-surface: var(--surface-inset), var(--surface-panel);
   text-align: start;
 }
 
 .phone-verification__field > span {
   flex: none;
-  margin-inline-end: .75rem;
-  padding-inline-end: .75rem;
+  padding-inline-end: .5rem;
   border-inline-end: 1px solid var(--border-default);
   color: var(--text-secondary);
   font-weight: 400;
 }
 
 .phone-verification__field input {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: .625rem 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
   font-variant-numeric: tabular-nums;
 }
-
-.phone-verification__field input::placeholder { color: var(--text-secondary); opacity: 1; }
 
 .phone-verification__submit {
   min-height: var(--touch-target);

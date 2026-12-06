@@ -191,7 +191,7 @@
 .identity-verification h2 { margin: 0 0 12px; text-align: center; }
 .identity-verification__form { display: grid; gap: 12px; margin-top: 24px; }
 .identity-verification__form label { color: var(--text-primary); font-size: 14px; }
-.identity-verification__form input { width: 100%; min-height: 48px; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--surface-panel); color: var(--text-primary); font: inherit; }
+.identity-verification__form .feature-input { --field-surface: var(--surface-panel); }
 .identity-verification__form input:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 .identity-verification__form input[readonly] { color: var(--text-secondary); }
 .identity-verification__form button { min-height: 48px; }

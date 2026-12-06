@@ -1,4 +1,5 @@
 import { requestDialogClose } from '../public/dialog-motion.js';
+import { bindPasswordToggle } from '../public/field-actions.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -106,7 +107,7 @@ function authPage({ savedDemo = true, signedIn = false, loginError, resumeResult
     splashAtRestart.push(splashVisible());
     restarts.push(JSON.parse(JSON.stringify(destination)));
   }
-  const context = { requestDialogClose, document, account, router, popupNavigation, restartSession,
+  const context = { requestDialogClose, bindPasswordToggle, document, account, router, popupNavigation, restartSession,
     showSessionSplash: () => showSessionSplash(document), createAuthRouter, requiresAccount, queueMicrotask, Event };
   const api = vm.runInNewContext(`${source}\ninitAuthView({account, router, popupNavigation, restartSession});`, context);
   function finishBoot() {

@@ -1,4 +1,5 @@
 import { requestDialogClose } from './dialog-motion.js';
+import { bindPasswordToggle } from './field-actions.js';
 
 import { createAuthRouter, requiresAccount } from './auth-routing.js';
 import { showSessionSplash } from './session-reload.js';
@@ -18,7 +19,7 @@ export function initAuthView({ account, router, popupNavigation, restartSession 
   const recoveryBack = document.querySelector('#auth-recovery-back');
   const resumeButton = document.querySelector('#auth-resume-demo');
   const socialButtons = [...document.querySelectorAll('[data-auth-social]')];
-  const toggle = document.querySelector('#auth-password-toggle');
+  const setPasswordVisible = bindPasswordToggle(password, document.querySelector('#auth-password-toggle'));
   const tabs = ['login', 'register'].map(id => document.querySelector(`#auth-tab-${id}`));
   let mode = 'login', pending = null, opener = null, completed = false;
   let dialogVersion = 0, activeVersion = null;
@@ -111,10 +112,8 @@ export function initAuthView({ account, router, popupNavigation, restartSession 
     accepted.required = mode === 'register';
     forgot.hidden = mode === 'register';
     password.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
-    password.type = 'password';
+    setPasswordVisible(false);
     password.value = '';
-    toggle.setAttribute('aria-pressed', 'false');
-    toggle.setAttribute('aria-label', 'Show password');
     submit.textContent = mode === 'register' ? 'Register' : 'Login';
     document.querySelector('#auth-title').textContent = mode === 'register' ? 'Register' : 'Login';
     document.querySelector('#auth-panel').setAttribute('aria-labelledby', `auth-tab-${mode}`);
@@ -230,7 +229,7 @@ export function initAuthView({ account, router, popupNavigation, restartSession 
     delete document.body.dataset.authDialog;
     pending = null;
     form.reset();
-    password.type = 'password';
+    setPasswordVisible(false);
     message();
     if (!completed && opener?.isConnected && !document.querySelector('dialog[open]')) opener.focus({ preventScroll: true });
   });
@@ -243,12 +242,6 @@ export function initAuthView({ account, router, popupNavigation, restartSession 
       select(['login', 'register'][next]);
       tabs[next].focus();
     });
-  });
-  toggle.addEventListener('click', () => {
-    const visible = password.type === 'password';
-    password.type = visible ? 'text' : 'password';
-    toggle.setAttribute('aria-pressed', String(visible));
-    toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
   });
   document.querySelector('#auth-terms-toggle').addEventListener('click', event => {
     const terms = document.querySelector('#auth-terms');

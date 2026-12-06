@@ -9,6 +9,7 @@ import { loadCardImage, setCardImageSource, waitForVisibleCardArtwork } from './
 import { gameCard } from './catalog-game-card.js';
 import { catalogSortLabels, enhanceCatalogSelect } from './catalog-select.js';
 import { changeCatalogGameType, resetCatalogFilters } from './catalog-filter-state.js';
+import { bindSearchClear } from './field-actions.js';
 
 let controller;
 const SHELF_GAME_LIMIT = 24;
@@ -123,6 +124,7 @@ export function initCatalogView({ router, member, openSearch } = {}) {
     providerSelect, gameTypeSelect, collectionSelect, sortSelect, sortNote, pagination, details, browser, searchClear, lobbySearchLink,
     filterPanel, hero, toolbar].every(Boolean)) return;
   const tracks = new Set(), scrollTargets = new WeakMap();
+  const syncClear = bindSearchClear(input, searchClear, () => updateFilters({ query: '' }));
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let renderedKey = '', results = null, inputTimer = 0, detailsId = '', composing = false;
   function updatePromotionsOffset() {
@@ -337,7 +339,7 @@ export function initCatalogView({ router, member, openSearch } = {}) {
     if (input.value !== (route.query || '')) input.value = route.query || '';
     input.placeholder = getCatalogSearchPlaceholder(model);
     input.setAttribute('aria-label', input.placeholder);
-    searchClear.hidden = !input.value;
+    syncClear();
     filterPanel.hidden = home || directory;
     providerSelect.closest('.catalog-page-filter').hidden = directory || model.type === 'provider';
     gameTypeSelect.closest('.catalog-page-filter').hidden = directory || model.type === 'family';
@@ -480,14 +482,14 @@ export function initCatalogView({ router, member, openSearch } = {}) {
   function resetFilters() {
     window.clearTimeout(inputTimer);
     input.value = '';
-    searchClear.hidden = true;
+    syncClear();
     const route = router.getRoute();
     router.navigate(resetCatalogFilters(route), { preserveScroll: true, focus: false });
     input.focus({ preventScroll: true });
   }
   function queueSearch() {
     window.clearTimeout(inputTimer);
-    searchClear.hidden = !input.value;
+    syncClear();
     if (!composing) inputTimer = window.setTimeout(() => updateFilters({ query: input.value }, { replace: true }), 180);
   }
   function commitPendingSearch() {
@@ -502,12 +504,6 @@ export function initCatalogView({ router, member, openSearch } = {}) {
   });
   input.addEventListener('compositionstart', () => { composing = true; window.clearTimeout(inputTimer); });
   input.addEventListener('compositionend', () => { composing = false; queueSearch(); });
-  searchClear.addEventListener('click', () => {
-    input.value = '';
-    searchClear.hidden = true;
-    updateFilters({ query: '' });
-    input.focus({ preventScroll: true });
-  });
   document.querySelector('#catalog-page-search-form').addEventListener('submit', event => {
     event.preventDefault();
     window.clearTimeout(inputTimer);

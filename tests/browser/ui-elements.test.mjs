@@ -27,6 +27,33 @@ test('the gallery uses real controls, searches across families and isolates save
   assert.deepEqual(await visibleFamilies(), ['fields-title']);
 
   const fields = page.locator('section[aria-labelledby="fields-title"]');
+  const scoped = fields.getByRole('searchbox');
+  await scoped.fill('Nunchucks');
+  await fields.getByText(/^[1-9]\d* matching games?$/).waitFor();
+  await fields.getByRole('button', { name: 'Clear search' }).click();
+  assert.equal(await scoped.inputValue(), '');
+  assert.ok(await scoped.evaluate(el => el === document.activeElement));
+
+  const opener = fields.getByRole('button', { name: 'Search games', exact: true });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Search all games' });
+  const fullSearch = dialog.getByRole('searchbox');
+  await fullSearch.waitFor();
+  assert.ok(await fullSearch.evaluate(el => el === document.activeElement));
+  await fullSearch.fill('Nunchucks');
+  await dialog.getByRole('button', { name: 'View Nunchucks by NetEnt' }).waitFor();
+  await fullSearch.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.ok(await opener.evaluate(el => el === document.activeElement));
+  assert.equal(new URL(page.url()).hash, '#fields-title');
+
+  const name = fields.getByLabel('Display name', { exact: true });
+  assert.equal(await fields.locator('[data-state="focus"]').count(), 0);
+  await name.click();
+  assert.ok(await name.evaluate(el => el === document.activeElement));
+  await name.press('Tab');
+  assert.ok(await name.evaluate(el => el !== document.activeElement));
+
   const password = fields.getByLabel('Password', { exact: true });
   await fields.getByRole('button', { name: 'Show password' }).click();
   assert.equal(await password.getAttribute('type'), 'text');
@@ -49,6 +76,22 @@ test('the gallery uses real controls, searches across families and isolates save
     await page.setViewportSize(viewport);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, `Gallery fits the ${viewport.width}px viewport`);
+    const sizes = await fields.locator('input:not([type="checkbox"]), select, textarea').evaluateAll(inputs =>
+      inputs.map(input => {
+        const field = input.closest('.ui-field-shell') || input;
+        const style = getComputedStyle(field);
+        return {
+          type: input.type, height: field.getBoundingClientRect().height,
+          radius: style.borderRadius, inset: style.paddingInlineStart, font: getComputedStyle(input).fontSize,
+        };
+      }));
+    for (const field of sizes) {
+      assert.equal(field.radius, '10px');
+      assert.equal(field.inset, '12px');
+      assert.equal(field.font, '16px');
+      if (field.type === 'textarea') assert.ok(field.height > 48);
+      else assert.equal(field.height, field.type === 'search' ? 44 : 48);
+    }
   }
 
   await nav.locator('a[href="#lighting-title"]').click();

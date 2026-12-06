@@ -4,7 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { PAGE_SIZE, pageSlice } from '../public/catalog-page-model.js';
 
-const modules = ['catalog-game-card.js', 'catalog-view.js'];
+const modules = ['catalog-game-card.js', 'field-actions.js', 'catalog-view.js'];
 const source = (await Promise.all(modules.map(file =>
   readFile(new URL(`../public/${file}`, import.meta.url), 'utf8')))).join('\n')
   .replace(/^import .*;\r?\n/gm, '').replaceAll('export function ', 'function ');

@@ -159,7 +159,7 @@ html:has(.profile-summary[open]) { overflow: hidden; }
 .profile-editor__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .625rem; padding-top: 1.25rem; border-top: 1px solid var(--border-default); }
 .profile-editor__fields .feature-field { font-size: .9375rem; font-weight: 400; }
 .profile-summary .feature-button { font-size: .9375rem; font-weight: 500; }
-.profile-editor__fields .feature-input { --field-height: 3rem; --field-radius-offset: 0px; --field-surface: var(--surface-subtle); font-weight: 400; transition: border-color 160ms ease, background-color 160ms ease; }
+.profile-editor__fields .feature-input { --field-surface: var(--surface-subtle); transition: border-color 160ms ease, background-color 160ms ease; }
 .profile-editor__fields .feature-input:focus { --field-surface: var(--surface-control); }
 .profile-editor__actions .feature-button { border: 1px solid var(--border-default); border-radius: .625rem; background: var(--surface-subtle); }
 .profile-editor__actions .feature-button:focus-visible { background-color: var(--surface-control); }

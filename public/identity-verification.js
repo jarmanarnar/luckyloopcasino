@@ -11,9 +11,9 @@ export function initIdentityVerification({ account, auth, router, onVerified, do
   const description = node('p', 'achievement-dialog__description');
   const form = node('form', 'identity-verification__form');
   const label = node('label'); label.htmlFor = 'identity-verification-contact';
-  const contact = node('input'); contact.id = label.htmlFor; contact.required = true;
+  const contact = node('input', 'feature-input'); contact.id = label.htmlFor; contact.required = true;
   const codeLabel = node('label', '', 'Verification code'); codeLabel.htmlFor = 'identity-verification-code';
-  const code = node('input'); code.id = codeLabel.htmlFor; code.type = 'text'; code.inputMode = 'numeric'; code.autocomplete = 'one-time-code'; code.pattern = '[0-9]{4,10}'; code.maxLength = 10;
+  const code = node('input', 'feature-input'); code.id = codeLabel.htmlFor; code.type = 'text'; code.inputMode = 'numeric'; code.autocomplete = 'one-time-code'; code.pattern = '[0-9]{4,10}'; code.maxLength = 10;
   const status = node('p', 'achievement-dialog__notice'); status.setAttribute('role', 'status');
   const submit = node('button', 'achievement-claim'); submit.type = 'submit';
   const resend = node('button', 'achievement-dialog__secondary', 'Send a new code'); resend.type = 'button';
