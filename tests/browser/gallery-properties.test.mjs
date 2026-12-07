@@ -163,8 +163,8 @@ test('design properties follow each gallery component and preview edits stay on 
   const all = buyPanel.locator('.inspector-all');
   await all.locator(':scope > summary').click();
   await all.locator('input').fill('border-top-left-radius');
-  assert.ok(await all.getByText('border-top-left-radius', { exact: true }).isVisible());
-  assert.equal(await all.getByText('font-family', { exact: true }).count(), 0);
+  await all.getByText('border-top-left-radius', { exact: true }).waitFor({ state: 'visible' });
+  await all.getByText('font-family', { exact: true }).waitFor({ state: 'detached' });
   await buyPanel.locator('.inspector-advanced > summary').click();
 
   const defaultColor = await buy.evaluate(styleOf, 'color');
