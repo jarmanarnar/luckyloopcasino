@@ -23,7 +23,11 @@ export function createMemberState(saved = {}) {
   return {
     profile: { displayName: displayName.length >= 2 ? displayName : 'Loop Player', avatar: avatars.has(saved?.profile?.avatar) ? saved.profile.avatar : 'L',
       ...(isProfilePhoto(saved?.profile?.photo) ? { photo: saved.profile.photo } : {}) },
-    settings: { hideBalance: saved?.settings?.hideBalance === true, reducedMotion: saved?.settings?.reducedMotion === true },
+    settings: {
+      hideBalance: saved?.settings?.hideBalance === true,
+      reducedMotion: saved?.settings?.reducedMotion === true,
+      hidePromotions: saved?.settings?.hidePromotions === true,
+    },
     attendance: { lastVisit: iso(saved?.attendance?.lastVisit) ? saved.attendance.lastVisit : null,
       streak: Number.isSafeInteger(saved?.attendance?.streak) && saved.attendance.streak > 0 ? saved.attendance.streak : 0,
       bestStreak: Math.max(0, ...[saved?.attendance?.bestStreak, saved?.attendance?.streak].filter(Number.isSafeInteger)) },

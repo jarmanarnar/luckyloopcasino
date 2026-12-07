@@ -42,7 +42,7 @@ export function initLobbyPromotions({ router, account, document: doc = document 
   let selected = null, opener = null, handoff = false;
   const immersivePlayer = () => doc.body.dataset.playerMobile === 'true'
     || doc.body.dataset.playerFullscreen === 'true';
-  const canOpen = () => account.isSignedIn() && !immersivePlayer() && !doc.querySelector('dialog[open]');
+  const canOpen = () => !dock.hidden && account.isSignedIn() && !immersivePlayer() && !doc.querySelector('dialog[open]');
 
   const triggers = LOBBY_PROMOTIONS.map(promotion => {
     const trigger = node('button', 'lobby-promotions__trigger'); trigger.type = 'button';
@@ -106,7 +106,7 @@ export function initLobbyPromotions({ router, account, document: doc = document 
   };
   router.subscribe(syncRoute); syncRoute(router.getRoute());
   function syncAccount() {
-    dock.hidden = !account.isSignedIn();
+    dock.hidden = !account.isSignedIn() || account.getMemberState().settings?.hidePromotions === true;
     if (!dialog.open) return;
     if (dock.hidden) dialog.close();
     else render();

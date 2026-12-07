@@ -103,26 +103,29 @@ function settings(ctx) {
   header.append(icon, ctx.node('h2', 'feature-section-title', 'Display preferences'));
   form.append(header);
   const state = ctx.state().settings;
-  const reduced = ctx.node('input');
-  reduced.type = 'checkbox'; reduced.name = 'reducedMotion'; reduced.checked = state.reducedMotion;
-  const hidden = ctx.node('input');
-  hidden.type = 'checkbox'; hidden.name = 'hideBalance'; hidden.checked = state.hideBalance;
-  const motionRow = ctx.node('label', 'feature-setting');
-  const motionCopy = ctx.node('span');
-  motionCopy.append(ctx.node('strong', '', 'Reduce motion'), ctx.node('small', 'feature-muted', 'Pause automatic banners and reduce interface animation.'));
-  motionRow.append(motionCopy, reduced);
-  const balanceRow = ctx.node('label', 'feature-setting');
-  const balanceCopy = ctx.node('span');
-  balanceCopy.append(ctx.node('strong', '', 'Hide header balance'), ctx.node('small', 'feature-muted', 'Mask the amount in the top bar.'));
-  balanceRow.append(balanceCopy, hidden);
+  const controls = [
+    ['reducedMotion', 'Reduce motion', 'Pause automatic banners and reduce interface animation.'],
+    ['hideBalance', 'Hide header balance', 'Mask the amount in the top bar.'],
+    ['hidePromotions', 'Hide floating promotions', 'Hide the gift and trophy buttons on the side of the screen.'],
+  ].map(([name, title, description]) => {
+    const input = ctx.node('input');
+    input.type = 'checkbox'; input.name = name; input.checked = state[name] === true;
+    const row = ctx.node('label', 'feature-setting');
+    const copy = ctx.node('span');
+    copy.append(ctx.node('strong', '', title), ctx.node('small', 'feature-muted', description));
+    row.append(copy, input);
+    form.append(row);
+    return input;
+  });
   const save = ctx.node('button', 'feature-button feature-button--primary', 'Save preferences');
   save.type = 'submit';
-  form.append(motionRow, balanceRow, save);
+  form.append(save);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const patch = {};
-    if (reduced.checked !== state.reducedMotion) patch.reducedMotion = reduced.checked;
-    if (hidden.checked !== state.hideBalance) patch.hideBalance = hidden.checked;
+    for (const input of controls) {
+      if (input.checked !== (state[input.name] === true)) patch[input.name] = input.checked;
+    }
     save.disabled = true;
     try { if (await ctx.saveSettings(patch)) ctx.notify('Preferences saved.'); }
     finally { save.disabled = false; }

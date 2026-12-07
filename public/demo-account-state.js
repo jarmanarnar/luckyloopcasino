@@ -132,7 +132,7 @@ export function applyAccountCommand(current, command, now = new Date()) {
       else next.member.profile.photo = patch.photo;
     }
   } else if (command.type === 'settings') {
-    for (const key of ['hideBalance', 'reducedMotion']) {
+    for (const key of ['hideBalance', 'reducedMotion', 'hidePromotions']) {
       if (Object.hasOwn(command.patch || {}, key)) next.member.settings[key] = command.patch[key] === true;
     }
   } else if (command.type === 'notifications-read') {
