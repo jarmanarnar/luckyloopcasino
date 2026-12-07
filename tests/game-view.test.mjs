@@ -21,7 +21,7 @@ const additionalNativeGames = [
   RELAX_GAMES[0],
 ];
 
-function gamePage({ hash = '', scrollY = 0, routerMode = false, currency = 'GC', preplay = true, viewportWidth = 1280, signedIn = true, bgamingOrigin = 'https://demo.bgaming-network.com', navigatorInfo = { maxTouchPoints: 0 } } = {}) {
+function gamePage({ hash = '', scrollY = 0, routerMode = false, currency = 'GC', preplay = true, viewportWidth = 1280, coarsePointer = viewportWidth <= 1024, signedIn = true, bgamingOrigin = 'https://demo.bgaming-network.com', navigatorInfo = { maxTouchPoints: 0 } } = {}) {
   const frames = [], readiness = [], resizers = [], raf = new Map(), timers = new Map(), scrolls = [], externalOpens = [];
   let nextId = 1, currentHash = hash;
   const document = { activeElement: null };
@@ -80,7 +80,7 @@ function gamePage({ hash = '', scrollY = 0, routerMode = false, currency = 'GC',
   }
   const ids = ['lobby-view', 'game-view', 'game-frame-host', 'game-load-status',
     'game-loading', 'game-loading-reveal', 'game-loading-retry', 'game-loading-back', 'catalog-shelves', 'results', 'game-theater', 'game-fullscreen'];
-  if (preplay) ids.push('game-preplay', 'game-preplay-guest', 'game-preplay-member', 'game-favorite-compact', 'game-play-gc', 'game-play-sc', 'game-preplay-fullscreen', 'game-play-confirm', 'game-coin-info', 'game-coin-question', 'game-coin-answer', 'game-coin-info-trigger', 'game-coin-info-anchor');
+  if (preplay) ids.push('game-preplay', 'game-preplay-guest', 'game-preplay-member', 'game-play-gc', 'game-play-sc', 'game-preplay-fullscreen', 'game-play-confirm', 'game-coin-info', 'game-coin-question', 'game-coin-answer', 'game-coin-info-trigger', 'game-coin-info-anchor');
   const nodes = Object.fromEntries(ids.map(id => [id, new Node(id)]));
   document.body = new Node('body');
   document.body.append(nodes['lobby-view'], nodes['game-view'], nodes.results);
@@ -109,7 +109,16 @@ function gamePage({ hash = '', scrollY = 0, routerMode = false, currency = 'GC',
     innerWidth: viewportWidth, scrollX: 0, scrollY,
     location: { get hash() { return currentHash; }, set hash(value) { currentHash = value && !value.startsWith('#') ? `#${value}` : value; } },
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
-    matchMedia(query) { return { matches: query === '(width <= 1024px)' && viewportWidth <= 1024, addEventListener() {} }; },
+    matchMedia(query) {
+      return {
+        get matches() {
+          if (query === '(width <= 1024px) and (pointer: coarse)') return window.innerWidth <= 1024 && coarsePointer;
+          if (query === '(width <= 1024px)') return window.innerWidth <= 1024;
+          return query === '(any-pointer: coarse)' && coarsePointer;
+        },
+        addEventListener() {},
+      };
+    },
     setTimeout(callback, delay = 0) { const id = nextId++; timers.set(id, { callback, delay }); return id; },
     clearTimeout(id) { timers.delete(id); },
     requestAnimationFrame(callback) { const id = nextId++; raf.set(id, callback); return id; },
@@ -195,18 +204,20 @@ function gamePage({ hash = '', scrollY = 0, routerMode = false, currency = 'GC',
   };
 }
 
-test('initial lobby and direct game links preload one inactive frame and reuse it on Play', () => {
+test('initial lobby and direct game links create a provider frame only on Play', () => {
   const lobby = gamePage();
   assert.equal(lobby.document.querySelector('#back-to-lobby'), null);
   assert.equal(lobby.document.body.dataset.view, 'lobby');
   assert.equal(lobby.nodes['game-view'].hidden, true);
   assert.equal(lobby.reinitialize(), lobby.api);
   assert.equal(lobby.resizers.length, 1);
+  assert.equal(lobby.frames.length, 0);
 
   const page = gamePage({ hash: '#game=alpha' });
   assert.equal(page.document.body.dataset.view, 'game');
   assert.equal(page.nodes['lobby-view'].hidden, true);
-  assert.equal(page.frames.length, 1);
+  assert.equal(page.frames.length, 0);
+  assert.equal(page.readiness.length, 0);
   page.play();
   assert.equal(page.frames.length, 1);
   assert.equal(page.frames[0].title, 'Alpha demo');
@@ -247,13 +258,13 @@ test('native provider loaders hand off without claiming complete game readiness'
   }
 });
 
-test('desktop game details prepare a single GC preview and skip the provider in SC', async () => {
+test('desktop provider games start only after confirming Gold Coins', async () => {
   for (const { gameId, bgamingOrigin } of nativeLoaders) {
     for (const currency of ['GC', 'SC']) {
       const page = gamePage({ hash: `#/games/${gameId}`, routerMode: true, currency, bgamingOrigin });
       page.flushTimers(); page.flushPaint();
-      assert.equal(page.frames.length, currency === 'GC' ? 1 : 0);
-      assert.equal(page.readiness.length, currency === 'GC' ? 1 : 0);
+      assert.equal(page.frames.length, 0);
+      assert.equal(page.readiness.length, 0);
       assert.equal(page.nodes['game-preplay'].hidden, false);
       page.play();
       await new Promise(resolve => setImmediate(resolve));
@@ -264,7 +275,7 @@ test('desktop game details prepare a single GC preview and skip the provider in 
   }
 });
 
-test('3 Oaks shares the responsive player layout and reuses its GC preview on Play', async () => {
+test('3 Oaks shares the responsive chooser and starts on confirmed GC Play', async () => {
   const game = THREE_OAKS_GAMES[0];
   for (const viewportWidth of [390, 1280]) for (const currency of ['GC', 'SC']) {
     const page = gamePage({ hash: `#/games/${game.id}`, routerMode: true, preplay: true, viewportWidth, currency });
@@ -275,7 +286,7 @@ test('3 Oaks shares the responsive player layout and reuses its GC preview on Pl
     view.bounds = { width: 400, height: 650 }; page.resizers[0].callback();
     assert.equal(view.dataset.compactPreplay, 'true', 'a narrow lane uses the shared compact layout');
     view.bounds.width = 1200; page.resizers[0].callback();
-    assert.equal(page.frames.length, currency === 'GC' ? 1 : 0, 'resizing preserves an existing GC preview');
+    assert.equal(page.frames.length, 0, 'resizing the chooser cannot boot a game');
     assert.equal(view.dataset.compactPreplay, String(mobile), 'widening restores the desktop layout');
     assert.equal(page.nodes['game-loading'].hidden, true);
     assert.equal(page.nodes['game-preplay'].hidden, false);
@@ -289,7 +300,7 @@ test('3 Oaks shares the responsive player layout and reuses its GC preview on Pl
       assert.equal(page.frames.length, 0);
       page.nodes['game-play-gc'].emit('click');
       await new Promise(resolve => setImmediate(resolve));
-      assert.equal(page.frames.length, 1, 'selecting GC starts its inert preview');
+      assert.equal(page.frames.length, 0, 'selecting GC keeps the chooser open until confirmation');
       assert.equal(view.dataset.compactPreplay, String(mobile));
       page.nodes['game-play-confirm'].emit('click');
       await new Promise(resolve => setImmediate(resolve));
@@ -481,10 +492,10 @@ test('catalog cards open one integrated details/player and preserve the details 
   page.launch('alpha');
   assert.equal(page.router.getRoute().type, 'game-details');
   assert.equal(page.router.getRoute().from, '#/providers/red-tiger?q=luck&sort=az');
-  assert.equal(page.frames.length, 1, 'opening game details prepares its preview');
+  assert.equal(page.frames.length, 0);
   page.router.navigate({ type: 'game', gameId: 'alpha', from: formatRoute(page.router.getRoute()) });
   assert.equal(parseRoute(page.router.getRoute().from).type, 'game-details');
-  assert.equal(page.frames.length, 1);
+  assert.equal(page.frames.length, 0);
   page.play();
   const frame = page.frames[0];
   let rendered = false;
@@ -516,7 +527,7 @@ test('returning from legacy play to same details keeps the existing iframe', () 
 
 test('Escape from a refreshed game returns to the originating category route without resetting home', () => {
   const page = gamePage({ hash: '#game=alpha&from=%23%2Ffruit%3Fprovider%3Dred-tiger', routerMode: true });
-  assert.equal(page.frames.length, 1);
+  assert.equal(page.frames.length, 0);
   page.play();
   page.escape();
   assert.equal(page.router.getRoute().type, 'category');
@@ -557,7 +568,7 @@ test('SC play navigation is blocked; GC still mounts its independent demo', () =
   assert.equal(page.verificationOpens(), 1);
   page.setCurrency('GC');
   page.router.navigate({ type: 'game', gameId: 'alpha' });
-  assert.equal(page.frames.length, 1);
+  assert.equal(page.frames.length, 0);
   page.play();
   assert.equal(page.frames.length, 1);
   page.setCurrency('SC');
@@ -568,9 +579,9 @@ test('SC play navigation is blocked; GC still mounts its independent demo', () =
 });
 
 
-test('GC Play reuses the loading preview and waits for the provider before enabling it', () => {
+test('GC Play starts the provider immediately and waits for readiness before enabling it', () => {
  const page = gamePage({ hash: '#game=alpha', routerMode: true, preplay: true });
- assert.equal(page.frames.length, 1);
+ assert.equal(page.frames.length, 0);
  assert.equal(page.nodes['game-preplay'].hidden, false);
  page.play();
  assert.equal(page.frames.length, 1);
@@ -595,45 +606,39 @@ test('Gold Coins reveals directly in details without route change or frame repla
  assert.equal(page.document.body.dataset.playerActive, 'true');
 });
 
-test('a ready preview stays inert behind the chooser until Play activates the same frame', () => {
+test('the currency chooser stays idle while waiting for Play, even if the page is left open', () => {
   const page = gamePage({ hash: '#/games/alpha', routerMode: true });
   const { nodes } = page;
-  const frame = nodes['game-frame-host'].children[0];
-  page.readiness[0].ready('provider-ready');
+  page.flushTimers();
   page.flushPaint(); page.flushPaint();
-  assert.equal(nodes['game-view'].dataset.previewReady, 'true');
+  nodes['game-loading-retry'].emit('click');
+  nodes['game-loading-reveal'].emit('click');
   assert.equal(nodes['game-preplay'].hidden, false);
   assert.equal(nodes['game-loading'].hidden, true);
-  assert.equal(frame.inert, true);
-  assert.equal(frame.getAttribute('aria-hidden'), 'true');
+  assert.equal(nodes['game-frame-host'].children.length, 0);
+  assert.equal(page.frames.length, 0);
+  assert.equal(page.readiness.length, 0);
   assert.equal(page.document.body.dataset.playerActive, 'false');
   assert.deepEqual(page.gameVisits, []);
 
   page.play();
-  assert.equal(nodes['game-frame-host'].children[0], frame);
+  page.play();
   assert.equal(page.frames.length, 1);
+  assert.equal(page.readiness.length, 1);
   assert.equal(nodes['game-preplay'].hidden, true);
-  assert.equal(nodes['game-loading'].hidden, true);
-  assert.equal(frame.inert, false);
-  assert.equal(frame.getAttribute('aria-hidden'), null);
-  assert.deepEqual(page.gameVisits, ['alpha']);
+  assert.equal(nodes['game-loading'].hidden, false);
+  assert.equal(nodes['game-frame-host'].children[0], page.frames[0]);
 });
 
-test('a background error keeps the poster and chooser; Play starts a fresh attempt', () => {
+test('browsing between games before Play only boots the final selection', () => {
   const page = gamePage({ hash: '#/games/alpha', routerMode: true });
-  const { nodes } = page;
-  const failed = page.frames[0];
-  failed.emit('error');
-  page.readiness[0].ready('obsolete'); page.flushPaint(); page.flushPaint();
-  assert.equal(failed.isConnected, false);
-  assert.equal(nodes['game-preplay'].hidden, false);
-  assert.equal(nodes['game-loading'].hidden, true);
-  assert.notEqual(nodes['game-view'].dataset.previewReady, 'true');
-
+  page.navigate('#/games/beta');
+  page.flushTimers(); page.flushPaint();
+  assert.equal(page.frames.length, 0);
   page.play();
-  assert.equal(page.frames.length, 2);
-  assert.equal(nodes['game-frame-host'].children[0], page.frames[1]);
-  assert.equal(nodes['game-loading'].hidden, false);
+  assert.equal(page.frames.length, 1);
+  assert.equal(page.frames[0].title, 'Beta demo');
+  assert.equal(page.nodes['game-loading'].hidden, false);
   assert.deepEqual(page.gameVisits, []);
 });
 
@@ -687,11 +692,11 @@ test('failed provider offers local retry and return to the same details without 
   retried.emit('error');
   nodes['game-loading-back'].emit('click');
   assert.deepEqual(page.router.getRoute(), route);
-  assert.equal(nodes['game-frame-host'].children[0], page.frames[2]);
+  assert.equal(nodes['game-frame-host'].children.length, 0);
   assert.equal(nodes['game-preplay'].hidden, false);
   page.readiness[1].ready('stale'); page.flushPaint(); page.flushPaint();
-  assert.equal(page.frames[2].inert, true);
-  assert.notEqual(nodes['game-view'].dataset.previewReady, 'true');
+  assert.equal(page.frames.length, 2);
+  assert.equal(nodes['game-loading'].hidden, true);
   assert.deepEqual(page.gameVisits, []);
   page.play();
   assert.equal(page.frames.length, 3);
@@ -730,10 +735,10 @@ test('slow provider window can be opened explicitly to reach a provider prompt',
   assert.equal(page.nodes['game-view'].dataset.readySource, 'manual');
 });
 
-test('mobile GC preview stays outside immersive mode until Play', () => {
+test('mobile GC chooser stays outside immersive mode until Play', () => {
  const page = gamePage({ hash: '#/games/alpha', routerMode: true, preplay: true, viewportWidth: 390 });
  const route = page.router.getRoute(), view = page.nodes['game-view'];
- assert.equal(page.frames.length, 1);
+ assert.equal(page.frames.length, 0);
  assert.equal(view.dataset.compactPreplay, 'true');
  assert.equal(page.document.body.dataset.playerMobile, 'false');
  assert.equal(page.nodes['game-preplay'].hidden, false);
@@ -760,11 +765,11 @@ test('narrow content uses the compact chooser without disturbing a running deskt
  assert.equal(view.dataset.compactPreplay, 'false');
  view.bounds = { width: 550, height: 500 }; page.resizers[0].callback();
  assert.equal(view.dataset.compactPreplay, 'true');
- assert.equal(host.children[0], page.frames[0]);
- assert.equal(page.readiness.length, 1);
+ assert.equal(host.children.length, 0);
+ assert.equal(page.readiness.length, 0);
  view.bounds.width = 600; page.resizers[0].callback();
  assert.equal(view.dataset.compactPreplay, 'false');
- assert.equal(page.frames.length, 1);
+ assert.equal(page.frames.length, 0);
  page.nodes['game-play-confirm'].emit('click');
  const mounted = page.frames[0];
  view.bounds.width = 550; page.resizers[0].callback();
@@ -772,13 +777,22 @@ test('narrow content uses the compact chooser without disturbing a running deskt
  assert.equal(host.children[0], mounted);
 });
 
-test('desktop currency changes remove the GC preview during SC verification', async () => {
+test('a narrow window with a mouse keeps desktop player controls during play', () => {
+  const page = gamePage({ hash: '#/games/alpha', routerMode: true, viewportWidth: 621, coarsePointer: false });
+  assert.equal(page.nodes['game-view'].dataset.mobile, 'false');
+  page.play();
+  assert.equal(page.document.body.dataset.playerMobile, 'false');
+  assert.equal(page.nodes['game-theater'].hidden, false);
+  assert.equal(page.frames.length, 1);
+});
+
+test('desktop currency changes require a new confirmation to start a GC session', async () => {
  const viewportWidth = 1440;
  const page = gamePage({ hash: '#/games/alpha', routerMode: true, preplay: true, viewportWidth });
  const route = page.router.getRoute();
  page.nodes['game-play-sc'].emit('click'); await new Promise(resolve => setImmediate(resolve));
  const view = page.nodes['game-view'];
- assert.equal(page.frames.length, 1);
+ assert.equal(page.frames.length, 0);
  assert.equal(page.nodes['game-frame-host'].children.length, 0);
  assert.equal(page.verificationOpens(), 0);
  assert.equal(page.nodes['game-preplay'].hidden, false);
@@ -788,21 +802,23 @@ test('desktop currency changes remove the GC preview during SC verification', as
  assert.equal(page.verificationOpens(), 1);
  assert.equal(page.nodes['game-preplay'].hidden, false);
  assert.equal(page.document.body.dataset.playerActive, 'false');
- assert.equal(page.frames.length, 1);
+ assert.equal(page.frames.length, 0);
  assert.deepEqual(page.gameVisits, []);
  page.nodes['game-play-gc'].emit('click'); await new Promise(resolve => setImmediate(resolve));
- assert.equal(page.frames.length, 2);
+ assert.equal(page.frames.length, 0);
  assert.equal(view.dataset.mode, 'GC');
  assert.equal(page.nodes['game-preplay'].hidden, false);
  page.play();
- assert.equal(page.frames.length, 2);
+ assert.equal(page.frames.length, 1);
  assert.equal(view.dataset.sessionKind, 'public-demo');
- assert.equal(page.frames[1].inert, true);
+ assert.equal(page.frames[0].inert, true);
  assert.equal(page.router.getRoute(), route);
  page.setCurrency('SC');
  assert.equal(page.nodes['game-frame-host'].children.length, 0);
  page.setCurrency('GC');
- assert.equal(page.frames.length, 3, 'returning to GC prepares a fresh preview');
+ assert.equal(page.frames.length, 1, 'returning to GC waits for Play');
+ page.play();
+ assert.equal(page.frames.length, 2);
 });
 
 test('preplay explanation follows the selected currency without changing play behavior', async () => {
@@ -849,7 +865,7 @@ test('coin tooltip supports hover, keyboard dismissal and the first touch tap', 
  assert.equal(page.nodes['game-view'].hidden, false, 'Escape dismisses help before leaving the game');
 });
 
-test('mobile Super Coins removes the GC preview and opens verification with only the card visible', async () => {
+test('mobile Super Coins opens verification with only the chooser visible', async () => {
  const page = gamePage({ hash: '#/games/alpha', routerMode: true, preplay: true, viewportWidth: 390 });
  page.nodes['game-play-sc'].emit('click'); await new Promise(resolve => setImmediate(resolve));
  page.nodes['game-play-confirm'].emit('click'); await new Promise(resolve => setImmediate(resolve));
@@ -899,7 +915,8 @@ test('signing in on public game details restores the normal coin chooser and sig
   assert.equal(page.nodes['game-preplay'].hidden, false);
   assert.equal(page.nodes['game-preplay-guest'].hidden, true);
   assert.equal(page.nodes['game-preplay-member'].hidden, false);
-  assert.equal(page.frames.length, 1, 'sign-in prepares an inert preview behind the chooser');
+  assert.equal(page.frames.length, 0, 'sign-in returns to the chooser');
+  assert.equal(page.readiness.length, 0);
   assert.deepEqual(page.gameVisits, [], 'preparing the chooser does not count as playing');
   page.play();
   assert.equal(page.frames.length, 1);
@@ -912,7 +929,7 @@ test('signing in on public game details restores the normal coin chooser and sig
   assert.equal(page.nodes['game-view'].dataset.access, 'guest');
   assert.equal(page.nodes['game-preplay'].hidden, false);
   page.readiness[0].ready('expired'); page.flushPaint(); page.flushPaint();
-  assert.notEqual(page.nodes['game-view'].dataset.previewReady, 'true');
+  assert.equal(page.document.body.dataset.playerActive, 'false');
   assert.equal(page.nodes['lobby-view'].hidden, true, 'the lobby cannot cover the public details after logout');
   page.setCurrency('SC'); page.setCurrency('GC');
   assert.equal(page.frames.length, 1);

@@ -9,7 +9,7 @@ import { createSiteMenuItem } from './site-menu.js';
 import { createUiIcon } from './ui-icons.js';
 import { getAppTemplate, createExample as example, describeExample } from './ui-elements-source.js';
 import { bindSearchClear } from './field-actions.js';
-import { createGameDetailsCard } from './game-details-card.js';
+import { createCatalogGameDetails } from './game-details-view.js';
 
 const gameIds = ['hacksaw-1233', 'SanQuentin2', 'relax-money-train-4', 'jackandbeanstalk',
   'hacksaw-1067', 'Mental2', 'piggyrichesbegin', 'hacksaw-1352', 'buffalocollector'];
@@ -141,38 +141,27 @@ function appendBanners(root, source) {
 }
 
 function appendGameDetails(root) {
-  const host = example(root, 'פרטי משחק ומועדפים');
-  const identity = node('span', 'game-details-identity');
-  const name = node('span', 'game-details-name');
-  const byline = node('span', 'game-details-provider');
-  const provider = node('a', 'game-details-link game-details-provider-link');
-  provider.setAttribute('role', 'link');
-  provider.tabIndex = 0;
-  byline.append('By ', provider);
-  identity.append(name, byline);
-  const body = node('div', 'game-details-body');
-  body.id = 'gallery-game-details-content';
-  const favorite = node('button', 'game-details-favorite');
-  const label = node('span');
-  favorite.append(createShelfIcon('favorites'), label);
-  body.append(favorite);
-  host.append(createGameDetailsCard(identity, createUiIcon('left', 'game-details-chevron'), body));
-  let current;
-  const saved = new Set();
-  function render(game) {
-    current = game;
-    name.textContent = game.title;
-    provider.textContent = game.providerName;
-    provider.append(createUiIcon('left', 'game-details-provider-arrow'));
-    favorite.setAttribute('aria-pressed', String(saved.has(game.id)));
-    label.textContent = saved.has(game.id) ? 'Saved' : 'Favorite';
-  }
-  favorite.addEventListener('click', () => {
-    if (saved.has(current.id)) saved.delete(current.id);
-    else saved.add(current.id);
-    render(current);
+  const host = example(root, 'פרטי משחק ומועדפים', true);
+  const game = games[0];
+  const card = createCatalogGameDetails(game, {
+    idPrefix: 'gallery-game-details', expanded: true,
+    routeLink(text, route, className = 'game-details-link') {
+      const link = node('a', className, text);
+      link.setAttribute('role', 'link');
+      link.tabIndex = 0;
+      return link;
+    },
   });
-  render(games[0]);
+  const favorite = node('button', 'game-details-favorite');
+  const label = node('span', '', 'Favorite');
+  favorite.append(createShelfIcon('favorites'), label);
+  favorite.setAttribute('aria-pressed', 'false');
+  favorite.addEventListener('click', () => {
+    const saved = favorite.getAttribute('aria-pressed') !== 'true';
+    favorite.setAttribute('aria-pressed', String(saved));
+    label.textContent = saved ? 'Saved' : 'Favorite';
+  });
+  host.append(favorite, card);
 }
 
 function appendSearchAndShelf(root, source) {

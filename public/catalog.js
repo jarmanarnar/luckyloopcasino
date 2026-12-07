@@ -1,6 +1,12 @@
 // Reviewed public Playin catalog, including all 33 games restored by user request.
 // Existing local game IDs and provider demo URLs are preserved.
 import { HACKSAW_GAMES } from './hacksaw-games.js';
+import { HACKSAW_GAME_DETAILS } from './hacksaw-game-metadata.js';
+import { HACKSAW_PUBLISHED_RTP } from './hacksaw-published-rtp.js';
+import { EVOLUTION_PUBLISHED_RTP } from './evolution-published-rtp.js';
+import { PROVIDER_PUBLISHED_RTP } from './provider-published-rtp.js';
+import { BGAMING_GAME_DETAILS } from './bgaming-game-metadata.js';
+import { OTHER_GAME_DETAILS } from './provider-game-metadata.js';
 import { BGAMING_GAMES } from './bgaming-games.js';
 import { GAMZIX_GAMES } from './gamzix-games.js';
 import { AVATARUX_GAMES } from './avatarux-games.js';
@@ -5809,6 +5815,14 @@ export const ALL_GAMES = [
     "providerName": "NetEnt"
   }
 ].concat(HACKSAW_GAMES, BGAMING_GAMES, GAMZIX_GAMES, AVATARUX_GAMES, THREE_OAKS_GAMES, RELAX_GAMES);
+
+export function getGameFacts(game) {
+  const facts = HACKSAW_GAME_DETAILS[game.id] ?? BGAMING_GAME_DETAILS[game.id] ?? OTHER_GAME_DETAILS[game.id];
+  const payout = HACKSAW_PUBLISHED_RTP[game.id] ?? EVOLUTION_PUBLISHED_RTP[game.id] ?? PROVIDER_PUBLISHED_RTP[game.id];
+  if (!facts) return payout;
+  if (!payout || facts.rtp != null) return facts;
+  return { ...payout, ...facts, rtpSource: payout.rtpSource ?? payout.source };
+}
 
 // Keep imported records for saved-account history and future cover review.
 // Every public browsing and player surface uses the same approved-cover catalog.

@@ -1,6 +1,6 @@
 // Official public Hacksaw catalog, checked 2026-11-01.
 // Numeric provider IDs, formats and thumbnails come from https://www.hacksawgaming.com/games.
-// Release dates are intentionally unknown; launcher version activation dates are not game release dates.
+// Only confirmed publisher release dates in hacksaw-game-metadata.js are used.
 export const HACKSAW_GAMES = Object.freeze([
   {
     "id": "hacksaw-2405",

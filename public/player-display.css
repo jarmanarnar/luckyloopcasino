@@ -25,7 +25,7 @@ body[data-view="game"] { display: block; height: auto; min-height: 100dvh; overf
   .game-stage__poster { --player-poster: url("assets/games/player-backdrop-square.webp"); }
 }
 .game-view .game-frame-host { transition: opacity 300ms ease; }
-.game-view:not([data-preview-ready="true"]) .game-stage:has(:is(.game-preplay, .game-loading):not([hidden])) .game-frame-host { opacity: 0; }
+.game-stage:has(> :is(.game-preplay, .game-loading):not([hidden])) .game-frame-host { opacity: 0; }
 .game-view .game-loading { background: rgb(4 7 14 / 65%); }
 @media (prefers-reduced-motion: reduce) {
   .game-view .game-frame-host { transition: none; }
@@ -33,19 +33,14 @@ body[data-view="game"] { display: block; height: auto; min-height: 100dvh; overf
 body[data-reduce-motion="true"] .game-view .game-frame-host { transition: none; }
 .game-display-controls { box-sizing: border-box; min-height: var(--player-toolbar-height); margin-top: .5rem; display: flex; align-items: center; justify-content: flex-end; gap: .25rem; padding: .25rem .5rem; background: var(--surface-inset), var(--surface-glow); border: 1px solid var(--border-default); border-radius: var(--game-display-controls-radius, .5rem); box-shadow: inset 0 1px 0 var(--surface-subtle); }
 .game-display-controls button { box-sizing: border-box; display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: max(0px, calc(var(--game-display-controls-radius, .5rem) - .25rem)); background: transparent; color: var(--text-primary); cursor: pointer; }
-.game-display-controls button:focus-visible,
-.game-display-controls button[aria-pressed="true"] { background: var(--surface-control); }
+.game-display-controls > button:focus-visible,
+.game-display-controls > button[aria-pressed="true"] { background: var(--surface-control); }
 @media (hover: hover) and (pointer: fine) {
-  .game-display-controls button:hover { background: var(--surface-control); }
+  .game-display-controls > button:hover { background: var(--surface-control); }
 }
 .game-display-controls svg { width: 1.25rem; height: 1.25rem; }
-.game-favorite-slot--toolbar { margin-inline-end: auto; }
-.game-favorite-slot--compact { display: none; }
-.game-view[data-compact-preplay="true"] .game-favorite-slot--compact { display: block; position: absolute; inset: .75rem .75rem auto auto; z-index: 1; }
-.game-view .game-player-favorite { width: var(--touch-target); height: var(--touch-target); padding: 0; background: var(--surface-inset); box-shadow: inset 0 0 0 1px var(--border-default); }
-@media (hover: hover) and (pointer: fine) {
-  .game-view .game-player-favorite:hover { background: var(--control-hover); }
-}
+.game-favorite-slot { margin-inline-end: auto; }
+.game-view .game-player-favorite { width: var(--touch-target); height: var(--touch-target); padding: 0; }
 
 /* Theater expands the content lane, not the browser, so the page stays scrollable. */
 body[data-player-theater="true"] .game-details-view, body > .game-view[data-theater="true"] {
@@ -73,8 +68,10 @@ body:is([data-player-mobile="true"], [data-player-fullscreen="true"]) .game-stag
 }
 .game-preplay { inset: 0; }
 /* The mobile chooser stays in-flow until Play expands the mounted frame. */
-body:not([data-player-mobile="true"]):not([data-player-fullscreen="true"]) .game-view[data-mobile="true"] .game-stage { min-height: 22rem; }
-.game-view[data-mobile="true"] .game-display-controls, body[data-player-fullscreen="true"] .game-display-controls { display: none; }
+@media (width <= 1024px) {
+  body:not([data-player-mobile="true"]):not([data-player-fullscreen="true"]) .game-stage { min-height: 22rem; }
+}
+body:is([data-player-mobile="true"], [data-player-fullscreen="true"]) .game-display-controls { display: none; }
 body:is([data-player-mobile="true"], [data-player-fullscreen="true"]) .game-view :is(.game-frame-host, .game-loading, .game-preplay) {
   inset: 0 env(safe-area-inset-right, 0px) var(--installed-game-bottom, env(safe-area-inset-bottom, 0px)) env(safe-area-inset-left, 0px);
 }
@@ -123,7 +120,6 @@ body:not([data-player-fullscreen="true"]) .game-view:not([data-theater="true"]) 
     overflow: visible;
   }
 }
-.game-view[data-preview-ready="true"] .game-preplay { background: rgb(4 7 14 / 69%); }
 .game-preplay__content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -212,8 +208,6 @@ body[data-reduce-motion="true"] .game-preplay__actions button { transition: none
 .game-coin-info__tooltip[data-placement="bottom"]::after { top: -.3125rem; bottom: auto; transform: translateX(-50%) rotate(225deg); }
 #game-play-confirm { width: 100%; min-height: 3rem; margin-top: .75rem; padding: .75rem; background: var(--action-surface); font: 500 .9375rem/1.2 var(--header-font-family); cursor: pointer; }
 
-/* Compact players keep the poster visible around the prompt and favorite control. */
-.game-view[data-compact-preplay="true"] .game-preplay { padding: 3.375rem .875rem; }
-.game-view[data-compact-preplay="true"] .game-display-controls { display: none; }
+.game-view[data-compact-preplay="true"] .game-preplay { padding: 1.5rem .875rem; }
 #game-coin-feedback { margin: .5rem 0 0; color: var(--text-error); font-size: .875rem; }
 #game-coin-feedback:empty { margin: 0; }

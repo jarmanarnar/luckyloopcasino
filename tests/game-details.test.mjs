@@ -2,21 +2,33 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { GAMES, getGameFacts } from '../public/catalog.js';
 import { formatRoute, parseRoute } from '../public/routes.js';
 import { createGameArt } from '../public/game-artwork-view.js';
 import { GAME_ARTWORK } from '../public/game-artwork.js';
 import { createGameDetailsCard } from '../public/game-details-card.js';
 
 const source = (await readFile(new URL('../public/game-details-view.js', import.meta.url), 'utf8'))
-  .replace(/^import .*;\r?\n/gm, '').replace('export function initGameDetails', 'function initGameDetails');
+  .replace(/^import .*;\r?\n/gm, '').replace(/^export function /gm, 'function ');
 
 const games = [
   { id: 'alpha', title: 'Alpha', providerId: 'studio', providerName: 'Studio' },
-  { id: 'beta', title: 'Beta', providerId: 'studio', providerName: 'Studio' },
+  { id: 'beta', title: 'Beta', providerId: 'studio', providerName: 'Studio',
+    details: { rtp: 95.5, rtpScope: 'published' } },
   { id: 'gamma', title: 'Gamma', providerId: 'other', providerName: 'Other Studio' },
+  { id: 'variants', title: 'Variants', providerId: 'studio', providerName: 'Studio',
+    details: { rtpVariants: [96.1, 92.01, 94.375] } },
+  { id: 'range', title: 'Range', providerId: 'studio', providerName: 'Studio',
+    details: { rtpRange: [97.92, 98.33] } },
+  { id: 'listed', title: 'Listed', providerId: 'studio', providerName: 'Studio',
+    details: { rtp: 96.2, rtpScope: 'distributor' } },
+  { id: 'reported', title: 'Reported', providerId: 'studio', providerName: 'Studio',
+    details: { rtp: 95.84, rtpScope: 'database', source: 'https://studio.example/game',
+      rtpSource: 'https://data.example/games/reported' } },
+  GAMES.find(game => game.id === 'hacksaw-1233'),
 ];
 
-function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', from: '#/fruit' }, { playerSlots = false, signedIn = true } = {}) {
+function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', from: '#/fruit' }, { playerToolbar = false, signedIn = true } = {}) {
   let route = initialRoute, favorites = [];
   const created = [], subscriptions = [], memberSubscriptions = new Set(), navigations = [], backs = [];
   const document = { activeElement: null, title: '' };
@@ -44,9 +56,9 @@ function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', fro
   const root = new Node('main'), categories = new Node('nav');
   root.hidden = true;
   document.body = new Node('body');
-  const slots = { '#game-favorite-compact': new Node(), '#game-favorite-toolbar': new Node() };
+  const favoriteToolbar = playerToolbar ? new Node() : null;
   document.querySelector = selector => selector === '#game-details-view' ? root : selector === '#catalog-categories' ? categories
-    : (playerSlots && slots[selector]) || null;
+    : selector === '#game-favorite-toolbar' ? favoriteToolbar : null;
   document.createElement = tag => {
     assert.notEqual(tag, 'iframe', 'browsing pre-game details must never start a provider session');
     const element = new Node(tag); created.push(element); return element;
@@ -70,7 +82,8 @@ function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', fro
   document.body.dataset.auth = signedIn ? 'member' : 'guest';
   const collections = [{ id: 'fruit', title: 'Fruit Games' }];
   const context = {
-    document, router, member, formatRoute, parseRoute, createGameDetailsCard, GAMES: games,
+    document, router, member, URL, formatRoute, parseRoute, createGameDetailsCard, GAMES: games,
+    getGameFacts: game => game.details || getGameFacts(game),
     GAME_ARTWORK, createGameArt: (game, options) => createGameArt(game, { ...options, document }),
     PROVIDERS: [{ id: 'studio', name: 'Studio' }, { id: 'other', name: 'Other Studio' }],
     getCatalogCollections: () => collections,
@@ -84,7 +97,7 @@ function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', fro
   const descendants = (element = root) => [element, ...element.children.flatMap(child => descendants(child))];
   const byText = (tag, text) => descendants().find(node => node.tagName === tag && node.textContent === text);
   const byRole = (role, label) => descendants().find(node => node.getAttribute('role') === role && node.textContent === label);
-  return { api, root, categories, collections, slots, document, created, router, member, navigations, backs,
+  return { api, root, categories, collections, favoriteToolbar, document, created, router, member, navigations, backs,
     descendants, byText, byRole,
     byId: id => descendants().find(node => node.id === id),
     get route() { return route; },
@@ -122,6 +135,57 @@ test('an unsigned visitor can read game information and open Login in place from
   login.emit('click');
   assert.deepEqual(page.route, route);
   assert.equal(page.navigations.length, 0);
+});
+
+test('game details show the matching artwork, description and verified RTP across game changes', () => {
+  const game = games.find(game => game.id === 'hacksaw-1233');
+  const page = detailsPage({ type: 'game-details', gameId: game.id });
+  const badges = target => page.descendants(target).filter(node => node.className === 'game-details-rtp');
+  const summary = page.descendants().find(node => node.className === 'game-details-summary');
+  const description = page.byId('game-details-panel-1');
+  for (const target of [summary, description]) {
+    assert.equal(badges(target).length, 1);
+    assert.equal(badges(target)[0].textContent, 'RTP 96.22%');
+  }
+  const cover = page.descendants(description).find(node => node.tagName === 'img');
+  assert.match(cover.src, /hacksaw-1233\.webp$/);
+  assert.ok(page.byText('p', getGameFacts(game).description));
+  assert.ok(page.byText('dt', 'Volatility'));
+  assert.ok(page.byText('dt', 'Paylines'));
+  assert.ok(page.byText('dd', '19'));
+  assert.match(page.byId('game-details-panel-0').textContent, /12,500/);
+  page.router.navigate({ type: 'game-details', gameId: 'beta' });
+  assert.deepEqual(badges(page.root).map(badge => badge.textContent), Array(2).fill('RTP 95.50%'));
+  page.router.navigate({ type: 'game-details', gameId: 'alpha' });
+  assert.equal(badges(page.root).length, 0);
+  assert.equal(page.byText('dt', 'Volatility'), undefined);
+});
+
+test('the header and description show one RTP percentage for each data shape and source', () => {
+  const page = detailsPage();
+  for (const [gameId, percentage] of [
+    ['variants', '96.10%'],
+    ['range', '98.33%'],
+    ['beta', '95.50%'],
+    ['listed', '96.20%'],
+    ['reported', '95.84%'],
+  ]) {
+    page.router.navigate({ type: 'game-details', gameId });
+    const card = page.descendants().find(node => node.className === 'game-details-card');
+    const badges = page.descendants(card).filter(node => node.className === 'game-details-rtp');
+    const badgeText = 'RTP ' + percentage;
+    assert.deepEqual(badges.map(node => node.textContent), [badgeText, badgeText]);
+    for (const badge of badges) {
+      for (const element of page.descendants(badge)) {
+        const help = [element.title, element.getAttribute('aria-label')].filter(Boolean).join(' ');
+        assert.doesNotMatch(help, /published|distributor|reported|cited source|variants|range/i);
+      }
+    }
+    const information = page.byId('game-details-panel-0');
+    assert.doesNotMatch(information.textContent, /RTP (?:variants|range|source)|(?:published|listed|reported) RTP|data\.example|studio\.example/i);
+    const links = page.descendants(card).filter(node => node.tagName === 'a');
+    assert.ok(links.every(link => link.href !== 'https://data.example/games/reported' && link.href !== 'https://studio.example/game'));
+  }
 });
 
 test('the pre-game Back button opens the lobby for browsing origins', () => {
@@ -242,18 +306,24 @@ test('collapsed game provider is independently navigable without opening the dis
   assert.equal(page.route.providerId, 'studio');
 });
 
-test('compact and toolbar hearts stay in sync and save the current game only', () => {
-  const page = detailsPage(undefined, { playerSlots: true });
-  const compact = () => page.slots['#game-favorite-compact'].children[0];
-  const toolbar = () => page.slots['#game-favorite-toolbar'].children[0];
-  assert.equal(compact().getAttribute('aria-label'), 'Save Alpha to favorites');
-  assert.equal(toolbar().getAttribute('aria-pressed'), 'false');
-  compact().emit('click');
-  assert.equal(toolbar().getAttribute('aria-pressed'), 'true');
-  assert.equal(toolbar().getAttribute('aria-label'), 'Remove Alpha from favorites');
+test('one player toolbar favorite follows the current game', async () => {
+  const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.deepEqual([...html.matchAll(/id="(game-favorite-[^"]+)"/g)].map(match => match[1]), ['game-favorite-toolbar']);
+  const page = detailsPage(undefined, { playerToolbar: true });
+  const toolbar = page.favoriteToolbar;
+  assert.equal(toolbar.children.length, 1);
+  const alpha = toolbar.children[0];
+  assert.equal(alpha.getAttribute('aria-label'), 'Save Alpha to favorites');
+  assert.equal(alpha.getAttribute('aria-pressed'), 'false');
+  alpha.emit('click');
+  assert.equal(alpha.getAttribute('aria-pressed'), 'true');
+  assert.equal(alpha.getAttribute('aria-label'), 'Remove Alpha from favorites');
   page.router.navigate({ type: 'game-details', gameId: 'beta' });
-  assert.equal(compact().getAttribute('aria-pressed'), 'false');
-  toolbar().emit('click');
+  assert.equal(toolbar.children.length, 1);
+  const beta = toolbar.children[0];
+  assert.equal(beta.getAttribute('aria-label'), 'Save Beta to favorites');
+  assert.equal(beta.getAttribute('aria-pressed'), 'false');
+  beta.emit('click');
   assert.deepEqual(page.member.getState().favorites, ['alpha', 'beta']);
-  assert.equal(compact().getAttribute('aria-pressed'), 'true');
+  assert.equal(beta.getAttribute('aria-pressed'), 'true');
 });

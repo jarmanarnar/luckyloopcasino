@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { access, readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
-import { ALL_GAMES, GAMES, PROVIDERS } from '../public/catalog.js';
+import { ALL_GAMES, GAMES, PROVIDERS, getGameFacts } from '../public/catalog.js';
 import { GAME_ARTWORK } from '../public/game-artwork.js';
 import { CATEGORIES, GAME_FAMILIES, SLOT_THEMES, GAME_RELEASES, getGameReleaseDate, getGamesForCategory } from '../public/collections.js';
 import { PROVIDER_LOGOS } from '../public/provider-assets.js';
@@ -174,8 +174,7 @@ test('provider details describe the active catalog and real available game forma
 });
 
 test('verified release dates retain their provider sources; unknown dates stay unknown', () => {
-  const unknownDateProviders = new Set(['hacksaw-gaming']);
-  const datedGames = ALL_GAMES.filter(game => !unknownDateProviders.has(game.providerId));
+  const datedGames = ALL_GAMES.filter(game => game.providerId !== 'hacksaw-gaming' || getGameFacts(game)?.releaseDate);
   assert.equal(Object.keys(GAME_RELEASES).length, datedGames.length);
   for (const game of datedGames) {
     const release = GAME_RELEASES[game.id];
@@ -187,6 +186,7 @@ test('verified release dates retain their provider sources; unknown dates stay u
       avatarux: ['2026-11-23', 'https://avatarux.com', 'https://avatarux.com'],
       '3-oaks': ['2026-11-23', 'https://3oaks.com', 'https://3oaks.com'],
       relax: ['2026-11-23', 'https://www.relax-gaming.com', 'https://www.relax-gaming.com'],
+      'hacksaw-gaming': ['2026-12-07', 'https://www.hacksawgaming.com', 'https://www.hacksawgaming.com'],
     }[game.providerId] || ['2026-11-01', 'https://games.nolimitcity.com', 'https://nolimitcity.com'];
     assert.equal(release.verifiedOn, expected[0], game.id);
     assert.equal(new URL(release.source).origin, expected[1], game.id);
@@ -195,7 +195,10 @@ test('verified release dates retain their provider sources; unknown dates stay u
   assert.equal(getGameReleaseDate('starburst'), '2012-01-23');
   assert.equal(getGameReleaseDate('bloodsuckersj0r2'), '2009-11-10');
   assert.equal(getGameReleaseDate('arabian000000000'), '2006-11-10');
-  for (const game of ALL_GAMES.filter(game => unknownDateProviders.has(game.providerId))) assert.equal(getGameReleaseDate(game), '');
+  assert.equal(getGameReleaseDate('hacksaw-2347'), '2026-10-08');
+  for (const game of ALL_GAMES.filter(game => game.providerId === 'hacksaw-gaming' && !getGameFacts(game)?.releaseDate)) {
+    assert.equal(getGameReleaseDate(game), '');
+  }
 });
 
 test('separate Tap-A-Roo, Megaways and sequel variants remain available', () => {

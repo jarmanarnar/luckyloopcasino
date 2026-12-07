@@ -17,6 +17,7 @@
   <title>COP COIN</title>
   <link rel="icon" type="image/png" href="assets/brand/app-icons/icon-192.png">
   <link rel="modulepreload" href="bootstrap.js">
+  <link rel="preconnect" id="game-provider-connection">
   <link rel="stylesheet" href="theme.css" data-app-styles media="print" onload="this.media='all';this.dataset.styleState='loaded'" onerror="this.dataset.styleState='error'">
   <style id="app-loader-styles">
     html { background: #070708; }
@@ -268,7 +269,6 @@
       </div>
       <div class="game-frame-host" id="game-frame-host"></div>
       <div id="game-preplay" class="game-preplay" hidden>
-        <div id="game-favorite-compact" class="game-favorite-slot game-favorite-slot--compact"></div>
         <div class="game-preplay__content">
           <div class="game-preplay__card">
             <div id="game-preplay-guest" hidden>
@@ -310,7 +310,7 @@
       </div>
     </div>
     <div class="game-display-controls" role="group" aria-label="Player controls">
-      <div id="game-favorite-toolbar" class="game-favorite-slot game-favorite-slot--toolbar"></div>
+      <div id="game-favorite-toolbar" class="game-favorite-slot"></div>
       <button id="game-theater" type="button" aria-label="Theater mode" title="Theater mode" aria-pressed="false"><svg data-ui-icon="theater" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
       <button id="game-fullscreen" type="button" aria-label="Fullscreen" title="Fullscreen" aria-pressed="false"><svg data-ui-icon="fullscreen" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
     </div>

@@ -43,7 +43,7 @@ const components = {
     ['category-heading', 'כותרת עמוד קטגוריה', 'כותרת קטגוריה', 'category page heading title icon top picks כותרת עמוד אייקון'],
     ['catalog-shelf', 'חיפוש, סינון ומדף משחקים', 'מדף משחקים וסינון', 'game cards shelf provider filters category search catalog כרטיס משחקים פילטר קטלוג'],
     ['provider-cards', 'כרטיסי ספקים', 'כרטיסי ספקים', 'providers cards logos ספק משחקים לוגו'],
-    ['game-details', 'פרטי משחק ומועדפים', 'פרטי משחק ומועדפים', 'game details favorite favourite heart מועדף לב'],
+    ['game-details', 'פרטי משחק ומועדפים', 'פרטי משחק ומועדפים', 'game details RTP return to player attributes cover description volatility paylines favorite favourite heart תג אחוז החזר מאפיינים עטיפה תיאור מועדף לב'],
     ['promo-carousel', 'באנר מבצע וניווט בקרוסלה', 'קרוסלת באנרים', 'hero promotion banner carousel dots מבצע דפדוף'],
     ['sidebar-navigation', 'ניווט צדדי', 'תפריט צד', 'sidebar side menu lobby providers navigation ניווט צדדי'],
     ['mobile-navigation', 'ניווט תחתון במובייל', 'ניווט תחתון במובייל', 'bottom bar mobile navigation navbar tabs תפריט נייד בר תחתון'],

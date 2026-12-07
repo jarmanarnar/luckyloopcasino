@@ -28,6 +28,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
 
   const preplay = document.querySelector('#game-preplay');
   const authDialog = document.querySelector('#auth-dialog');
+  const connectionHint = document.querySelector('#game-provider-connection');
   let chooser;
   function setInPlay(value) {
     const next = String(value);
@@ -39,8 +40,6 @@ export function initGameView({ router, account, verifyPhone } = {}) {
   let currentGame = null;
   let hasRendered = false;
   let currentFrame = null;
-  let playRequested = false;
-  let readyReason = '';
   let lastLauncher = null;
   let lobbyScroll = { x: 0, y: 0 };
   let restoreFrame = 0;
@@ -57,14 +56,14 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     window.clearTimeout(timeoutTimer);
     window.cancelAnimationFrame(revealFrame);
     window.cancelAnimationFrame(revealPaintFrame);
+    revealFrame = 0;
+    revealPaintFrame = 0;
   }
 
   function discardSession() {
     stopLoadingWatch();
+    connectionHint?.removeAttribute('href');
     currentFrame = null;
-    playRequested = false;
-    readyReason = '';
-    delete view.dataset.previewReady;
     host.replaceChildren();
     host.removeAttribute('aria-busy');
     loading.hidden = true;
@@ -85,7 +84,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
   }
 
   function revealGame(frame, reason) {
-    if (frame !== currentFrame || !playRequested || !frame.inert || account?.isSignedIn?.() === false ||
+    if (frame !== currentFrame || !frame.inert || account?.isSignedIn?.() === false ||
         account?.getSnapshot().wallet.currency === 'SC') return;
     stopLoadingWatch();
     view.dataset.loadState = reason === 'manual' ? 'revealed'
@@ -109,18 +108,11 @@ export function initGameView({ router, account, verifyPhone } = {}) {
   }
 
   function gameReady(frame, reason) {
-    if (frame !== currentFrame || !frame.inert || readyReason) return;
+    if (frame !== currentFrame || !frame.inert || revealFrame) return;
     // Two paint frames let the provider draw before revealing it. Elapsed
     // time alone never marks a game ready.
     revealFrame = window.requestAnimationFrame(() => {
-      revealPaintFrame = window.requestAnimationFrame(() => {
-        if (frame !== currentFrame || !frame.inert) return;
-        stopLoadingWatch();
-        readyReason = reason;
-        view.dataset.previewReady = 'true';
-        host.removeAttribute('aria-busy');
-        if (playRequested) revealGame(frame, reason);
-      });
+      revealPaintFrame = window.requestAnimationFrame(() => revealGame(frame, reason));
     });
   }
 
@@ -163,7 +155,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
 
   const display = initPlayerDisplay({ view, onResize: fitFrame });
 
-  function showPreplay(key) {
+  function showPreplay() {
     discardSession();
     display.reset();
     const currency = account?.getSnapshot().wallet.currency || 'GC';
@@ -171,16 +163,20 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     view.dataset.access = member ? 'member' : 'guest';
     const guestPrompt = document.querySelector('#game-preplay-guest');
     const memberPrompt = document.querySelector('#game-preplay-member');
-    const favorite = document.querySelector('#game-favorite-compact');
     if (guestPrompt) guestPrompt.hidden = member;
     if (memberPrompt) memberPrompt.hidden = !member;
-    if (favorite) favorite.hidden = !member;
     view.dataset.mode = currency;
     view.dataset.compactPreplay = String(useCompactPreview());
     display.setGame();
     chooser?.reset(currency);
     if (preplay) preplay.hidden = false;
-    if (preplay && member && currency === 'GC') prepareFrame(key);
+    if (member && currency === 'GC' && connectionHint) {
+      // Warm only the connection. Requesting the launch URL would run the game.
+      try {
+        const { origin, protocol } = new URL(getLaunchUrl(games.get(currentGame), 'desktop'), document.baseURI);
+        if (protocol === 'https:' && origin !== window.location.origin) connectionHint.href = origin;
+      } catch { /* The launch flow handles invalid game URLs when Play is pressed. */ }
+    }
   }
 
   function prepareFrame(key) {
@@ -229,9 +225,8 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     }
     const failed = () => {
       if (frame !== currentFrame || !frame.inert) return;
-      const showError = playRequested;
       discardSession();
-      if (showError) showLoadStatus('error', 'The game could not be loaded.');
+      showLoadStatus('error', 'The game could not be loaded.');
     };
     frame.addEventListener('error', failed);
     view.dataset.sessionKind = 'public-demo';
@@ -246,22 +241,19 @@ export function initGameView({ router, account, verifyPhone } = {}) {
   }
 
   function startGame(key) {
-    if (!key || key !== currentGame || account?.isSignedIn?.() === false ||
+    if (currentFrame || !key || key !== currentGame || account?.isSignedIn?.() === false ||
         account?.getSnapshot().wallet.currency === 'SC') return;
     view.dataset.mode = 'GC';
     view.dataset.compactPreplay = 'false';
     if (preplay) preplay.hidden = true;
     display.setPlaying?.(true);
     view.focus({ preventScroll: true });
-    playRequested = true;
-    if (!currentFrame) prepareFrame(key);
+    // A provider can start its intro and audio as soon as its iframe mounts.
+    // Mount only after the player confirms Play, or explicitly retries that launch.
+    prepareFrame(key);
     const frame = currentFrame;
     if (!frame) {
       showLoadStatus('error', 'This game could not be opened.');
-      return;
-    }
-    if (readyReason) {
-      revealGame(frame, readyReason);
       return;
     }
     showLoadStatus('loading', 'Loading game.');
@@ -323,7 +315,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
       document.body.dataset.view = route?.type === 'game-details' ? 'lobby' : 'game';
       lobby.hidden = true;
       view.hidden = false;
-      showPreplay(key);
+      showPreplay();
       window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
       view.focus({ preventScroll: true });
       return;
@@ -417,7 +409,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     if (route?.type === 'game') {
       router.navigate({ ...route, type: 'game-details' }, { replace: true });
     }
-    showPreplay(currentGame);
+    showPreplay();
     document.querySelector('#game-play-confirm')?.focus({ preventScroll: true });
   });
   if (router) router.subscribe(() => showFromHash({ restoreLobby: false }), { priority: -100 });
@@ -434,15 +426,14 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     const changed = currency !== observedCurrency;
     observedCurrency = currency;
     if (view.dataset.access !== (account.isSignedIn?.() === false ? 'guest' : 'member')) {
-      // A sign-in from this dialog will reload the document. Keep the guest
-      // poster until it closes instead of starting a provider twice.
+      // Keep the guest prompt in place until the sign-in dialog closes.
       if (view.dataset.access === 'guest' && authDialog?.open) return;
       showFromHash();
       return;
     }
     if (currentGame === null || !changed) return;
     if (currency === 'SC' && router?.getRoute().type === 'game') showFromHash();
-    else showPreplay(currentGame);
+    else showPreplay();
   }
   account?.subscribe(syncAccount);
   authDialog?.addEventListener('close', () => {

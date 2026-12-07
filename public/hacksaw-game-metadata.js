@@ -1,0 +1,126 @@
+// Base-game RTP is tied to the provider ID passed to the launcher. Some games
+// have separate versions with different returns and separate rates for bonus buys.
+const roadmap = 'https://fliphtml5.com/jcncx/unbx/#p=34';
+const ripCitySheet = 'https://clientzone.betconstruct.com/media/download/k9j0dq/RIP%20City_ProductSheet.pdf#page=5';
+const rocketReelsSheet = 'https://clientzone.betconstruct.com/media/download/m21tca/RocketReels_ProductSheet.pdf#page=5';
+
+export const HACKSAW_GAME_DETAILS = Object.freeze({
+  'hacksaw-1233': {
+    rtp: 96.22,
+    rtpScope: 'configured',
+    volatility: '3 / 5',
+    maxWinMultiplier: 12500,
+    paylines: 19,
+    features: ['Expanding wilds', 'Free spins', 'Bonus Buy', 'FeatureSpins'],
+    description: 'Ro$$ the cat and Maxx the mouse each have their own free-spin round. In the base game, a Wild Cat stretches down its reel and picks up multipliers from the wilds in its path.',
+    source: 'https://www.hacksawgaming.com/games/rip-city/',
+    rtpSource: ripCitySheet,
+  },
+  'hacksaw-2347': {
+    rtp: 96.27,
+    rtpScope: 'configured',
+    volatility: '3 / 5',
+    maxWinMultiplier: 10000,
+    releaseDate: '2026-10-08',
+    features: ['Scatter pays', 'Expanding symbols', 'Coin multipliers', 'Free spins'],
+    description: 'A grinning skull that reaches the bottom row turns its reel into coins and multipliers. Free-spin symbols open one of two bonus rounds, Stash N Stack or Coin Craze.',
+    source: 'https://www.hacksawgaming.com/games/wicked-grin/',
+    rtpSource: roadmap,
+  },
+  'hacksaw-1067': {
+    rtp: 96.38,
+    rtpScope: 'configured',
+    volatility: '4 / 5',
+    maxWinMultiplier: 12500,
+    paylines: 15,
+    features: ['DuelReels', 'Sticky wilds', 'Bonus Buy'],
+    description: 'Two outlaws face off when a VS symbol completes a winning line. The winner sets the multiplier for the wild reel. Three bonus rounds take the action from a train robbery to a showdown.',
+    source: 'https://www.hacksawgaming.com/games/wanted-dead-or-a-wild/',
+    rtpSource: 'https://rtpfinder.com/do-demo-slots-have-the-same-rtp',
+  },
+  'hacksaw-1309': {
+    rtp: 96.34,
+    rtpScope: 'configured',
+    volatility: '3 / 5',
+    maxWinMultiplier: 10000,
+    features: ['Cluster pays', 'Cascades', 'Golden Squares', 'Free spins'],
+    description: 'Smokey the raccoon prowls the streets of Paris. Winning clusters leave golden squares on the grid, and a rainbow can turn those squares into coins, clovers or pots of gold.',
+    source: 'https://www.hacksawgaming.com/games/le-bandit/',
+    rtpSource: 'https://www.aos888.com/articles/slot-configurable-rtp-ranges-how-to-check-in-game-help',
+  },
+  'hacksaw-1102': {
+    rtp: 96.30,
+    rtpScope: 'configured',
+    volatility: '4 / 5',
+    maxWinMultiplier: 10000,
+    features: ['Cluster pays', 'Multiplier rockets', 'Free spins'],
+    description: 'Rockets clear a path through a seven-by-seven grid and leave multipliers behind. New symbols drop into the gaps, and any winning cluster that crosses a multiplier picks up its value.',
+    source: rocketReelsSheet,
+    rtpSource: rocketReelsSheet,
+  },
+  'hacksaw-2269': {
+    rtp: 96.29,
+    rtpScope: 'configured',
+    volatility: '4 / 5',
+    maxWinMultiplier: 10000,
+    releaseDate: '2026-10-20',
+    features: ['Expanding wilds', 'Reel multipliers', 'Free spins'],
+    description: 'Bean and Dean run the coffee trade. A coffee cup can expand into a wild reel, and extra cups on that reel increase the multiplier for any win it touches.',
+    source: 'https://www.hacksawgaming.com/games/coffee-dealer/',
+    rtpSource: roadmap,
+  },
+  'hacksaw-2405': {
+    rtp: 96,
+    rtpScope: 'configured',
+    volatility: '5 / 5',
+    maxWinMultiplier: 20666,
+    releaseDate: '2026-10-22',
+    features: ['Wicked Wheels', 'Multipliers', 'Free spins'],
+    description: 'Blue and red sixes on the first, third and fifth reels trigger Wicked Wheels. A blue wheel can add another six and send the next wheel spinning.',
+    source: 'https://www.hacksawgaming.com/games/epic-sixsixsix/',
+    rtpSource: roadmap,
+  },
+  'hacksaw-2253': {
+    rtp: 96,
+    rtpScope: 'configured',
+    volatility: '3 / 5',
+    maxWinMultiplier: 10000,
+    releaseDate: '2026-09-29',
+    features: ['Directional wilds', 'Energy fields', 'Free spins'],
+    description: 'Dr Zappo’s eyeballs fire across the reels and turn symbols into wilds. Energy fields redirect the beams, and a second hit can add a multiplier to a wild.',
+    source: 'https://www.hacksawgaming.com/games/dr-zappo/',
+    rtpSource: roadmap,
+  },
+  'hacksaw-2620': {
+    rtp: 96.29,
+    rtpScope: 'configured',
+    volatility: '3 / 5',
+    maxWinMultiplier: 5000,
+    releaseDate: '2026-09-10',
+    features: ['Hunts', 'Wild multipliers', 'Free spins'],
+    description: 'Hunts reveal coins and traps on the savanna. A wild on a reel hit during a hunt can multiply the values on several coins and traps at once.',
+    source: 'https://www.hacksawgaming.com/games/great-game-serengeti/',
+    rtpSource: 'https://fliphtml5.com/jcncx/unbx/#p=33',
+  },
+  'hacksaw-2465': {
+    rtp: 96.27,
+    rtpScope: 'configured',
+    volatility: '3 / 5',
+    maxWinMultiplier: 2500,
+    features: ['Hold & Win', 'Jackpot markers', 'Coin symbols'],
+    description: 'Smokey returns to collect coins and jackpot markers. A rainbow starts a Hold & Win round, while an epic rainbow fills the grid with special symbols at the start.',
+    source: 'https://www.hacksawgaming.com/games/le-bandit-hold-%26-win/',
+    rtpSource: 'https://fliphtml5.com/jcncx/unbx/#p=33',
+  },
+});
+
+export const HACKSAW_RELEASES = Object.freeze(Object.fromEntries(
+  Object.entries(HACKSAW_GAME_DETAILS)
+    .filter(([, details]) => details.releaseDate)
+    .map(([id, details]) => [id, Object.freeze({
+      date: details.releaseDate,
+      source: details.source,
+      page: details.source,
+      verifiedOn: '2026-12-07',
+    })]),
+));

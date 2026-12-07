@@ -1,13 +1,33 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildReleaseData, releaseModule } from '../scripts/import-release-calendar.mjs';
-import { ALL_GAMES, GAMES } from '../public/catalog.js';
+import { ALL_GAMES, GAMES, getGameFacts } from '../public/catalog.js';
 import { CATEGORIES, GAME_FAMILIES, FILTER_CATEGORIES, getGameCategoryIds, getGamesForCategory } from '../public/collections.js';
 import { GAME_TYPES, getGameTypeId } from '../public/game-types.js';
 
 const game = { id: 'stable-id', title: 'Example Game' };
 const calendar = { source: 'https://games.nolimitcity.com/', observedOn: '2026-11-01',
   games: [{ title: 'Example Game', date: '23rd January 2012', url: 'https://nolimitcity.com/games/example-game' }] };
+
+test('game RTP data retains its source, percent scale and game-specific meaning', () => {
+  const byId = new Map(GAMES.map(game => [game.id, getGameFacts(game)]));
+  const sakura = byId.get('sakuramasks00000');
+  assert.equal(sakura.rtp, 95.74);
+  assert.equal(sakura.rtpScope, 'published');
+  assert.match(sakura.source, /\/games\/sakura-masks\/?$/);
+  assert.equal(byId.get('hacksaw-1233').rtpScope, 'configured');
+  assert.deepEqual(byId.get('bgaming-rocket-dice-xy').rtpRange, [97.92, 98.33]);
+  for (const [id, facts] of byId) {
+    if (!facts) continue;
+    const values = [facts.rtp, ...(facts.rtpVariants || []), ...(facts.rtpRange || [])].filter(value => value != null);
+    if (!values.length) continue;
+    assert.ok(values.every(value => Number.isFinite(value) && value > 0 && value <= 100), id);
+    assert.equal(new URL(facts.rtpSource || facts.source).protocol, 'https:', id);
+    assert.ok(['configured', 'published', 'distributor', 'database'].includes(facts.rtpScope), id);
+    if (facts.rtpVariants) assert.ok(new Set(facts.rtpVariants).size > 1, id);
+    if (facts.rtpRange) assert.ok(facts.rtpRange.length === 2 && facts.rtpRange[0] < facts.rtpRange[1], id);
+  }
+});
 
 test('release import preserves the original release day and stable game ID with source provenance', () => {
   const rows = buildReleaseData([game], calendar);
@@ -20,6 +40,7 @@ test('release import preserves the original release day and stable game ID with 
     ['GAMZIX_RELEASES', 'gamzix-games'], ['AVATARUX_RELEASES', 'avatarux-games'],
     ['THREE_OAKS_RELEASES', 'three-oaks-games'],
     ['RELAX_RELEASES', 'relax-games'],
+    ['HACKSAW_RELEASES', 'hacksaw-game-metadata'],
   ]) {
     assert.ok(output.includes(`import { ${constant} } from './${filename}.js'`));
     assert.ok(output.includes(`...${constant}`));

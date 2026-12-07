@@ -18,6 +18,7 @@
 
   /* Action colors; currency colors never change the application theme. */
   --primary-accent: #ffffff;
+  --brand-red: #ff0000;
   --redeem-accent: #4da3ff;
   --button-accent: #c5c8cc;
   --achievement-silver: #c9cdd4;
@@ -27,7 +28,7 @@
   --rewards-glow-start: #22c55e;
   --rewards-glow-end: #eab308;
   --buy-button-radius: 8px;
-  --buy-button-gradient-bottom: #ff0000;
+  --buy-button-gradient-bottom: var(--brand-red);
   --buy-button-tonal: color-mix(in srgb, var(--buy-button-gradient-bottom) 16%, transparent);
   --buy-button-lower-edge: color-mix(in srgb, var(--buy-button-gradient-bottom) 43%, var(--surface-page));
   --redeem-button-radius: 8px;

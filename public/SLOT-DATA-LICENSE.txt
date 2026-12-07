@@ -1,0 +1,10 @@
+Slot.Report Open Slot Database
+https://huggingface.co/datasets/slreport/slot-database
+Published by Slot.Report (https://slot.report/).
+
+The game catalog adapts selected theoretical RTP values from this dataset.
+The subset is matched to local game IDs. Source CSV revision:
+bdd5d9321bbfe4c423d51039d6e8ee957c37ada0
+
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/

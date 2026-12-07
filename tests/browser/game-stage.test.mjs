@@ -4,7 +4,7 @@ import test from 'node:test';
 import { chromium } from 'playwright-core';
 import { createAppServer } from '../../server.mjs';
 
-test('the game stage keeps access controls above the poster and preloaded game', { timeout: 90_000 }, async t => {
+test('the game stage keeps its poster until the player confirms a currency and the game loads', { timeout: 90_000 }, async t => {
   const server = createAppServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -44,7 +44,23 @@ test('the game stage keeps access controls above the poster and preloaded game',
       const poster = stage.locator('.game-stage__poster');
       const frameHost = stage.locator('#game-frame-host');
       const iframe = frameHost.locator('iframe');
+      const controls = stage.getByRole('group', { name: 'Player controls' });
+      const favoriteName = /Rip City .* favorites/;
+      const favorite = pressed => controls.getByRole('button', { name: favoriteName, pressed });
+      async function assertControlsBelowGame() {
+        const heart = controls.getByRole('button', { name: favoriteName });
+        await heart.waitFor();
+        assert.equal(await stage.getByRole('button', { name: favoriteName }).count(), 1);
+        const [screen, row, button] = await Promise.all([
+          stage.locator('.game-stage').boundingBox(), controls.boundingBox(), heart.boundingBox(),
+        ]);
+        assert.ok(row.y >= screen.y + screen.height - 1, 'The controls row sits below the game screen');
+        assert.ok(button.x >= row.x && button.x + button.width <= row.x + row.width + 1 &&
+          button.y >= row.y && button.y + button.height <= row.y + row.height + 1,
+          'The whole favorite button fits inside the row');
+      }
       await guest.waitFor();
+      await assertControlsBelowGame();
       assert.equal(await iframe.count(), 0);
       assert.equal(launches, 0);
       assert.ok(await member.isHidden());
@@ -63,6 +79,10 @@ test('the game stage keeps access controls above the poster and preloaded game',
       const dimensions = await poster.boundingBox();
       assert.ok(dimensions.width > 280 && dimensions.height > 200);
       const dialog = page.locator('#auth-dialog');
+      await favorite(false).click();
+      await dialog.waitFor();
+      await dialog.locator('#auth-close').click();
+      await dialog.waitFor({ state: 'hidden' });
       await guest.locator('[data-auth-open="login"]').click();
       await dialog.waitFor();
       await dialog.locator('#auth-close').click();
@@ -74,23 +94,64 @@ test('the game stage keeps access controls above the poster and preloaded game',
       await member.waitFor();
       assert.equal(new URL(page.url()).hash, '#/games/hacksaw-1233');
       assert.ok(await guest.isHidden());
-      const providerButton = iframe.contentFrame().getByRole('button', { name: 'Start round' });
-      await providerButton.waitFor({ state: 'attached' });
-      assert.equal(launches, 1);
-      assert.equal(await frameHost.evaluate(host => getComputedStyle(host).opacity), '0',
-        'The poster stays visible until the provider signals readiness');
-      await providerButton.evaluate(button => {
-        button.ownerDocument.defaultView.parent.postMessage({
-          event: 'LOOP:HACKSAW_DOCUMENT_LOADED', gameId: 'hacksaw-1233',
-        }, location.origin);
-      });
-      await page.locator('#game-view[data-preview-ready="true"]').waitFor();
-      assert.ok(await member.isVisible());
-      assert.equal(await frameHost.evaluate(host => getComputedStyle(host).opacity), '1',
-        'The provider scene shows through the chooser overlay');
-      assert.ok(await iframe.evaluate(frame => frame.closest('[inert]') !== null));
-      assert.notEqual(await page.locator('body').getAttribute('data-player-active'), 'true');
-      const loadedGame = await iframe.elementHandle();
+      await assertControlsBelowGame();
+      if (!device.isMobile) {
+        const originalFavorite = await favorite(false).elementHandle();
+        for (const width of [1025, 1024, 621, device.viewport.width]) {
+          await page.setViewportSize({ ...device.viewport, width });
+          await assertControlsBelowGame();
+          assert.ok(await favorite(false).evaluate((button, original) => button === original, originalFavorite),
+            'Resizing keeps the same favorite button');
+          await controls.getByRole('button', { name: 'Fullscreen' }).click({ trial: true });
+        }
+        await originalFavorite.dispose();
+      }
+      const heartShape = await page.locator('[data-menu-category="favorites"] svg path').getAttribute('d');
+      assert.ok(heartShape);
+      async function assertFavoriteIcon(pressed) {
+        await page.mouse.move(0, 0);
+        const button = favorite(pressed);
+        const heart = button.locator('svg path');
+        await heart.waitFor({ state: 'visible' });
+        assert.equal(await heart.getAttribute('d'), heartShape, 'Saving keeps the same heart shape');
+        const { fill, expected } = await heart.evaluate((path, color) => {
+          const swatch = document.createElement('span');
+          swatch.style.color = color;
+          path.closest('button').append(swatch);
+          const expected = getComputedStyle(swatch).color;
+          swatch.remove();
+          return { fill: getComputedStyle(path).fill, expected };
+        }, pressed ? 'var(--brand-red)' : 'color-mix(in srgb, var(--text-secondary) 70%, transparent)');
+        assert.equal(fill, expected, pressed ? 'Saved heart is brand red' : 'Unsaved heart is muted');
+        const { borderWidth, boxShadow, background } = await button.evaluate(button => {
+          const style = getComputedStyle(button);
+          return { borderWidth: style.borderWidth, boxShadow: style.boxShadow, background: style.background };
+        });
+        assert.equal(borderWidth, '0px', 'The resting favorite has no border');
+        assert.equal(boxShadow, 'none', 'The resting favorite has no shadow');
+        return background;
+      }
+      const restingBackground = await assertFavoriteIcon(false);
+      for (const pressed of [true, false]) {
+        await favorite(!pressed).click();
+        assert.equal(await assertFavoriteIcon(pressed), restingBackground, 'Saving only changes the heart');
+      }
+      async function assertChooserPoster() {
+        assert.ok(await member.isVisible());
+        assert.ok(await poster.isVisible());
+        assert.equal(await poster.evaluate(el => getComputedStyle(el).backgroundImage), posterStyle);
+        assert.equal(await iframe.count(), 0, 'The chooser does not create a game frame');
+        assert.equal(launches, 0, 'The chooser does not request the game');
+        assert.notEqual(await page.locator('body').getAttribute('data-player-active'), 'true');
+      }
+      await assertChooserPoster();
+      for (const currency of ['Super Coins', 'Gold Coins']) {
+        const option = member.getByRole('button', { name: currency, exact: true });
+        await option.click();
+        await member.getByRole('button', { name: 'Play with ' + currency, disabled: false }).waitFor();
+        assert.equal(await option.getAttribute('aria-pressed'), 'true');
+        await assertChooserPoster();
+      }
       if (device.isMobile) {
         const feedback = member.locator('#game-coin-feedback');
         await feedback.evaluate(el => {
@@ -99,6 +160,7 @@ test('the game stage keeps access controls above the poster and preloaded game',
         for (const [width, height, fontSize] of [[621, 1194, '100%'], [320, 844, '125%']]) {
           await page.setViewportSize({ width, height });
           await page.evaluate(size => { document.documentElement.style.fontSize = size; }, fontSize);
+          await assertControlsBelowGame();
           const metrics = await stage.locator('#game-preplay').evaluate(overlay => {
             const root = document.documentElement;
             const player = overlay.getBoundingClientRect();
@@ -119,11 +181,34 @@ test('the game stage keeps access controls above the poster and preloaded game',
         await page.setViewportSize(device.viewport);
       }
       await member.locator('#game-play-confirm').click();
-      await page.locator('body[data-player-active="true"]').waitFor();
       await member.waitFor({ state: 'hidden' });
-      assert.ok(await loadedGame.evaluate(frame => frame.isConnected && !frame.closest('[inert]')));
+      const providerButton = iframe.contentFrame().getByRole('button', { name: 'Start round' });
+      await providerButton.waitFor({ state: 'attached' });
+      assert.equal(launches, 1);
+      assert.ok(await iframe.evaluate(frame => frame.closest('[inert]') !== null));
+      assert.equal(await frameHost.evaluate(host => getComputedStyle(host).opacity), '0',
+        'The poster stays visible until the provider signals readiness');
+      await providerButton.evaluate(button => {
+        button.ownerDocument.defaultView.parent.postMessage({
+          event: 'LOOP:HACKSAW_DOCUMENT_LOADED', gameId: 'hacksaw-1233',
+        }, location.origin);
+      });
+      await page.locator('body[data-player-active="true"]').waitFor();
+      assert.equal(await frameHost.evaluate(host => getComputedStyle(host).opacity), '1');
+      if (device.isMobile) {
+        assert.equal(await page.locator('body').getAttribute('data-player-mobile'), 'true');
+        assert.ok(await controls.isHidden(), 'Immersive mobile play uses the full stage');
+      } else {
+        await page.setViewportSize({ width: 621, height: device.viewport.height });
+        await assertControlsBelowGame();
+        await controls.getByRole('button', { name: 'Fullscreen' }).click();
+        await page.locator('body[data-player-fullscreen="true"]').waitFor();
+        assert.ok(await controls.isHidden(), 'Fullscreen dedicates the stage to the game');
+        await page.keyboard.press('Escape');
+        await assertControlsBelowGame();
+      }
       await providerButton.click({ trial: true });
-      assert.equal(launches, 1, 'Choosing to play uses the already loaded game');
+      assert.equal(launches, 1, 'One confirmation launches the game once');
       await page.goto(gameUrl.replace('#/games/hacksaw-1233', '#/'));
       await stage.waitFor({ state: 'hidden' });
       assert.equal(await iframe.count(), 0);
