@@ -5,6 +5,7 @@ import { formatRoute, parseRoute } from './routes.js';
 import { createShelfIcon } from './shelf-icons.js';
 import { createGameArt } from './game-artwork-view.js';
 import { GAME_ARTWORK } from './game-artwork.js';
+import { createGameDetailsCard } from './game-details-card.js';
 
 const games = new Map(GAMES.map(game => [game.id, game]));
 const providerNames = new Map(PROVIDERS.map(provider => [provider.id, provider.name]));
@@ -32,6 +33,10 @@ export function initGameDetails({ router, member } = {}) {
   if (controller) return controller;
   const root = document.querySelector('#game-details-view');
   if (!router || !root) return;
+  const player = document.querySelector('#game-view');
+  // Never detach the stage after a provider document has started to load.
+  if (player) root.append(player);
+  let previousBack, previousCard;
   let currentGame = null;
   const favoriteSlots = ['#game-favorite-compact', '#game-favorite-toolbar']
     .map(selector => document.querySelector(selector)).filter(Boolean);
@@ -110,14 +115,9 @@ export function initGameDetails({ router, member } = {}) {
 
   function detailsCard(game, formatName) {
     const descriptionType = { Slots: 'slot', 'Tap Games': 'tap', Scratchcards: 'scratchcard' }[formatName] || formatName.toLowerCase();
-    const card = node('details', 'game-details-card');
-    const summary = node('summary', 'game-details-summary');
     const chevron = arrowIcon();
     chevron.classList.add('game-details-chevron');
-    const disclosure = node('span', 'game-details-disclosure');
-    disclosure.setAttribute('aria-hidden', 'true');
-    disclosure.append(chevron);
-    const identity = node('span', 'game-details-identity');
+    const identity = node('div', 'game-details-identity');
     const provider = node('span', 'game-details-provider');
     const providerLink = routeLink(providerNames.get(game.providerId) || game.providerName,
       { type: 'provider', providerId: game.providerId }, 'game-details-link game-details-provider-link');
@@ -125,9 +125,10 @@ export function initGameDetails({ router, member } = {}) {
     providerArrow.classList.add('game-details-provider-arrow');
     providerLink.append(providerArrow);
     provider.append(document.createTextNode('By '), providerLink);
-    identity.append(node('span', 'game-details-name', game.title), provider);
-    summary.append(identity, disclosure);
+    identity.append(node(player ? 'h1' : 'span', 'game-details-name', game.title), provider);
     const body = node('div', 'game-details-body');
+    body.id = 'game-details-content';
+    body.hidden = true;
     const tabs = node('div', 'ui-tabs game-details-tabs');
     tabs.setAttribute('role', 'tablist');
     tabs.setAttribute('aria-label', 'Game details');
@@ -170,8 +171,7 @@ export function initGameDetails({ router, member } = {}) {
     });
     tabs.append(...buttons);
     body.append(tabs, ...panels);
-    card.append(summary, body);
-    return card;
+    return createGameDetailsCard(identity, chevron, body);
   }
 
   function openDetails(gameId, { from } = {}) {
@@ -183,7 +183,9 @@ export function initGameDetails({ router, member } = {}) {
 
   function render(route, meta = {}) {
     const isDetails = route.type === 'game-details';
-    root.hidden = !isDetails;
+    root.hidden = !isDetails && !(player && route.type === 'game');
+    previousBack?.remove();
+    previousCard?.remove();
     currentGame = isDetails ? games.get(route.gameId) : null;
     favoriteControls = [];
     for (const slot of favoriteSlots) slot.replaceChildren();
@@ -211,6 +213,19 @@ export function initGameDetails({ router, member } = {}) {
       else router.navigate({ type: 'home' });
     });
 
+    for (const slot of favoriteSlots) slot.replaceChildren(favoriteControl(game, true));
+    if (player) {
+      previousBack = back;
+      previousCard = detailsCard(game, formatName);
+      root.prepend(back);
+      root.append(previousCard);
+      syncFavorite();
+      if (meta.source === 'navigate' && meta.focus !== false) {
+        player.focus({ preventScroll: true });
+      }
+      return;
+    }
+
     const hero = node('section', 'game-details-hero');
     hero.setAttribute('aria-labelledby', 'game-details-title');
     const art = node('div', 'game-details-art');
@@ -224,7 +239,6 @@ export function initGameDetails({ router, member } = {}) {
     title.tabIndex = -1;
     copy.append(byline, title);
     if (!favoriteSlots.length) copy.append(favoriteControl(game));
-    for (const slot of favoriteSlots) slot.replaceChildren(favoriteControl(game, true));
     const launch = node('div', 'game-details-launch');
     const play = node('button', 'game-details-play primary-button', 'Log in to play');
     play.type = 'button';
@@ -232,13 +246,10 @@ export function initGameDetails({ router, member } = {}) {
     play.setAttribute('aria-haspopup', 'dialog');
     launch.append(play);
     hero.append(art, copy, launch);
-    const player = document.querySelector('#game-view');
-    root.replaceChildren(back, hero, ...(player ? [player] : []), detailsCard(game, formatName));
+    root.replaceChildren(back, hero, detailsCard(game, formatName));
     syncFavorite();
     if (meta.source === 'navigate' && meta.focus !== false) {
-      const target = player && !player.hidden
-        ? document.querySelector('#game-view[data-compact-preplay="true"] #game-preplay:not([hidden]) #game-preplay-title') || player : title;
-      target.focus({ preventScroll: true });
+      title.focus({ preventScroll: true });
     }
   }
 

@@ -117,12 +117,12 @@
         </section>
       </div>
       <nav id="header-member-actions" class="header-member-actions" aria-label="Account shortcuts" hidden>
-        <button id="header-profile" class="header-member-action header-profile" type="button" popovertarget="profile-menu" aria-label="Profile menu" hidden><span id="header-avatar" class="header-avatar" aria-hidden="true">L</span></button>
         <button id="header-rewards" class="header-member-action header-member-shortcut header-rewards" type="button" popovertarget="rewards-popover" aria-label="Rewards">
           <span class="header-rewards__light" aria-hidden="true"></span>
           <img loading="lazy" class="header-rewards__gift" src="assets/rewards-gift.svg" width="32" height="32" alt="">
           <span class="header-rewards__label" aria-hidden="true">Rewards</span>
         </button>
+        <button id="header-profile" class="header-member-action header-profile" type="button" popovertarget="profile-menu" aria-label="Profile menu" hidden><span id="header-avatar" class="header-avatar" aria-hidden="true"></span></button>
         <button id="header-notifications" class="header-member-action header-member-shortcut" type="button" aria-label="Notifications" aria-haspopup="dialog" aria-controls="notifications-drawer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3a2 2 0 1 1 4 0 7 7 0 0 1 5 6v5l3 4H2l3-4V9a7 7 0 0 1 5-6Zm-1 17h6a3 3 0 0 1-6 0Z"/></svg></button>
       </nav>
       <div id="guest-header-actions" class="guest-header-actions">
@@ -261,28 +261,42 @@
     </div>
     <section id="catalog-provider-details" class="catalog-provider-details" lang="en" dir="ltr" hidden></section>
   </main>
-  <main class="game-view" id="game-view" aria-label="Game demo" tabindex="-1" lang="en" dir="ltr" hidden>
+  <section class="game-view" id="game-view" aria-label="Game player" tabindex="-1" lang="en" dir="ltr" hidden>
     <div class="game-stage">
+      <div class="game-stage__poster-frame" aria-hidden="true">
+        <div class="game-stage__poster"></div>
+      </div>
       <div class="game-frame-host" id="game-frame-host"></div>
       <div id="game-preplay" class="game-preplay" hidden>
-        <div class="game-preplay__card">
-          <div id="game-favorite-compact" class="game-favorite-slot game-favorite-slot--compact"></div>
-          <h2 class="game-preplay__heading">Choose a currency</h2>
-          <div id="game-coin-info" class="game-coin-info">
-            <span id="game-coin-question">What are Gold Coins?</span>
-            <span class="game-coin-info__anchor" id="game-coin-info-anchor">
-              <button id="game-coin-info-trigger" class="game-coin-info__trigger" type="button" aria-label="About Gold Coins" aria-describedby="game-coin-answer" aria-expanded="false">
-                <svg data-ui-icon="info" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg>
-              </button>
-              <span id="game-coin-answer" class="game-coin-info__tooltip" role="tooltip" hidden>Gold Coins are virtual coins for social play. They have no cash value. The game demo uses its own balance.</span>
-            </span>
+        <div id="game-favorite-compact" class="game-favorite-slot game-favorite-slot--compact"></div>
+        <div class="game-preplay__content">
+          <div class="game-preplay__card">
+            <div id="game-preplay-guest" hidden>
+              <h2 class="game-preplay__heading">Log in to play</h2>
+              <div class="game-preplay__auth-actions">
+                <button type="button" class="auth-button auth-button--secondary" data-auth-open="login" aria-haspopup="dialog">Log in</button>
+                <button type="button" class="auth-button primary-button" data-auth-open="register" aria-haspopup="dialog">Register</button>
+              </div>
+            </div>
+            <div id="game-preplay-member">
+              <h2 class="game-preplay__heading">Choose a currency</h2>
+              <div id="game-coin-info" class="game-coin-info">
+                <span id="game-coin-question">What are Gold Coins?</span>
+                <span class="game-coin-info__anchor" id="game-coin-info-anchor">
+                  <button id="game-coin-info-trigger" class="game-coin-info__trigger" type="button" aria-label="About Gold Coins" aria-describedby="game-coin-answer" aria-expanded="false">
+                    <svg data-ui-icon="info" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg>
+                  </button>
+                  <span id="game-coin-answer" class="game-coin-info__tooltip" role="tooltip" hidden>Gold Coins are virtual coins for social play. They have no cash value. The game demo uses its own balance.</span>
+                </span>
+              </div>
+              <div class="game-preplay__actions" role="group" aria-label="Play currency">
+                <button id="game-play-gc" type="button" aria-pressed="true"><img loading="lazy" src="assets/coins/gold-coin-front.webp" alt="" aria-hidden="true">Gold Coins</button>
+                <button id="game-play-sc" type="button" aria-pressed="false"><img loading="lazy" src="assets/coins/super-coin-front.webp" alt="" aria-hidden="true">Super Coins</button>
+              </div>
+              <button id="game-play-confirm" type="button" class="primary-button">Play with Gold Coins</button>
+              <p id="game-coin-feedback" role="status" aria-atomic="true"></p>
+            </div>
           </div>
-          <div class="game-preplay__actions" role="group" aria-label="Play currency">
-            <button id="game-play-gc" type="button" aria-pressed="true"><img loading="lazy" src="assets/coins/gold-coin-front.webp" alt="" aria-hidden="true">Gold Coins</button>
-            <button id="game-play-sc" type="button" aria-pressed="false"><img loading="lazy" src="assets/coins/super-coin-front.webp" alt="" aria-hidden="true">Super Coins</button>
-          </div>
-          <button id="game-play-confirm" type="button" class="primary-button">Play with Gold Coins</button>
-            <p id="game-coin-feedback" role="status" aria-atomic="true"></p>
         </div>
       </div>
       <div class="game-loading" id="game-loading" hidden>
@@ -300,7 +314,7 @@
       <button id="game-theater" type="button" aria-label="Theater mode" title="Theater mode" aria-pressed="false"><svg data-ui-icon="theater" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
       <button id="game-fullscreen" type="button" aria-label="Fullscreen" title="Fullscreen" aria-pressed="false"><svg data-ui-icon="fullscreen" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
     </div>
-  </main>
+  </section>
   <main id="game-details-view" class="page-content game-details-view" lang="en" dir="ltr" hidden></main>
   <nav id="mobile-nav" class="mobile-nav" aria-label="Mobile navigation" lang="en" dir="ltr" hidden>
     <button id="mobile-nav-lobby" class="mobile-nav__item" data-mobile-action="lobby" type="button" aria-controls="lobby-view"><svg class="mobile-nav__icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2.5 2 10.8V13h2v6.8c0 .7.5 1.2 1.2 1.2H9v-6h6v6h3.8c.7 0 1.2-.5 1.2-1.2V13h2v-2.2L12 2.5Z"/></svg><span class="mobile-nav__label">Lobby</span></button>
@@ -479,7 +493,7 @@
       <fieldset id="profile-editor-avatars" class="feature-field">
         <legend>Or choose an avatar</legend>
         <div class="feature-actions">
-          <button class="profile-editor__avatar" type="button" data-avatar="L" aria-label="Avatar L" aria-pressed="false">L</button>
+          <button class="profile-editor__avatar" type="button" data-avatar="L" aria-label="Default profile icon" aria-pressed="false"></button>
           <button class="profile-editor__avatar" type="button" data-avatar="∞" aria-label="Avatar infinity" aria-pressed="false">∞</button>
           <button class="profile-editor__avatar" type="button" data-avatar="★" aria-label="Avatar star" aria-pressed="false">★</button>
           <button class="profile-editor__avatar" type="button" data-avatar="7" aria-label="Avatar 7" aria-pressed="false">7</button>
@@ -565,25 +579,42 @@
       </div>
     </div>
   </footer>
-  <dialog id="how-to-play-dialog" class="how-to-play-dialog" aria-labelledby="how-to-play-title" aria-describedby="how-to-play-description" lang="en" dir="ltr">
+  <dialog id="how-to-play-dialog" class="how-to-play-dialog" aria-labelledby="how-to-play-title" lang="en" dir="ltr">
     <header class="how-to-play-header dialog-header">
-      <h2 id="how-to-play-title">How to Play</h2>
-      <button id="how-to-play-close" class="how-to-play-close dialog-close icon-button" type="button" aria-label="Close How to Play" autofocus><svg data-ui-icon="close" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
+      <h2 id="how-to-play-title" tabindex="-1" autofocus>How to Play</h2>
+      <button id="how-to-play-close" class="dialog-close icon-button" type="button" aria-label="Close How to Play"><svg data-ui-icon="close" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
     </header>
     <div class="how-to-play-body">
-      <p id="how-to-play-mode" class="how-to-play-mode"></p>
-      <div class="how-to-play-stage">
-        <button id="how-to-play-previous" class="how-to-play-arrow how-to-play-arrow--previous icon-button" type="button" aria-label="Previous explanation"><svg data-ui-icon="left" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
-        <div id="how-to-play-art" class="how-to-play-art" aria-hidden="true"></div>
-        <button id="how-to-play-next" class="how-to-play-arrow how-to-play-arrow--next icon-button" type="button" aria-label="Next explanation"><svg data-ui-icon="right" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"></svg></button>
-      </div>
-      <p id="how-to-play-description" class="how-to-play-description" aria-live="polite" aria-atomic="true"></p>
+      <section>
+        <h3 class="how-to-play-mode">Two ways to play</h3>
+        <ul class="how-to-play-currencies">
+          <li class="how-to-play-currency"><img class="how-to-play-coin" src="assets/coins/gold-coin-front-large.webp" alt="" width="38" height="38" loading="lazy">Gold Coins <span class="how-to-play-code">GC</span></li>
+          <li class="how-to-play-currency"><img class="how-to-play-coin" src="assets/coins/super-coin-front-large.webp" alt="" width="38" height="38" loading="lazy">Super Coins <span class="how-to-play-code how-to-play-code--sc">SC</span></li>
+        </ul>
+        <p class="how-to-play-description">Each coin has its own balance.</p>
+      </section>
+      <section hidden>
+        <div class="how-to-play-coin-heading">
+          <img class="how-to-play-coin" src="assets/coins/gold-coin-front-large.webp" alt="" width="48" height="48" loading="lazy">
+          <h3 class="how-to-play-mode">Gold Coins</h3>
+        </div>
+        <p class="how-to-play-description">Use Gold Coins (GC) for social play. You can get GC packages in the Store.</p>
+        <p class="how-to-play-description">Gold Coins have no cash value and cannot be exchanged or transferred for real money.</p>
+      </section>
+      <section hidden>
+        <div class="how-to-play-coin-heading">
+          <img class="how-to-play-coin" src="assets/coins/super-coin-front-large.webp" alt="" width="48" height="48" loading="lazy">
+          <h3 class="how-to-play-mode">Super Coins</h3>
+        </div>
+        <p class="how-to-play-description">Use Super Coins (SC) for free play in SC mode. Super Coins are not sold.</p>
+        <p class="how-to-play-description">You may receive SC as a complimentary gift with a Gold Coin package or through other free methods. <span style="white-space: nowrap">1 SC = $1.00</span></p>
+      </section>
     </div>
     <footer class="how-to-play-footer">
-      <div class="how-to-play-progress" aria-hidden="true"><span></span><span></span><span></span></div>
-      <button id="how-to-play-finish" class="how-to-play-finish primary-button" type="button" hidden>Got it</button>
+      <span id="how-to-play-step" role="status" aria-atomic="true">1 of 3</span>
+      <button id="how-to-play-previous" type="button" hidden>Back</button>
+      <button id="how-to-play-next" class="primary-button" type="button">Next</button>
     </footer>
-    <p id="how-to-play-step" class="visually-hidden" role="status"></p>
   </dialog>
   <dialog id="auth-dialog" class="auth-dialog" aria-labelledby="auth-title" lang="en" dir="ltr">
     <h2 id="auth-title" class="visually-hidden" tabindex="-1" autofocus>Login</h2>

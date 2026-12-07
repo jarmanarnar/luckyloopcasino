@@ -6,7 +6,6 @@ import { createDemoAccount, applyAccountCommand } from './demo-account-state.js'
 import { initLobbyPromotions } from './lobby-promotions.js';
 import { initCoinChooser } from './coin-chooser.js';
 import { openGalleryOverlay } from './ui-elements-overlays.js';
-import { openGalleryStore } from './ui-elements-account.js';
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -26,8 +25,9 @@ function cloneComponent(template, selector) {
 }
 
 let wheelController;
-export function openGalleryWheel(opener = document.activeElement) {
+function openGalleryWheel(opener) {
   wheelController ??= initSpinWheel({
+    rewardsHost: null,
     account: wheelPreviewAccount(),
     auth: { require: callback => callback() },
     router: { subscribe() {} },
@@ -92,22 +92,45 @@ function promotionExample(root) {
     router: {
       getRoute: () => ({ type: 'home' }),
       subscribe() {},
-      navigate: () => { location.hash = 'account-title'; },
+      navigate() {},
     },
   });
 }
 
 function playerExample(root, template) {
   const preview = example(root, 'בחירת מטבע ופקדי הנגן');
-  const chooser = cloneComponent(template, '.game-preplay__card');
-  chooser.style.cssText = 'width:min(100%,24rem);margin-inline:auto';
+  const player = document.importNode(template.querySelector('#game-view'), false);
+  player.hidden = false;
+  const stage = cloneComponent(template, '.game-stage');
+  stage.querySelector('#game-loading').remove();
+  stage.querySelector('#game-preplay').hidden = false;
+  const guest = stage.querySelector('#game-preplay-guest');
+  const member = stage.querySelector('#game-preplay-member');
+  const viewLabel = element('label', 'library-player-access');
+  viewLabel.lang = 'he';
+  viewLabel.dir = 'rtl';
+  viewLabel.append('מצב חשבון');
+  const access = element('select');
+  access.append(new Option('מחובר', 'member'), new Option('אורח', 'guest'));
+  viewLabel.append(access);
+  function showAccess() {
+    player.dataset.access = access.value;
+    guest.hidden = access.value !== 'guest';
+    member.hidden = !guest.hidden;
+  }
+  showAccess();
+  access.addEventListener('change', showAccess);
+  for (const trigger of guest.querySelectorAll('[data-auth-open]')) {
+    trigger.addEventListener('click', () => openGalleryOverlay(trigger.dataset.authOpen, trigger));
+  }
   const toolbar = cloneComponent(template, '.game-display-controls');
   const theatre = toolbar.querySelector('#game-theater');
   const fullscreen = toolbar.querySelector('#game-fullscreen');
   const setState = (button, pressed) => button.setAttribute('aria-pressed', String(pressed));
   theatre.addEventListener('click', () => {
-    const article = preview.closest('.component-example');
-    setState(theatre, article.classList.toggle('component-example--wide'));
+    const wide = player.dataset.theater !== 'true';
+    player.dataset.theater = String(wide);
+    setState(theatre, wide);
   });
   fullscreen.disabled = !document.fullscreenEnabled;
   fullscreen.addEventListener('click', async () => {
@@ -115,14 +138,12 @@ function playerExample(root, template) {
       if (document.fullscreenElement === preview) await document.exitFullscreen();
       else await preview.requestFullscreen();
     } catch {
-      chooser.querySelector('[role="status"]').textContent = 'Fullscreen is unavailable in this window.';
+      member.querySelector('[role="status"]').textContent = 'Fullscreen is unavailable in this window.';
     }
   });
   preview.addEventListener('fullscreenchange', () => setState(fullscreen, document.fullscreenElement === preview));
-  const player = element('div');
-  player.style.width = '100%';
-  player.append(chooser, toolbar);
-  preview.append(player);
+  player.append(stage, toolbar);
+  preview.append(viewLabel, player);
   const previewDocument = {
     defaultView: window,
     get activeElement() { return document.activeElement; },
@@ -132,24 +153,28 @@ function playerExample(root, template) {
   initCoinChooser({
     document: previewDocument,
     onPlay: currency => {
-      chooser.querySelector('[role="status"]').textContent = currency === 'GC' ? 'Gold Coins selected.' : 'Super Coins selected.';
+      member.querySelector('[role="status"]').textContent = currency === 'GC' ? 'Gold Coins selected.' : 'Super Coins selected.';
     },
   });
+}
+
+export function revealPlayerPart(part) {
+  const group = part.closest('#game-preplay-member, #game-preplay-guest');
+  if (!group?.hidden) return;
+  const access = group.closest('.component-preview')?.querySelector('.library-player-access select');
+  if (!access) return;
+  access.value = group.id === 'game-preplay-guest' ? 'guest' : 'member';
+  access.dispatchEvent(new Event('change'));
 }
 
 function footerExample(root, template) {
   const preview = example(root, 'פוטר, אמצעי תשלום ותמיכה', true);
   const footer = cloneComponent(template, '#site-footer');
   footer.querySelector('[data-footer-year]').textContent = new Date().getFullYear();
-  for (const link of footer.querySelectorAll('a[href^="#/"]')) link.href = './' + link.getAttribute('href');
-  const help = footer.querySelector('[data-footer-help]');
-  help.addEventListener('click', () => openGalleryOverlay('help', help));
-  const store = footer.querySelector('[data-footer-store]');
-  store.addEventListener('click', () => openGalleryStore(store));
-  footer.querySelector('[data-footer-top]').addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    document.querySelector('a[href]')?.focus({ preventScroll: true });
-  });
+  for (const button of footer.querySelectorAll('button')) {
+    button.removeAttribute('aria-controls');
+    button.removeAttribute('aria-haspopup');
+  }
   preview.append(footer);
 }
 

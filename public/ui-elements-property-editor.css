@@ -1,0 +1,68 @@
+.library-inspector .inspector-editor {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  margin: 0;
+  min-inline-size: 0;
+}
+.editor-heading, .editor-property-heading, .editor-inputs, .editor-layer-tools, .editor-layer-colors {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.editor-heading, .editor-property-heading { justify-content: space-between; }
+.library-inspector .editor-heading > h4 {
+  margin: 0;
+  font: 600 .94rem/1.4 Arial, sans-serif;
+  color: #eceef2;
+}
+.editor-groups { min-inline-size: 0; }
+.editor-group > summary, .editor-advanced > summary { min-block-size: 40px; }
+.editor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+  gap: 12px 16px;
+  padding: 3px 0 16px;
+}
+.editor-property { min-width: 0; }
+.editor-property-heading { min-height: 26px; }
+.editor-caption { color: #c7ced8; font-size: .8rem; }
+.editor-inputs { direction: ltr; }
+.library-inspector .editor-inputs > .editor-value {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  font: 400 .8rem/1.4 ui-monospace, Consolas, monospace;
+}
+.editor-inputs > .editor-value[aria-invalid="true"] { border-color: #e28f8f; }
+.library-inspector .editor-inputs .editor-unit { flex: 0 0 auto; max-width: 4rem; padding-inline: 4px; font-size: .78rem; }
+.library-inspector .inspector-editor .editor-swatch {
+  flex: none;
+  box-sizing: border-box;
+  width: 34px;
+  height: 36px;
+  min-height: 36px;
+  padding: 3px;
+  cursor: pointer;
+}
+.editor-swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.editor-swatch::-webkit-color-swatch { border: 0; border-radius: 3px; }
+.library-inspector .editor-inputs .editor-opacity { flex: 0 1 55%; min-width: 50px; accent-color: #9bb9d9; }
+.editor-layer-tools { justify-content: flex-start; gap: 6px; flex-wrap: wrap; padding-top: 6px; }
+.editor-layer-colors { flex-wrap: wrap; gap: 3px; }
+.editor-layer-colors:empty { display: none; }
+.library-inspector .editor-layer-colors .editor-swatch { width: 25px; height: 25px; min-height: 25px; padding: 2px; }
+.library-inspector .inspector-editor :is(.editor-reset,.editor-preset) {
+  border: 0;
+  background: transparent;
+  min-height: 26px;
+  padding: 2px 4px;
+  color: #b1c9e2;
+  font-size: .73rem;
+}
+.library-inspector .inspector-editor .editor-reset:disabled { visibility: hidden; }
+.library-inspector .editor-reset-part { font-size: .78rem; }
+.editor-advanced > .editor-caption { display: block; margin-block: 2px 4px; }
+.editor-advanced > .editor-property-name { width: 100%; margin-bottom: 7px; }
+.editor-advanced > div { padding-block-end: 12px; }

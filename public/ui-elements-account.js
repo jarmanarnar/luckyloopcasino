@@ -6,20 +6,22 @@ import { renderProfileAvatar } from './profile-photo.js';
 import { initRedeemView } from './redeem-view.js';
 import { collectAchievements, getAchievements } from './rewards-pages.js';
 import { renderAchievements } from './achievements-view.js';
-import { initRewardsPopover } from './rewards-popover.js';
+import { mountRewardsPanel } from './ui-elements-rewards-control.js';
 import { createShelfIcon } from './shelf-icons.js';
 import { renderPackages } from './store-view.js';
 import { createUiIcon } from './ui-icons.js';
-import { openGalleryOverlay } from './ui-elements-overlays.js';
 import { getAppTemplate, createExample } from './ui-elements-source.js';
 import { initWalletMenu } from './wallet-menu.js';
 import { createWalletState, formatBalance, selectCurrency } from './wallet-state.js';
 
-let storeOpener;
+let redeemPreview;
+export function openGalleryRedeem() {
+  redeemPreview?.open();
+}
+
 export function openGalleryStore(opener = document.activeElement) {
   const store = document.getElementById('store-dialog');
   if (!store || document.querySelector('dialog[open]')) return false;
-  storeOpener = opener;
   opener?.focus({ preventScroll: true });
   renderPackages(store.querySelector('.store-packages'), 'h3');
   store.showModal();
@@ -90,13 +92,7 @@ export async function mountAccountComponents(root) {
   const router = {
     getRoute: () => ({}),
     subscribe: () => {},
-    navigate(route) {
-      const id = route.pageId || (route.type === 'home' ? 'achievements' : route.type);
-      const target = document.getElementById(`sample-account-${id}`);
-      if (!target) return;
-      if (target.closest('[hidden]')) location.hash = target.id;
-      else target.scrollIntoView({ block: 'start' });
-    },
+    navigate() {},
   };
   const auth = { require: callback => callback() };
   const walletSample = example(root, 'wallet', 'ארנק ובחירת מטבע');
@@ -110,6 +106,10 @@ export async function mountAccountComponents(root) {
   const shortcuts = clone('#menu-shortcuts');
   shortcuts.style.setProperty('--menu-control-size', 'var(--touch-target)');
   shortcuts.querySelector('#menu-redeem').disabled = false;
+  for (const button of shortcuts.querySelectorAll('button')) {
+    button.removeAttribute('aria-controls');
+    button.removeAttribute('aria-haspopup');
+  }
   shortcutsSample.append(shortcuts);
 
   const profileSample = example(root, 'profile', 'פרופיל ותפריט החשבון');
@@ -139,22 +139,21 @@ export async function mountAccountComponents(root) {
   // Keep the overlays available when a launcher belongs to a different filtered section.
   const storeDialog = clone('#store-dialog');
   const profileMenu = clone('#profile-menu');
-  document.body.append(storeDialog, clone('#redeem-dialog'), profileMenu, clone('#profile-summary'), clone('#rewards-popover'));
-  const redeem = initRedeemView({ account, router, auth });
-  const achievement = initAchievementDialog({ account, router, auth, openVerification: () => openGalleryOverlay('verification') });
-  initRewardsPopover({ account, router, openAchievement: id => achievement.open(id) });
+  document.body.append(storeDialog, clone('#redeem-dialog'), profileMenu, clone('#profile-summary'));
+  redeemPreview = initRedeemView({ account, router, auth });
+  const achievement = initAchievementDialog({ account, router, auth });
+  mountRewardsPanel(document.getElementById('header-rewards'), document.getElementById('rewards-popover'), account);
   initProfileMenu({
     account, router, auth: { ...auth, logout() {
       profileMenu.hidePopover();
-      openGalleryOverlay('login', profileButton);
       return { ok: true };
     } },
-    openNotifications: () => openGalleryOverlay('notifications'),
-    openRedeem: () => redeem.open(),
+    openNotifications() {},
+    openRedeem() {},
   });
   const walletMenu = initWalletMenu({
     account, router, selectCurrency: code => account.selectCurrency(code),
-    openHowToPlay: () => openGalleryOverlay('help', walletButton),
+    openHowToPlay() {},
   });
   walletButton.addEventListener('click', () => walletMenu.toggle());
   const showBalance = () => {
@@ -165,18 +164,6 @@ export async function mountAccountComponents(root) {
   };
   account.subscribe(showBalance);
   showBalance();
-  shortcuts.querySelector('#menu-redeem').addEventListener('click', () => redeem.open());
-  shortcuts.querySelector('#menu-buy').addEventListener('click', event => openGalleryStore(event.currentTarget));
-  function openPackage(event) {
-    const price = event.target.closest('[data-package]');
-    if (!price) return;
-    const opener = storeDialog.open ? storeOpener : price;
-    if (storeDialog.open) storeDialog.close();
-    opener?.focus({ preventScroll: true });
-    openGalleryOverlay('verification', opener);
-  }
-  packages.addEventListener('click', openPackage);
-  storeDialog.addEventListener('click', openPackage);
 
   const entriesToShow = new Set(['welcome-member', 'limit-breaker-1', 'login-streak-2', 'welcome-streak-3']);
   const ctx = {
@@ -184,9 +171,10 @@ export async function mountAccountComponents(root) {
     ui: {}, claimTask: account.claimTask, saveSettings: account.saveSettings,
     openAchievement: id => achievement.open(id),
     notify(text) { achievementsStatus.textContent = text; },
-    link(id, label) {
+    link(_id, label) {
       const link = node('a', 'feature-button', label);
-      link.href = `#sample-account-${id}`;
+      link.setAttribute('role', 'link');
+      link.tabIndex = 0;
       return link;
     },
     refresh(_page, focusId) {

@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { formatRoute, parseRoute } from '../public/routes.js';
 import { createGameArt } from '../public/game-artwork-view.js';
 import { GAME_ARTWORK } from '../public/game-artwork.js';
+import { createGameDetailsCard } from '../public/game-details-card.js';
 
 const source = (await readFile(new URL('../public/game-details-view.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '').replace('export function initGameDetails', 'function initGameDetails');
@@ -21,6 +22,7 @@ function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', fro
   const document = { activeElement: null, title: '' };
   class Node {
     constructor(tag = 'div') {
+      this.ownerDocument = document;
       this.tagName = tag; this.children = []; this.dataset = {}; this.attributes = new Map();
       this.listeners = new Map(); this.hidden = false; this._text = '';
       this.classList = { add: value => { this.className = `${this.className || ''} ${value}`.trim(); } };
@@ -68,7 +70,7 @@ function detailsPage(initialRoute = { type: 'game-details', gameId: 'alpha', fro
   document.body.dataset.auth = signedIn ? 'member' : 'guest';
   const collections = [{ id: 'fruit', title: 'Fruit Games' }];
   const context = {
-    document, router, member, formatRoute, parseRoute, GAMES: games,
+    document, router, member, formatRoute, parseRoute, createGameDetailsCard, GAMES: games,
     GAME_ARTWORK, createGameArt: (game, options) => createGameArt(game, { ...options, document }),
     PROVIDERS: [{ id: 'studio', name: 'Studio' }, { id: 'other', name: 'Other Studio' }],
     getCatalogCollections: () => collections,
@@ -211,20 +213,28 @@ test('removed game links cannot start a session', () => {
 
 test('collapsed details identify the game without a retired discovery shelf', () => {
   const page = detailsPage();
-  const summary = page.descendants().find(node => node.tagName === 'summary');
+  const summary = page.descendants().find(node => node.className === 'game-details-summary');
   assert.equal(summary.textContent, 'AlphaBy Studio');
   const providerLink = page.descendants(summary).find(node => node.tagName === 'a');
   assert.equal(providerLink.href, '#/providers/studio');
   assert.equal(providerLink.textContent, 'Studio');
-  assert.ok(page.descendants(summary).some(node => node.className === 'game-details-disclosure'));
-  assert.equal(page.descendants().find(node => node.tagName === 'details').open, undefined);
+  const toggle = page.descendants(summary).find(node => node.tagName === 'button');
+  const panel = page.byId(toggle.getAttribute('aria-controls'));
+  summary.emit('click');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(panel.hidden, true);
+  toggle.emit('click');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(panel.hidden, false);
+  toggle.emit('click');
+  assert.equal(panel.hidden, true);
   assert.equal(page.descendants().some(node => node.className === 'game-shelf'), false);
   assert.equal(page.byText('a', 'All'), undefined);
 });
 
 test('collapsed game provider is independently navigable without opening the disclosure', () => {
   const page = detailsPage();
-  const summary = page.descendants().find(node => node.tagName === 'summary');
+  const summary = page.descendants().find(node => node.className === 'game-details-summary');
   const link = page.descendants(summary).find(node => node.tagName === 'a');
   assert.equal(link.emit('click', { ctrlKey: true }).defaultPrevented, false);
   assert.equal(link.emit('click').defaultPrevented, true);

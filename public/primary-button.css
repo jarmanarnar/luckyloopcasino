@@ -12,7 +12,6 @@
   .reward-preview__action,
   .notifications-drawer__read-all,
   .phone-verification__submit,
-  .how-to-play-finish,
   .achievement-claim,
   .ui-button--primary
 ) {
@@ -27,7 +26,6 @@
   .reward-preview__action,
   .notifications-drawer__read-all,
   .phone-verification__submit,
-  .how-to-play-finish,
   .achievement-claim,
   .ui-button--primary
 ):not(:disabled):not([aria-disabled="true"]) {
@@ -55,7 +53,6 @@
   .reward-preview__action,
   .notifications-drawer__read-all,
   .phone-verification__submit,
-  .how-to-play-finish,
   .achievement-claim,
   .ui-button--primary
 ):hover:not(:disabled):not([aria-disabled="true"]) {
@@ -72,7 +69,6 @@
   .reward-preview__action,
   .notifications-drawer__read-all,
   .phone-verification__submit,
-  .how-to-play-finish,
   .achievement-claim,
   .ui-button--primary
 ):is(:focus-visible, [data-state="hover"], [data-state="focus"]):not(:disabled):not([aria-disabled="true"]) {
@@ -87,7 +83,6 @@
   .reward-preview__action,
   .notifications-drawer__read-all,
   .phone-verification__submit,
-  .how-to-play-finish,
   .achievement-claim,
   .ui-button--primary
 ):is(:active, [data-state="pressed"]):not(:disabled):not([aria-disabled="true"]) {
@@ -104,7 +99,6 @@
   .reward-preview__action,
   .notifications-drawer__read-all,
   .phone-verification__submit,
-  .how-to-play-finish,
   .achievement-claim,
   .ui-button--primary
 ):is(:disabled, [aria-disabled="true"]) {
@@ -122,7 +116,6 @@
   .reward-preview__action,
   .notifications-drawer__read-all,
   .phone-verification__submit,
-  .how-to-play-finish,
   .achievement-claim,
   .ui-button--primary
 ):not(:disabled):not([aria-disabled="true"]) {
@@ -138,7 +131,6 @@ body[data-reduce-motion="true"] :is(
   .reward-preview__action,
   .notifications-drawer__read-all,
   .phone-verification__submit,
-  .how-to-play-finish,
   .achievement-claim,
   .ui-button--primary
 ):not(:disabled):not([aria-disabled="true"]) {

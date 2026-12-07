@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to Play · COP COIN Preview</title>
+  <link rel="stylesheet" href="../typography.css">
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="stylesheet" href="../dialog-controls.css">
+  <link rel="stylesheet" href="../primary-button.css">
+  <style>
+    :root { --header-font-family: var(--app-font-family); --touch-target: 44px; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+      font-family: var(--app-font-family); color: var(--text-primary);
+      background: var(--surface-page) url(how-to-play-lobby-desktop.webp) center top / cover no-repeat;
+    }
+    button { font: inherit; cursor: pointer; }
+    .guide {
+      width: min(28rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem);
+      padding: 0; margin: auto; overflow: auto; overscroll-behavior: contain;
+      border: 1px solid var(--border-default); border-radius: 16px;
+      color: var(--text-primary); background: var(--surface-glow);
+      box-shadow: inset 0 1px 0 var(--surface-subtle), 0 20px 64px rgb(0 0 0 / 48%);
+    }
+    .guide::backdrop { background: var(--overlay-backdrop); backdrop-filter: blur(4px); }
+    .guide .dialog-header { padding: 9px 19px 9px 24px; background: transparent; }
+    .guide .dialog-header h2 { font-size: 16px; font-weight: 600; outline: none; }
+    .dialog-close { display: grid; place-items: center; padding: 0; }
+    .dialog-close svg { width: 18px; height: 18px; }
+    .guide-body { display: grid; grid-template-columns: minmax(0, 1fr); padding: 23px 24px 22px; }
+    .guide-body section { grid-area: 1 / 1; }
+    .guide-body section[hidden] { display: block !important; visibility: hidden; }
+    .guide-body h3 { margin: 0 0 17px; font-size: 25px; line-height: 1.25; font-weight: 600; letter-spacing: -.035em; }
+    .guide-body p { margin: 12px 0 0; font-size: 14px; line-height: 1.65; color: var(--text-secondary); }
+    .currencies { margin: 0; padding: 0 14px; list-style: none; border: 1px solid var(--border-default); border-radius: 8px; background: var(--surface-inset); }
+    .currencies li { min-height: 58px; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 500; }
+    .currencies li + li { border-top: 1px solid var(--border-default); }
+    .currencies img { display: block; width: 38px; height: 38px; }
+    .currency-code { margin-left: auto; font-size: 13px; font-weight: 600; letter-spacing: .04em; color: var(--coin-gold); }
+    .currency-code.sc { color: var(--redeem-accent); }
+    .coin-heading { display: flex; align-items: center; gap: 10px; }
+    .coin-heading img { width: 48px; height: 48px; }
+    .guide-body .coin-heading h3 { margin: 0; }
+    footer { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border-default); padding: 13px 20px 13px 24px; }
+    .progress { margin-right: auto; color: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+    .primary-button, .back { min-height: 44px; padding: 0 18px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+    .primary-button { min-width: 96px; }
+    .back { background: transparent; border: 0; color: var(--text-secondary); font-weight: 500; }
+    .back:hover { background: var(--surface-subtle); color: var(--text-primary); }
+    button:focus-visible { outline: 2px solid var(--redeem-accent); outline-offset: 2px; }
+    body:has(dialog:not([open])) { background-blend-mode: multiply; background-color: #555; }
+    @media (max-width: 600px) {
+      body { background-image: url(how-to-play-lobby-mobile.webp); }
+      .guide-body { padding: 20px; }
+      .guide .dialog-header, footer { padding-inline: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <button id="reopen" class="primary-button" type="button" hidden>Open How to Play</button>
+  <dialog class="guide" aria-labelledby="guide-title">
+    <header class="dialog-header">
+      <h2 id="guide-title" tabindex="-1" autofocus>How to Play</h2>
+      <button class="dialog-close icon-button" type="button" aria-label="Close How to Play">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m6.4 4.8 5.6 5.6 5.6-5.6 1.6 1.6-5.6 5.6 5.6 5.6-1.6 1.6-5.6-5.6-5.6 5.6-1.6-1.6 5.6-5.6-5.6-5.6z"/></svg>
+      </button>
+    </header>
+    <div class="guide-body">
+      <section>
+        <h3>Two ways to play</h3>
+        <ul class="currencies">
+          <li><img src="../assets/coins/gold-coin-front-large.webp" alt="">Gold Coins <span class="currency-code">GC</span></li>
+          <li><img src="../assets/coins/super-coin-front-large.webp" alt="">Super Coins <span class="currency-code sc">SC</span></li>
+        </ul>
+        <p>Each coin has its own balance.</p>
+      </section>
+      <section hidden>
+        <div class="coin-heading"><img src="../assets/coins/gold-coin-front-large.webp" alt=""><h3>Gold Coins</h3></div>
+        <p>Use Gold Coins (GC) for social play. You can get GC packages in the Store.</p>
+        <p>Gold Coins have no cash value and cannot be exchanged or transferred for real money.</p>
+      </section>
+      <section hidden>
+        <div class="coin-heading"><img src="../assets/coins/super-coin-front-large.webp" alt=""><h3>Super Coins</h3></div>
+        <p>Use Super Coins (SC) for free play in SC mode. Super Coins are not sold.</p>
+        <p>You may receive SC as a complimentary gift with a Gold Coin package or through other free methods. <span style="white-space: nowrap">1 SC = $1.00</span></p>
+      </section>
+    </div>
+    <footer>
+      <span class="progress" role="status" aria-live="polite" aria-atomic="true">1 of 3</span>
+      <button class="back" type="button" hidden>Back</button>
+      <button id="next" class="primary-button" type="button">Next</button>
+    </footer>
+  </dialog>
+  <script>
+    const dialog = document.querySelector('.guide');
+    const steps = [...dialog.querySelectorAll('.guide-body section')];
+    const progress = dialog.querySelector('.progress');
+    const back = dialog.querySelector('.back');
+    const next = document.getElementById('next');
+    const reopen = document.getElementById('reopen');
+    let current = 0;
+
+    function showStep(index) {
+      current = index;
+      steps.forEach((step, position) => { step.hidden = position !== index; });
+      back.hidden = index === 0;
+      next.textContent = index === steps.length - 1 ? 'Done' : 'Next';
+      progress.textContent = (index + 1) + ' of ' + steps.length;
+      if (back.hidden && document.activeElement === back) next.focus();
+    }
+    function openGuide() {
+      showStep(0);
+      reopen.hidden = true;
+      dialog.showModal();
+    }
+    next.addEventListener('click', () => current === steps.length - 1 ? dialog.close() : showStep(current + 1));
+    back.addEventListener('click', () => showStep(current - 1));
+    dialog.querySelector('.dialog-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('keydown', event => {
+      if (event.key === 'ArrowRight' && current < steps.length - 1) showStep(current + 1);
+      else if (event.key === 'ArrowLeft' && current > 0) showStep(current - 1);
+      else return;
+      event.preventDefault();
+    });
+    dialog.addEventListener('close', () => { reopen.hidden = false; reopen.focus(); });
+    reopen.addEventListener('click', openGuide);
+    openGuide();
+  </script>
+</body>
+</html>

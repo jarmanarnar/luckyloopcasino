@@ -28,7 +28,7 @@ label.ui-form-label {
   min-height: var(--field-height);
   padding: 0 var(--ui-field-inset);
   border: 1px solid var(--ui-field-border, var(--field-edge, var(--border-default)));
-  border-radius: var(--ui-control-radius);
+  border-radius: var(--ui-field-radius, .5rem);
   background: var(--field-surface, var(--surface-inset), var(--surface-glow));
   box-shadow: var(--field-shadow, inset 0 1px 0 var(--surface-subtle));
 }

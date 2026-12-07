@@ -35,7 +35,7 @@
   min-height: var(--touch-target);
   padding: .375rem .625rem;
   border: 0;
-  border-radius: var(--ui-control-radius);
+  border-radius: .5rem;
   background: transparent;
   color: var(--text-secondary);
   font-size: .9375rem;
@@ -110,7 +110,7 @@ html:has(.profile-summary[open]) { overflow: hidden; }
   height: var(--touch-target);
   padding: 0;
   border: 1px solid var(--border-default);
-  border-radius: var(--ui-control-radius);
+  border-radius: .5rem;
   background: var(--surface-subtle);
   color: var(--text-secondary);
   transition: background-color 160ms ease, color 160ms ease;
@@ -126,10 +126,23 @@ html:has(.profile-summary[open]) { overflow: hidden; }
 .profile-summary__body[hidden] { display: none; }
 .profile-editor__photo { display: flex; align-items: flex-start; gap: 1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border-default); }
 .profile-editor__photo-preview { flex: none; }
+
+.header-avatar:empty::before,
+.profile-summary__avatar:empty::before,
+.profile-editor__avatar[data-avatar="L"]::before {
+  content: "";
+  display: block;
+  width: 1.5em;
+  height: 1.5em;
+  margin: auto;
+  background: currentColor;
+  mask: url("./assets/profile-avatar.svg") center / contain no-repeat;
+}
+.header-avatar:empty::before { width: 1.25rem; height: 1.25rem; }
 .profile-editor__photo-controls { min-width: 0; }
 .profile-editor__photo-controls h3 { margin: 0 0 .625rem; font-size: 1rem; font-weight: 500; }
 .profile-editor__photo-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.profile-editor__photo-actions .feature-button { min-height: var(--touch-target); padding: .5rem .75rem; border: 1px solid var(--border-default); border-radius: var(--ui-control-radius); background: var(--surface-inset), var(--surface-glow); }
+.profile-editor__photo-actions .feature-button { min-height: var(--touch-target); padding: .5rem .75rem; border: 1px solid var(--border-default); border-radius: .5rem; background: var(--surface-inset), var(--surface-glow); }
 .profile-editor__photo-actions .feature-button:focus-visible { background: var(--surface-subtle), var(--surface-glow); }
 @media (hover: hover) and (pointer: fine) {
   .profile-editor__photo-actions .feature-button:hover { background: var(--surface-subtle), var(--surface-glow); }
@@ -161,7 +174,7 @@ html:has(.profile-summary[open]) { overflow: hidden; }
 .profile-summary .feature-button { font-size: .9375rem; font-weight: 500; }
 .profile-editor__fields .feature-input { --field-surface: var(--surface-subtle); transition: border-color 160ms ease, background-color 160ms ease; }
 .profile-editor__fields .feature-input:focus { --field-surface: var(--surface-control); }
-.profile-editor__actions .feature-button { border: 1px solid var(--border-default); border-radius: var(--ui-control-radius); background: var(--surface-subtle); }
+.profile-editor__actions .feature-button { border: 1px solid var(--border-default); border-radius: .5rem; background: var(--surface-subtle); }
 .profile-editor__actions .feature-button:focus-visible { background-color: var(--surface-control); }
 @media (hover: hover) and (pointer: fine) {
   .profile-editor__actions .feature-button:hover { background-color: var(--surface-control); }

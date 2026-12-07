@@ -5,7 +5,7 @@ import { sortAchievements } from './achievement-order.js';
 import { initPopoverMotion } from './popover-motion.js';
 
 export function initRewardsPopover({
-  router, account, openAchievement, openRegistration,
+  router, account, openAchievement, openRegistration, inline = false,
   trigger = document.querySelector('#header-rewards'), panel = document.querySelector('#rewards-popover'),
 }) {
   if (!trigger || !panel) return;
@@ -30,7 +30,7 @@ export function initRewardsPopover({
     return ready;
   }
   updateCount();
-  if (typeof panel.showPopover !== 'function') {
+  if (!inline && typeof panel.showPopover !== 'function') {
     trigger.addEventListener('click', () => router.navigate({ type: 'feature', pageId: 'achievements' }));
     account.subscribe(updateCount);
     return;
@@ -62,7 +62,7 @@ export function initRewardsPopover({
 
   function rewardRow(task) {
     const guest = !account.isSignedIn();
-    const hasDetails = guest || openAchievement;
+    const hasDetails = guest || openAchievement || inline;
     const row = document.createElement('li');
     row.className = `reward-preview reward-preview--claim${hasDetails ? ' reward-preview--details' : ''}${task.ready ? '' : ' reward-preview--suggestion'}${guest ? ' reward-preview--guest' : ''}`;
     row.dataset.rewardId = task.id;
@@ -89,7 +89,7 @@ export function initRewardsPopover({
       details.setAttribute('aria-label', `View ${task.title}`);
       if (openAchievement) details.setAttribute('aria-haspopup', 'dialog');
       details.append(icon, copy);
-      details.addEventListener('click', () => viewAchievement(task.id));
+      if (!inline) details.addEventListener('click', () => viewAchievement(task.id));
       row.append(details);
     } else row.append(icon, copy);
     const claim = document.createElement('button');
@@ -97,8 +97,8 @@ export function initRewardsPopover({
     claim.className = `reward-preview__action ${guest ? 'reward-preview__join' : task.ready ? 'reward-preview__claim' : 'reward-preview__show-more'}`;
     claim.textContent = guest ? 'Join & Unlock' : task.ready ? 'Claim' : 'Show more';
     claim.setAttribute('aria-label', guest ? `Join & Unlock ${task.title}` : task.ready ? `Claim ${task.title} reward` : `Show more about ${task.title}`);
-    if (guest || openAchievement) claim.setAttribute('aria-haspopup', 'dialog');
-    claim.addEventListener('click', () => guest ? joinRewards() : viewAchievement(task.id));
+    if (!inline && (guest || openAchievement)) claim.setAttribute('aria-haspopup', 'dialog');
+    if (!inline) claim.addEventListener('click', () => guest ? joinRewards() : viewAchievement(task.id));
     copy.append(title, status);
     row.append(claim);
     return row;
@@ -124,6 +124,12 @@ export function initRewardsPopover({
     missions.replaceChildren(...visible.map(rewardRow));
     empty.hidden = visible.length > 0;
     empty.textContent = account.isSignedIn() ? 'All achievements completed.' : 'No rewards ready to claim.';
+  }
+
+  if (inline) {
+    render();
+    account.subscribe(render);
+    return;
   }
 
   panel.addEventListener('beforetoggle', event => {

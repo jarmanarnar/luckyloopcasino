@@ -189,7 +189,7 @@ export function initAuthView({ account, router, popupNavigation, restartSession 
     const rewards = document.querySelector('#header-rewards');
     const rewardsHost = document.querySelector(next ? '#header-member-actions' : '#guest-header-actions');
     if (rewards && rewards.parentElement !== rewardsHost) {
-      rewardsHost.insertBefore(rewards, next ? document.querySelector('#header-notifications') : rewardsHost.firstElementChild);
+      rewardsHost.prepend(rewards);
     }
     if (next && !signedIn && activeVersion === null) queueMicrotask(finishExternalSignIn);
     if (!next && signedIn) {

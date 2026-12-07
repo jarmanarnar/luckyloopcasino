@@ -8,7 +8,7 @@
   padding: .25rem;
   overflow-x: auto;
   border: 1px solid var(--border-default);
-  border-radius: var(--ui-control-radius);
+  border-radius: var(--tabs-radius, .5rem);
   background: var(--surface-page);
 }
 
@@ -18,7 +18,7 @@
   min-height: 2.75rem;
   padding: .625rem 1rem;
   border: 0;
-  border-radius: max(0px, calc(var(--ui-control-radius) - .25rem));
+  border-radius: max(0px, calc(var(--tabs-radius, .5rem) - .25rem));
   background: transparent;
   color: var(--text-secondary);
   font: 400 .9375rem/1.4 var(--app-font-family);

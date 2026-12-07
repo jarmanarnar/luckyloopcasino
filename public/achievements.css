@@ -31,14 +31,14 @@
 .achievement-medal__check { position: absolute; bottom: -2px; right: 1px; display: grid; place-items: center; width: 1.3rem; height: 1.3rem; border: 2px solid var(--surface-page); border-radius: 50%; background: var(--primary-accent); color: var(--on-accent); font-size: .75rem; font-weight: 700; }
 .achievement-medal__check:empty { display: none; }
 .achievement-medal--hero { width: 5.5rem; height: 5.5rem; }
-.achievement-claim { min-height: 2.75rem; padding: .65rem 1rem; border: 1px solid color-mix(in srgb, var(--primary-accent) 50%, transparent); border-radius: var(--ui-control-radius); background: linear-gradient(110deg, color-mix(in srgb, var(--primary-accent) 65%, var(--surface-page)), var(--primary-accent) 55%, color-mix(in srgb, var(--primary-accent) 70%, var(--surface-page))); box-shadow: inset 0 1px 0 var(--button-inner-highlight); color: var(--on-accent); font: inherit; font-size: .875rem; font-weight: 500; cursor: pointer; }
+.achievement-claim { min-height: 2.75rem; padding: .65rem 1rem; border: 1px solid color-mix(in srgb, var(--primary-accent) 50%, transparent); border-radius: .5rem; background: linear-gradient(110deg, color-mix(in srgb, var(--primary-accent) 65%, var(--surface-page)), var(--primary-accent) 55%, color-mix(in srgb, var(--primary-accent) 70%, var(--surface-page))); box-shadow: inset 0 1px 0 var(--button-inner-highlight); color: var(--on-accent); font: inherit; font-size: .875rem; font-weight: 500; cursor: pointer; }
 .achievement-claim:disabled { cursor: default; color: var(--text-secondary); border-color: var(--border-default); background: var(--surface-control); box-shadow: none; }
 .achievements-hero__empty { display: flex; align-items: center; gap: 1rem; color: var(--text-secondary); max-width: 28rem; }
 .achievements-hero__empty svg { flex: none; width: 3rem; height: 3rem; opacity: .5; }
 .achievements-hero__empty p { margin: 0; font-size: .9375rem; font-weight: 400; line-height: 1.65; }
 .achievements-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .achievement-groups { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.achievement-group { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; padding: .5rem .75rem; border: 1px solid var(--border-default); border-radius: var(--ui-control-radius); color: var(--text-secondary); background: var(--surface-panel); font: inherit; font-size: .8125rem; cursor: pointer; }
+.achievement-group { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; padding: .5rem .75rem; border: 1px solid var(--border-default); border-radius: .5rem; color: var(--text-secondary); background: var(--surface-panel); font: inherit; font-size: .8125rem; cursor: pointer; }
 .achievement-group svg { flex: none; width: 1rem; height: 1rem; }
 .achievement-group[aria-pressed="true"] { color: var(--text-primary); background: var(--surface-control); }
 @media (hover: hover) and (pointer: fine) {
@@ -76,7 +76,7 @@
 .achievement-card__action:disabled { color: var(--text-secondary); cursor: default; }
 .achievements-count { margin: -.25rem 0 0; color: var(--text-secondary); text-align: center; font-size: .8125rem; font-weight: 400; }
 .achievements-pagination { display: grid; justify-items: center; gap: .875rem; padding-top: .5rem; }
-.achievement-show-more { min-height: 2.75rem; padding: .65rem 1.5rem; border: 1px solid var(--border-default); border-radius: var(--ui-control-radius); background: var(--surface-control); color: var(--text-primary); font: inherit; font-size: .875rem; cursor: pointer; }
+.achievement-show-more { min-height: 2.75rem; padding: .65rem 1.5rem; border: 1px solid var(--border-default); border-radius: .5rem; background: var(--surface-control); color: var(--text-primary); font: inherit; font-size: .875rem; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
   .achievement-show-more:hover { background: var(--surface-subtle); }
 }
@@ -102,8 +102,8 @@
 .achievement-dialog__reward > span > span { color: var(--text-secondary); font-size: .8125rem; }
 .achievement-dialog__reward strong { font-size: 1rem; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .achievement-dialog__actions { display: flex; gap: .75rem; margin-top: 2rem; }
-.achievement-dialog__actions > button { flex: 1; min-width: 0; min-height: 3rem; padding: .625rem 1rem; border-radius: var(--ui-control-radius); font-size: .875rem; font-weight: 500; line-height: 1.4; }
-.achievement-dialog__secondary { box-sizing: border-box; min-height: 2.75rem; padding: .625rem 1rem; border: 1px solid var(--secondary-button-border); border-radius: var(--ui-control-radius); color: var(--text-primary); background: var(--secondary-button-surface); font: inherit; font-size: .875rem; cursor: pointer; transition: background-color 140ms ease; }
+.achievement-dialog__actions > button { flex: 1; min-width: 0; min-height: 3rem; padding: .625rem 1rem; border-radius: .5rem; font-size: .875rem; font-weight: 500; line-height: 1.4; }
+.achievement-dialog__secondary { box-sizing: border-box; min-height: 2.75rem; padding: .625rem 1rem; border: 1px solid var(--secondary-button-border); border-radius: .5rem; color: var(--text-primary); background: var(--secondary-button-surface); font: inherit; font-size: .875rem; cursor: pointer; transition: background-color 140ms ease; }
 .achievement-dialog__secondary:focus-visible { background: var(--secondary-button-hover); }
 @media (hover: hover) and (pointer: fine) {
   .achievement-dialog__secondary:hover { background: var(--secondary-button-hover); }

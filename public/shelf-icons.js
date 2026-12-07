@@ -28,7 +28,7 @@ export function createShelfIcon(id) {
       svg.append(path('M9 2h6v3h4a2 2 0 0 1 2 2v14H3V7a2 2 0 0 1 2-2h4V2Zm2 2v3h2V4h-2ZM6 11v2h2v-2H6Zm4 0v2h8v-2h-8Zm-4 5v2h2v-2H6Zm4 0v2h8v-2h-8Z'));
       break;
     case 'profile':
-      svg.append(path('M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm-6 12a6 6 0 0 1 12 0H6Z'));
+      svg.append(shape('use', { href: new URL('./assets/profile-avatar.svg#profile', import.meta.url).href }));
       break;
     case 'favorites':
       svg.append(path('M12 21C7 17 2 13.5 2 8a5.5 5.5 0 0 1 10-3.2A5.5 5.5 0 0 1 22 8c0 5.5-5 9-10 13Z'));

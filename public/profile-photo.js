@@ -55,7 +55,8 @@ export async function prepareProfilePhoto(file) {
 
 export function renderProfileAvatar(element, profile) {
   if (!element) return;
-  element.textContent = profile?.avatar || 'L';
+  // Existing accounts store the default avatar as "L".
+  element.textContent = profile?.avatar === 'L' ? '' : (profile?.avatar || '');
   if (!isProfilePhoto(profile?.photo)) return;
   const image = element.ownerDocument.createElement('img');
   image.className = 'profile-avatar-image';

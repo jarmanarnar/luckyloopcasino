@@ -3,16 +3,13 @@ import { gameCard } from './catalog-game-card.js';
 import { enhanceCatalogSelect } from './catalog-select.js';
 import { getGamesForCategory } from './collections.js';
 import { PROVIDER_LOGOS } from './provider-assets.js';
-import { initRewardsPopover } from './rewards-popover.js';
-import { formatRoute } from './routes.js';
+import { mountRewardsPanel } from './ui-elements-rewards-control.js';
 import { createShelfIcon } from './shelf-icons.js';
 import { createSiteMenuItem } from './site-menu.js';
 import { createUiIcon } from './ui-icons.js';
 import { getAppTemplate, createExample as example, describeExample } from './ui-elements-source.js';
-import { openGalleryStore } from './ui-elements-account.js';
-import { openGalleryWheel } from './ui-elements-extras.js';
-import { openGalleryOverlay } from './ui-elements-overlays.js';
 import { bindSearchClear } from './field-actions.js';
+import { createGameDetailsCard } from './game-details-card.js';
 
 const gameIds = ['hacksaw-1233', 'SanQuentin2', 'relax-money-train-4', 'jackandbeanstalk',
   'hacksaw-1067', 'Mental2', 'piggyrichesbegin', 'hacksaw-1352', 'buffalocollector'];
@@ -33,30 +30,21 @@ function markCurrent(container, button) {
   button.setAttribute('aria-current', 'page');
 }
 
-function showAchievements() {
-  location.hash = 'sample-account-achievements';
-}
-
 function appendGuestHeader(root, source) {
   const host = example(root, 'סרגל עליון לאורחים', true);
   host.classList.add('catalog-guest-header-example');
   const header = node('header', 'top-bar');
   const inner = node('div', 'top-bar__inner');
   const context = document.importNode(source.querySelector('.header-context'), true);
-  const logo = context.querySelector('.site-logo');
-  logo.href = './#/';
-  logo.target = '_blank';
-  logo.rel = 'noopener';
   const menuButton = context.querySelector('.menu-toggle');
-  menuButton.setAttribute('aria-controls', 'catalog-sample-menu');
+  menuButton.removeAttribute('aria-controls');
   menuButton.removeAttribute('aria-haspopup');
   menuButton.removeAttribute('aria-expanded');
-  menuButton.setAttribute('aria-label', 'View sidebar menu');
-  menuButton.addEventListener('click', () => root.querySelector('#catalog-sample-menu button').focus());
   const guest = document.importNode(source.querySelector('#guest-header-actions'), true);
   guest.removeAttribute('id');
   for (const button of guest.querySelectorAll('[data-auth-open]')) {
-    button.addEventListener('click', () => openGalleryOverlay(button.dataset.authOpen, button));
+    button.removeAttribute('aria-haspopup');
+    button.removeAttribute('aria-controls');
   }
   const rewards = document.importNode(source.querySelector('#header-rewards'), true);
   const panel = document.importNode(source.querySelector('#rewards-popover'), true);
@@ -68,17 +56,11 @@ function appendGuestHeader(root, source) {
       if (ids.has(el.getAttribute(attr))) el.setAttribute(attr, ids.get(el.getAttribute(attr)));
     }
   }
-  rewards.setAttribute('popovertarget', panel.id);
   guest.prepend(rewards);
   inner.append(context, guest);
   header.append(inner);
   host.append(header, panel);
-  initRewardsPopover({
-    trigger: rewards, panel, account: { isSignedIn: () => false, subscribe() {} },
-    router: { subscribe() {}, navigate: showAchievements },
-    openRegistration: () => openGalleryOverlay('register', rewards),
-    openAchievement: showAchievements,
-  });
+  mountRewardsPanel(rewards, panel, { isSignedIn: () => false, subscribe() {} });
 }
 
 function appendNavigation(root, source) {
@@ -136,18 +118,7 @@ function appendBanners(root, source) {
     const action = banner.querySelector('button');
     if (action) {
       action.removeAttribute('aria-controls');
-      action.addEventListener('click', () => {
-        if (action.dataset.authOpen) return openGalleryOverlay(action.dataset.authOpen, action);
-        const id = action.dataset.heroCategory;
-        if (id === 'spin-wheel') return openGalleryWheel(action);
-        if (id === 'store') return openGalleryStore(action);
-        if (id === 'achievements') return showAchievements();
-        if (!id) return;
-        const provider = PROVIDERS.find(entry => entry.id === id);
-        const route = provider ? { type: 'provider', providerId: id }
-          : id === 'all' ? { type: 'home' } : id === 'providers' ? { type: 'providers' } : { type: 'category', categoryId: id };
-        window.open('./' + formatRoute(route), '_blank', 'noopener');
-      });
+      action.removeAttribute('aria-haspopup');
     }
     return banner;
   });
@@ -171,34 +142,27 @@ function appendBanners(root, source) {
 
 function appendGameDetails(root) {
   const host = example(root, 'פרטי משחק ומועדפים');
-  const details = node('details', 'game-details-card');
-  const summary = node('summary', 'game-details-summary');
   const identity = node('span', 'game-details-identity');
   const name = node('span', 'game-details-name');
   const byline = node('span', 'game-details-provider');
   const provider = node('a', 'game-details-link game-details-provider-link');
-  provider.target = '_blank';
-  provider.rel = 'noopener';
+  provider.setAttribute('role', 'link');
+  provider.tabIndex = 0;
   byline.append('By ', provider);
   identity.append(name, byline);
-  const disclosure = node('span', 'game-details-disclosure');
-  disclosure.append(createUiIcon('left', 'game-details-chevron'));
-  summary.append(identity, disclosure);
   const body = node('div', 'game-details-body');
+  body.id = 'gallery-game-details-content';
   const favorite = node('button', 'game-details-favorite');
   const label = node('span');
   favorite.append(createShelfIcon('favorites'), label);
   body.append(favorite);
-  details.append(summary, body);
-  details.open = true;
-  host.append(details);
+  host.append(createGameDetailsCard(identity, createUiIcon('left', 'game-details-chevron'), body));
   let current;
   const saved = new Set();
   function render(game) {
     current = game;
     name.textContent = game.title;
     provider.textContent = game.providerName;
-    provider.href = './' + formatRoute({ type: 'provider', providerId: game.providerId });
     provider.append(createUiIcon('left', 'game-details-provider-arrow'));
     favorite.setAttribute('aria-pressed', String(saved.has(game.id)));
     label.textContent = saved.has(game.id) ? 'Saved' : 'Favorite';
@@ -209,15 +173,9 @@ function appendGameDetails(root) {
     render(current);
   });
   render(games[0]);
-  return game => {
-    render(game);
-    details.open = true;
-    summary.focus({ preventScroll: true });
-    details.scrollIntoView({ block: 'nearest' });
-  };
 }
 
-function appendSearchAndShelf(root, source, onSelectGame) {
+function appendSearchAndShelf(root, source) {
   const host = example(root, 'חיפוש, סינון ומדף משחקים', true);
   const search = document.importNode(source.querySelector('#catalog-page-search-form'), true);
   const input = search.querySelector('input');
@@ -259,9 +217,8 @@ function appendSearchAndShelf(root, source, onSelectGame) {
   title.append(titleLink);
   const actions = node('div', 'game-shelf__actions');
   const all = node('a', 'shelf-see-all', 'All');
-  all.href = './' + formatRoute({ type: 'games' });
-  all.target = '_blank';
-  all.rel = 'noopener';
+  all.setAttribute('role', 'link');
+  all.tabIndex = 0;
   const navigation = node('div', 'game-shelf__navigation');
   const track = node('ul', 'game-track');
   track.tabIndex = 0;
@@ -280,7 +237,7 @@ function appendSearchAndShelf(root, source, onSelectGame) {
   empty.setAttribute('role', 'status');
   shelf.append(header, track, empty);
   host.append(fields, categories, shelf);
-  const menu = enhanceCatalogSelect(filter);
+  enhanceCatalogSelect(filter);
   function syncArrows() {
     arrows[0].disabled = track.scrollLeft <= 1;
     arrows[1].disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1;
@@ -289,15 +246,10 @@ function appendSearchAndShelf(root, source, onSelectGame) {
     const query = input.value.trim().toLowerCase();
     for (const chip of categories.children) chip.setAttribute('aria-pressed', String(chip.dataset.category === category));
     titleLink.replaceChildren(createShelfIcon(category), node('span', 'game-shelf__label', categoryNames[category]));
-    all.href = './' + formatRoute(category === 'games' ? { type: 'games' } : { type: 'category', categoryId: category });
     const sourceGames = category === 'games' ? (query || filter.value ? GAMES : games) : getGamesForCategory(category);
     const results = sourceGames.filter(game => (!filter.value || game.providerId === filter.value) &&
       game.title.toLowerCase().includes(query)).slice(0, gameIds.length);
-    track.replaceChildren(...results.map(game => {
-      const card = gameCard(game, 'library-catalog', { eager: true });
-      card.querySelector('button').addEventListener('click', () => onSelectGame(game));
-      return card;
-    }));
+    track.replaceChildren(...results.map(game => gameCard(game, 'library-catalog', { eager: true })));
     syncClear();
     empty.hidden = results.length > 0;
     syncArrows();
@@ -318,15 +270,6 @@ function appendSearchAndShelf(root, source, onSelectGame) {
     const logo = node('img', 'provider-logo');
     Object.assign(logo, { src: PROVIDER_LOGOS[provider.id].src, alt: provider.name, loading: 'lazy' });
     button.append(logo);
-    button.addEventListener('click', () => {
-      category = 'games';
-      input.value = '';
-      filter.value = provider.id;
-      menu.refresh();
-      render();
-      input.focus({ preventScroll: true });
-      search.scrollIntoView({ block: 'nearest' });
-    });
     item.append(button);
     logos.append(item);
   }
@@ -342,10 +285,8 @@ export async function mountCatalogComponents(root) {
   heading.append(createShelfIcon('top-picks'), 'Top Picks');
   header.append(heading);
   headingPreview.append(header);
-  const fragment = document.createDocumentFragment();
-  const displayGame = appendGameDetails(fragment);
-  appendSearchAndShelf(root, source, displayGame);
-  root.append(fragment);
+  appendSearchAndShelf(root, source);
+  appendGameDetails(root);
   appendBanners(root, source);
   appendNavigation(root, source);
 }

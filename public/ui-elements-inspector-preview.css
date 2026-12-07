@@ -1,0 +1,59 @@
+.workspace-stage { position: relative; }
+/* Isolated views still measure the original element at the specimen width. */
+.workspace-stage > .workspace-live[data-concealed] {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.inspector-part-preview {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #383c44;
+  border-radius: 8px;
+  background: #14171b;
+}
+.inspector-preview-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #30343b;
+  background: #1a1d22;
+  color: #d6dbe2;
+  font: 500 .82rem/1.55 Arial, sans-serif;
+}
+.inspector-preview-caption small { color: #a8afb9; font-variant-numeric: tabular-nums; }
+.inspector-preview-canvas {
+  position: relative;
+  height: clamp(116px, 17vw, 190px);
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
+  background: radial-gradient(circle at 1px 1px, #343940 1px, transparent 1px) 0 0 / 14px 14px, #14171b;
+}
+.inspector-preview-empty {
+  position: absolute;
+  inset-inline: 10px;
+  top: 55%;
+  color: #b4bbc4;
+  text-align: center;
+  font: .82rem/1.5 Arial, sans-serif;
+}
+.inspector-preview-outline {
+  position: fixed;
+  z-index: 2147483000;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  box-sizing: border-box;
+  outline: 1px solid #9dccf5;
+  outline-offset: 2px;
+  border-radius: 1px;
+}

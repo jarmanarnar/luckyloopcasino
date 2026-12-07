@@ -22,11 +22,15 @@
   --button-accent: #c5c8cc;
   --achievement-silver: #c9cdd4;
   --achievement-edge: #606670;
+  --header-icon-button-radius: 8px;
+  --rewards-radius: 8px;
   --rewards-glow-start: #22c55e;
   --rewards-glow-end: #eab308;
+  --buy-button-radius: 8px;
   --buy-button-gradient-bottom: #ff0000;
   --buy-button-tonal: color-mix(in srgb, var(--buy-button-gradient-bottom) 16%, transparent);
   --buy-button-lower-edge: color-mix(in srgb, var(--buy-button-gradient-bottom) 43%, var(--surface-page));
+  --redeem-button-radius: 8px;
   --redeem-button-gradient-bottom: #009dff;
   --redeem-button-tonal: color-mix(in srgb, var(--redeem-button-gradient-bottom) 16%, transparent);
   --redeem-button-lower-edge: color-mix(in srgb, var(--redeem-button-gradient-bottom) 43%, var(--surface-page));
@@ -51,7 +55,6 @@
   --top-bar-divider: var(--border-default);
   --sidebar-surface: var(--surface-page);
   --sidebar-divider: var(--border-default);
-  --ui-control-radius: .375rem;
   --game-card-background: var(--surface-card);
   --catalog-active-background: var(--surface-control);
   --catalog-accent: var(--primary-accent);

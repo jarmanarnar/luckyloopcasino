@@ -1,21 +1,16 @@
 import { createUiIcon, uiIconNames } from './ui-icons.js';
 import { createShelfIcon } from './shelf-icons.js';
-import { openGalleryOverlay } from './ui-elements-overlays.js';
-import { mountSharedControls } from './ui-elements-shape.js';
+import { mountControlExamples } from './ui-elements-shape.js';
 import { getAppTemplate, createExample as example, describeExample } from './ui-elements-source.js';
 
 export async function mountActions(root) {
   const template = await getAppTemplate();
-  const details = mountSharedControls(root, template);
-  mountPressSetting(details);
+  mountControlExamples(root, template);
 
   const text = example(root, 'פעולת טקסט');
   text.parentElement.id = 'sample-text-action';
   const forgot = document.importNode(template.querySelector('#auth-forgot'), true);
   forgot.removeAttribute('id');
-  forgot.addEventListener('click', () => {
-    if (openGalleryOverlay('login', forgot)) document.querySelector('#auth-dialog #auth-forgot').click();
-  });
   text.append(forgot);
   describeExample(text, 'שחזור גישה מתוך טופס ההתחברות.', ['auth.css', '.auth-text-button', '.auth-forgot']);
 
@@ -24,12 +19,6 @@ export async function mountActions(root) {
   const context = document.createElement('div');
   context.className = 'auth-dialog library-auth-context';
   const row = document.importNode(template.querySelector('#auth-dialog .auth-social-row'), true);
-  row.addEventListener('click', event => {
-    const action = event.target.closest('[data-auth-social]');
-    if (action && openGalleryOverlay('login', action)) {
-      document.querySelector('#auth-dialog [data-auth-social="' + action.dataset.authSocial + '"]').click();
-    }
-  });
   context.append(row);
   social.append(context);
   describeExample(social, 'Google ו־Facebook בחלון ההתחברות וההרשמה.', ['auth.css', '.auth-social']);
@@ -83,40 +72,6 @@ function saveDraft() {
   try { localStorage.setItem(draftKey, JSON.stringify(draft)); } catch { /* Preview still works. */ }
 }
 
-function mountPressSetting(details) {
-  const group = document.createElement('div');
-  group.className = 'library-action-settings library-scale';
-  group.dir = 'rtl';
-  group.lang = 'he';
-  const caption = document.createElement('label');
-  const input = document.createElement('input');
-  input.type = 'number';
-  input.min = '0';
-  input.max = '3';
-  input.id = 'preview-tune-press';
-  caption.htmlFor = input.id;
-  caption.textContent = 'הזזת הכפתור הראשי בלחיצה (px)';
-  input.value = '0';
-  const styles = document.documentElement.style;
-  if (Number.isInteger(draft.press) && draft.press >= 0 && draft.press <= 3) {
-    input.value = String(draft.press);
-    styles.setProperty('--primary-button-press-offset', input.value + 'px');
-  }
-  input.addEventListener('change', () => {
-    if (input.value && input.validity.valid) {
-      draft.press = input.valueAsNumber;
-      styles.setProperty('--primary-button-press-offset', input.value + 'px');
-    } else {
-      input.value = '0';
-      delete draft.press;
-      styles.removeProperty('--primary-button-press-offset');
-    }
-    saveDraft();
-  });
-  group.append(caption, input);
-  details.append(group);
-}
-
 export function mountFoundations(root) {
   const paletteCard = example(root, 'פלטת הצבעים של האתר', true);
   const swatches = document.createElement('div');
@@ -129,6 +84,7 @@ export function mountFoundations(root) {
     tile.className = 'library-swatch';
     const input = document.createElement('input');
     input.type = 'color';
+    input.dataset.designToken = name;
     const output = document.createElement('output');
     const hex = defaultValue.length === 4 ? '#' + [...defaultValue.slice(1)].map(digit => digit.repeat(2)).join('') : defaultValue;
     function set(value) { input.value = value; output.value = input.value.toUpperCase(); }

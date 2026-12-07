@@ -1,5 +1,4 @@
 import { initCoinChooser } from './coin-chooser.js';
-import { createGameArt } from './game-artwork-view.js';
 import { initPlayerDisplay } from './player-display.js';
 import { GAMES } from './catalog.js';
 import { getLaunchDevice, getLaunchUrl, getFrameLayout, needsLandscapeViewport } from './game-presentation.js';
@@ -28,8 +27,8 @@ export function initGameView({ router, account, verifyPhone } = {}) {
   initialized = true;
 
   const preplay = document.querySelector('#game-preplay');
+  const authDialog = document.querySelector('#auth-dialog');
   let chooser;
-  let metadataGame = null;
   function setInPlay(value) {
     const next = String(value);
     if (document.body.dataset.playerActive === next) return;
@@ -40,6 +39,8 @@ export function initGameView({ router, account, verifyPhone } = {}) {
   let currentGame = null;
   let hasRendered = false;
   let currentFrame = null;
+  let playRequested = false;
+  let readyReason = '';
   let lastLauncher = null;
   let lobbyScroll = { x: 0, y: 0 };
   let restoreFrame = 0;
@@ -61,6 +62,9 @@ export function initGameView({ router, account, verifyPhone } = {}) {
   function discardSession() {
     stopLoadingWatch();
     currentFrame = null;
+    playRequested = false;
+    readyReason = '';
+    delete view.dataset.previewReady;
     host.replaceChildren();
     host.removeAttribute('aria-busy');
     loading.hidden = true;
@@ -81,7 +85,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
   }
 
   function revealGame(frame, reason) {
-    if (frame !== currentFrame || loading.hidden || account?.isSignedIn?.() === false ||
+    if (frame !== currentFrame || !playRequested || !frame.inert || account?.isSignedIn?.() === false ||
         account?.getSnapshot().wallet.currency === 'SC') return;
     stopLoadingWatch();
     view.dataset.loadState = reason === 'manual' ? 'revealed'
@@ -105,11 +109,18 @@ export function initGameView({ router, account, verifyPhone } = {}) {
   }
 
   function gameReady(frame, reason) {
-    if (frame !== currentFrame || loading.hidden) return;
+    if (frame !== currentFrame || !frame.inert || readyReason) return;
     // Two paint frames let the provider draw before revealing it. Elapsed
     // time alone never marks a game ready.
     revealFrame = window.requestAnimationFrame(() => {
-      revealPaintFrame = window.requestAnimationFrame(() => revealGame(frame, reason));
+      revealPaintFrame = window.requestAnimationFrame(() => {
+        if (frame !== currentFrame || !frame.inert) return;
+        stopLoadingWatch();
+        readyReason = reason;
+        view.dataset.previewReady = 'true';
+        host.removeAttribute('aria-busy');
+        if (playRequested) revealGame(frame, reason);
+      });
     });
   }
 
@@ -152,57 +163,34 @@ export function initGameView({ router, account, verifyPhone } = {}) {
 
   const display = initPlayerDisplay({ view, onResize: fitFrame });
 
-  function renderPreplayMetadata(game) {
-    display.setGame?.({ title: game.title, currency: account?.getSnapshot().wallet.currency });
-    if (preplay && metadataGame !== game.id) {
-      metadataGame = game.id;
-      let meta = preplay.querySelector('.game-preplay__meta');
-      if (!meta) {
-        meta = document.createElement('div');
-        meta.className = 'game-preplay__meta';
-        preplay.querySelector('.game-preplay__card').prepend(meta);
-      }
-      const title = document.createElement('h1');
-      title.id = 'game-preplay-title';
-      title.tabIndex = -1;
-      title.textContent = game.title;
-      const provider = document.createElement('p'); provider.textContent = game.providerName;
-      meta.replaceChildren(createGameArt(game, { thumbnail: true, eager: true }), title, provider);
-    }
-  }
-
   function showPreplay(key) {
     discardSession();
     display.reset();
     const currency = account?.getSnapshot().wallet.currency || 'GC';
+    const member = account?.isSignedIn?.() !== false;
+    view.dataset.access = member ? 'member' : 'guest';
+    const guestPrompt = document.querySelector('#game-preplay-guest');
+    const memberPrompt = document.querySelector('#game-preplay-member');
+    const favorite = document.querySelector('#game-favorite-compact');
+    if (guestPrompt) guestPrompt.hidden = member;
+    if (memberPrompt) memberPrompt.hidden = !member;
+    if (favorite) favorite.hidden = !member;
     view.dataset.mode = currency;
     view.dataset.compactPreplay = String(useCompactPreview());
-    renderPreplayMetadata(games.get(key));
+    display.setGame();
     chooser?.reset(currency);
     if (preplay) preplay.hidden = false;
+    if (preplay && member && currency === 'GC') prepareFrame(key);
   }
 
-  function startGame(key) {
-    if (!key || key !== currentGame || account?.isSignedIn?.() === false ||
-        account?.getSnapshot().wallet.currency === 'SC') return;
-    discardSession();
-    view.dataset.mode = 'GC';
-    view.dataset.compactPreplay = 'false';
-    if (preplay) preplay.hidden = true;
-    // The mobile player owns the launch screen from Play until it is dismissed.
-    // The wallet enters In Play only when the provider is actually shown.
-    display.setPlaying?.(true);
-    view.focus({ preventScroll: true });
+  function prepareFrame(key) {
     const game = games.get(key);
     const touchCapable = window.matchMedia('(any-pointer: coarse)').matches
       || navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
     const device = getLaunchDevice(window.innerWidth, touchCapable);
     let launchUrl;
     try { launchUrl = getLaunchUrl(game, device); }
-    catch {
-      showLoadStatus('error', 'This game could not be opened.');
-      return;
-    }
+    catch { return; }
     const frame = document.createElement('iframe');
     const landscapeViewport = needsLandscapeViewport(game, navigator);
     frame.dataset.device = device;
@@ -240,12 +228,12 @@ export function initGameView({ router, account, verifyPhone } = {}) {
       });
     }
     const failed = () => {
-      if (frame !== currentFrame || loading.hidden) return;
+      if (frame !== currentFrame || !frame.inert) return;
+      const showError = playRequested;
       discardSession();
-      showLoadStatus('error', 'The game could not be loaded.');
+      if (showError) showLoadStatus('error', 'The game could not be loaded.');
     };
     frame.addEventListener('error', failed);
-    showLoadStatus('loading', 'Loading game.');
     view.dataset.sessionKind = 'public-demo';
     host.setAttribute('aria-busy', 'true');
     // Device selection is fixed for this session. Orientation changes resize the
@@ -255,6 +243,28 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     host.replaceChildren(frame);
     stopReadiness = watchGameReady(frame, game, reason => gameReady(frame, reason), failed);
     fitFrame();
+  }
+
+  function startGame(key) {
+    if (!key || key !== currentGame || account?.isSignedIn?.() === false ||
+        account?.getSnapshot().wallet.currency === 'SC') return;
+    view.dataset.mode = 'GC';
+    view.dataset.compactPreplay = 'false';
+    if (preplay) preplay.hidden = true;
+    display.setPlaying?.(true);
+    view.focus({ preventScroll: true });
+    playRequested = true;
+    if (!currentFrame) prepareFrame(key);
+    const frame = currentFrame;
+    if (!frame) {
+      showLoadStatus('error', 'This game could not be opened.');
+      return;
+    }
+    if (readyReason) {
+      revealGame(frame, readyReason);
+      return;
+    }
+    showLoadStatus('loading', 'Loading game.');
     slowTimer = window.setTimeout(() => {
       if (frame !== currentFrame || loading.hidden) return;
       showLoadStatus('slow', 'Still loading.');
@@ -269,13 +279,18 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     const route = router?.getRoute();
     const requested = router ? ['game', 'game-details'].includes(route.type) ? route.gameId : null
       : new URLSearchParams(window.location.hash.slice(1)).get('game');
-    const key = account?.isSignedIn?.() === false ? null : games.has(requested) ? requested : null;
+    const key = games.has(requested) ? requested : null;
+    const member = account?.isSignedIn?.() !== false;
+    if (router && route.type === 'game' && key && !member) {
+      router.navigate({ ...route, type: 'game-details' }, { replace: true });
+      return;
+    }
     if (router && route.type === 'game' && key === null) {
       router.navigate({ type: 'home' }, { replace: true });
       return;
     }
     window.clearTimeout(blockedTimer);
-    if (key !== null && account?.getSnapshot().wallet.currency === 'SC' && route?.type !== 'game-details') {
+    if (key !== null && member && account?.getSnapshot().wallet.currency === 'SC' && route?.type !== 'game-details') {
       discardSession();
       display.reset();
       if (preplay) preplay.hidden = true;
@@ -292,7 +307,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
       }, 0);
       return;
     }
-    if (hasRendered && key === currentGame) return;
+    if (hasRendered && key === currentGame && (!key || view.dataset.access === (member ? 'member' : 'guest'))) return;
     hasRendered = true;
 
     window.cancelAnimationFrame(restoreFrame);
@@ -318,6 +333,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     display.reset();
     if (preplay) preplay.hidden = true;
     currentGame = null;
+    delete view.dataset.access;
     delete view.dataset.compactPreplay;
     document.body.dataset.view = 'lobby';
     lobby.hidden = route?.type === 'game-details';
@@ -390,7 +406,10 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     if (!reveal.hidden && currentFrame) revealGame(currentFrame, 'manual');
   });
   retry?.addEventListener('click', () => {
-    if (!loading.hidden && !retry.hidden) startGame(currentGame);
+    if (!loading.hidden && !retry.hidden) {
+      discardSession();
+      startGame(currentGame);
+    }
   });
   backToDetails?.addEventListener('click', () => {
     if (loading.hidden || !currentGame) return;
@@ -410,17 +429,26 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     returnToLobby();
   });
   let observedCurrency = account?.getSnapshot().wallet.currency;
-  account?.subscribe(() => {
+  function syncAccount() {
     const currency = account.getSnapshot().wallet.currency;
     const changed = currency !== observedCurrency;
     observedCurrency = currency;
-    if (account.isSignedIn?.() === false || (currentGame === null && router?.getRoute().type === 'game-details')) {
+    if (view.dataset.access !== (account.isSignedIn?.() === false ? 'guest' : 'member')) {
+      // A sign-in from this dialog will reload the document. Keep the guest
+      // poster until it closes instead of starting a provider twice.
+      if (view.dataset.access === 'guest' && authDialog?.open) return;
       showFromHash();
       return;
     }
     if (currentGame === null || !changed) return;
     if (currency === 'SC' && router?.getRoute().type === 'game') showFromHash();
     else showPreplay(currentGame);
+  }
+  account?.subscribe(syncAccount);
+  authDialog?.addEventListener('close', () => {
+    // External sign-in closes the dialog without a reload.
+    if (account?.isSignedIn?.() && view.dataset.access === 'guest' &&
+        document.body.dataset.appState !== 'loading') syncAccount();
   });
   showFromHash();
   gameController = { returnToLobby };

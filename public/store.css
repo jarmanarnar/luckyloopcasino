@@ -17,7 +17,7 @@
   min-height: 3.5rem;
   padding: .3125rem .75rem;
   border: 1px solid transparent;
-  border-radius: .375rem;
+  border-radius: .5rem;
   background: #0d151c;
   color: var(--text-primary);
   text-align: start;
@@ -68,7 +68,7 @@
   right: .125rem;
   top: -.25rem;
   padding: .0625rem .25rem;
-  border-radius: .375rem;
+  border-radius: .5rem;
   background: #152029;
   color: #c5ccd3;
   font-size: .625rem;
@@ -82,7 +82,7 @@
   min-height: var(--touch-target);
   padding: .5rem .25rem;
   border: 1px solid var(--primary-button-border);
-  border-radius: var(--ui-control-radius);
+  border-radius: .5rem;
   background: var(--primary-button-surface);
   box-shadow: var(--primary-button-shadow);
   color: var(--primary-button-ink);

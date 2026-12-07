@@ -25,7 +25,7 @@
   }
 
   dialog:is(#store-dialog, #redeem-dialog, #profile-summary,
-    #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
+    #phone-verification-dialog, #identity-verification-dialog,
     #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog) {
     position: fixed;
     box-sizing: border-box;
@@ -41,7 +41,7 @@
   }
 
   dialog:is(#store-dialog, #redeem-dialog, #profile-summary,
-    #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
+    #phone-verification-dialog, #identity-verification-dialog,
     #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog)[open] {
     display: flex;
     flex-direction: column;
@@ -50,7 +50,7 @@
   }
 
   dialog:is(#store-dialog, #redeem-dialog, #profile-summary,
-    #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
+    #phone-verification-dialog, #identity-verification-dialog,
     #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog) {
     inset: var(--popup-viewport-top, 0px) 0 auto;
     width: 100%;
@@ -76,7 +76,7 @@
   }
 
   :is(#store-dialog, #redeem-dialog, #profile-summary,
-    #how-to-play-dialog, #phone-verification-dialog, #notifications-drawer) > header,
+    #phone-verification-dialog, #notifications-drawer) > header,
   #spin-wheel-dialog > .spin-wheel__controls,
   #spin-win-dialog > .spin-win__header {
     box-sizing: border-box;
@@ -105,7 +105,6 @@
 
   :is(#store-dialog, #redeem-dialog, #phone-verification-dialog) > :is(.store-dialog__body, .redeem-dialog__body, .phone-verification__body),
   #profile-summary > .profile-summary__body,
-  #how-to-play-dialog > .how-to-play-body,
   #notifications-drawer > .notifications-drawer__body,
   #spin-wheel-dialog > .spin-wheel__body,
   #spin-win-dialog > .spin-wheel__result,
@@ -128,7 +127,6 @@
 
   #profile-editor > .profile-editor__actions,
   #redeem-dialog > .redeem-dialog__footer,
-  #how-to-play-dialog > .how-to-play-footer,
   #notifications-drawer > .notifications-drawer__footer,
   #achievement-dialog > .achievement-dialog__actions {
     box-sizing: border-box;
@@ -179,7 +177,7 @@
      The first visible form must not animate again inside the entering shell. */
 
   dialog:is(#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary,
-    #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
+    #phone-verification-dialog, #identity-verification-dialog,
     #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog)::backdrop {
     opacity: 1;
     background: var(--overlay-backdrop);
@@ -187,7 +185,7 @@
     transition: none;
   }
   dialog:is(#store-dialog, #redeem-dialog, #auth-dialog, #profile-summary,
-    #how-to-play-dialog, #phone-verification-dialog, #identity-verification-dialog,
+    #phone-verification-dialog, #identity-verification-dialog,
     #notifications-drawer, #spin-wheel-dialog, #spin-win-dialog, #achievement-dialog)[open]::backdrop { opacity: 1; }
 
 

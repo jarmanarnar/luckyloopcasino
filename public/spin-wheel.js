@@ -100,7 +100,38 @@ function createClock() {
   } };
 }
 
-export function initSpinWheel({ account, auth, router, popupNavigation, openHowToPlay }) {
+export function createRewardsWheelEntry(dialogId) {
+  const rewardsList = node('ul', 'rewards-popover__list rewards-popover__wheel');
+  const row = node('li', 'reward-preview reward-preview--wheel');
+  const artwork = createDial(true).dial;
+  artwork.classList.add('reward-preview__wheel');
+  const copy = node('div', 'reward-preview__copy');
+  const rewardsDescription = node('span', 'reward-preview__status', 'Wheel of Fortune');
+  rewardsDescription.id = 'rewards-spin-description';
+  copy.append(node('strong', '', 'Spin & Win Now!'), rewardsDescription);
+  const rewardsAction = node('button', 'reward-preview__action reward-preview__spin', 'Spin & Win');
+  rewardsAction.type = 'button'; rewardsAction.id = 'rewards-spin-wheel';
+  if (dialogId) {
+    rewardsAction.setAttribute('aria-haspopup', 'dialog');
+    rewardsAction.setAttribute('aria-controls', dialogId);
+  }
+  rewardsAction.setAttribute('aria-describedby', rewardsDescription.id);
+  const rewardsWaiting = node('div', 'reward-preview__waiting');
+  rewardsWaiting.id = 'rewards-spin-waiting';
+  rewardsWaiting.setAttribute('role', 'timer');
+  rewardsWaiting.setAttribute('aria-live', 'off');
+  const rewardsNextTime = node('strong', 'reward-preview__countdown');
+  rewardsNextTime.id = 'rewards-spin-next-time';
+  rewardsWaiting.append(node('span', 'reward-preview__waiting-label', 'Available In'), rewardsNextTime);
+  const rewardControl = node('div', 'reward-preview__wheel-control');
+  rewardControl.append(rewardsAction, rewardsWaiting);
+  row.append(artwork, copy, rewardControl);
+  rewardsList.append(row);
+  return { rewardsList, rewardsDescription, rewardsAction, rewardsWaiting, rewardsNextTime };
+}
+
+export function initSpinWheel({ account, auth, router, popupNavigation, openHowToPlay,
+  rewardsHost = document.querySelector('#rewards-popover') }) {
   const dialog = node('dialog', 'spin-wheel');
   dialog.id = 'spin-wheel-dialog'; dialog.lang = 'en'; dialog.dir = 'ltr';
   dialog.setAttribute('aria-label', 'Spin & Win');
@@ -239,33 +270,9 @@ export function initSpinWheel({ account, auth, router, popupNavigation, openHowT
 
   // Rewards uses the same compact list pattern as the other reward entries.
   // Only its action opens the wheel; the promotional banner belongs in the menu.
-  const rewardsHost = document.querySelector('#rewards-popover');
-  let rewardsList, rewardsAction, rewardsDescription, rewardsWaiting, rewardsNextTime;
+  const { rewardsList, rewardsDescription, rewardsAction, rewardsWaiting, rewardsNextTime } = rewardsHost
+    ? createRewardsWheelEntry(dialog.id) : {};
   if (rewardsHost) {
-    rewardsList = node('ul', 'rewards-popover__list rewards-popover__wheel');
-    const row = node('li', 'reward-preview reward-preview--wheel');
-    const artwork = createDial(true).dial;
-    artwork.classList.add('reward-preview__wheel');
-    const copy = node('div', 'reward-preview__copy');
-    rewardsDescription = node('span', 'reward-preview__status', 'Wheel of Fortune');
-    rewardsDescription.id = 'rewards-spin-description';
-    copy.append(node('strong', '', 'Spin & Win Now!'), rewardsDescription);
-    rewardsAction = node('button', 'reward-preview__action reward-preview__spin', 'Spin & Win');
-    rewardsAction.type = 'button'; rewardsAction.id = 'rewards-spin-wheel';
-    rewardsAction.setAttribute('aria-haspopup', 'dialog');
-    rewardsAction.setAttribute('aria-controls', dialog.id);
-    rewardsAction.setAttribute('aria-describedby', rewardsDescription.id);
-    rewardsWaiting = node('div', 'reward-preview__waiting');
-    rewardsWaiting.id = 'rewards-spin-waiting';
-    rewardsWaiting.setAttribute('role', 'timer');
-    rewardsWaiting.setAttribute('aria-live', 'off');
-    rewardsNextTime = node('strong', 'reward-preview__countdown');
-    rewardsNextTime.id = 'rewards-spin-next-time';
-    rewardsWaiting.append(node('span', 'reward-preview__waiting-label', 'Available In'), rewardsNextTime);
-    const rewardControl = node('div', 'reward-preview__wheel-control');
-    rewardControl.append(rewardsAction, rewardsWaiting);
-    row.append(artwork, copy, rewardControl);
-    rewardsList.append(row);
     rewardsHost.querySelector('header').after(rewardsList);
     launchers.push(rewardsAction);
   }
@@ -491,8 +498,8 @@ export function initSpinWheel({ account, auth, router, popupNavigation, openHowT
       if (pendingWin?.playerId === account.getSnapshot().playerId) showResult(pendingWin.prize, pendingWin.transactionId);
     }, { type: 'wheel' });
   }
-  document.querySelector('#rewards-spin-wheel')?.addEventListener('click', () => {
-    document.querySelector('#rewards-popover').hidePopover();
+  rewardsAction?.addEventListener('click', () => {
+    rewardsHost.hidePopover();
     openSpinWheel({ returnFocusTo: document.querySelector('#header-rewards') });
   });
   function closeAll() {

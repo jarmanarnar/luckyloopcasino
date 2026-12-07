@@ -7,6 +7,9 @@ import { mountAccountComponents } from './ui-elements-account.js';
 import { mountOverlayComponents } from './ui-elements-overlays.js';
 import { mountExtraComponents } from './ui-elements-extras.js';
 import { initUiIcons } from './ui-icons.js';
+import { mountInspectors } from './ui-elements-inspector.js';
+import { buildDirectory } from './ui-elements-directory.js';
+import { startWorkspace } from './ui-elements-workspace.js';
 
 const groups = [
   ['רכיבי בסיס', [
@@ -26,132 +29,44 @@ const groups = [
     ['extras-title', 'משחק, מבצעים ופוטר', 'game player promotions footer', mountExtraComponents],
   ]],
 ];
-const search = document.getElementById('library-search');
-const links = document.getElementById('library-links');
 const content = document.getElementById('library-content');
 const familyRoot = document.getElementById('library-families');
 const loading = document.getElementById('library-loading');
 const sections = new Map();
-const basics = new Set(groups[0][1].map(([id]) => id));
-const legacy = { 'close-title': 'buttons-title', 'context-title': 'account-title', 'lab-title': 'all' };
 
-const picker = document.createElement('select');
-picker.className = 'library-mobile-picker';
-picker.setAttribute('aria-label', 'בחירת משפחת רכיבים');
-links.before(picker);
-
-function addLink(id, title, group, options) {
-  const link = document.createElement('a');
-  link.href = '#' + id;
-  link.dataset.section = id;
-  link.textContent = title;
-  group.append(link);
-  options.append(new Option(title, id));
-}
-addLink('all', 'כל הרכיבים', links, picker);
-
-function makeSection([id, title, keywords, mount], group, options) {
-  const element = document.createElement('section');
-  element.className = 'library-section';
-  element.setAttribute('aria-labelledby',id);
-  const bar = document.createElement('header');
-  bar.className = 'library-section-heading';
-  const heading = document.createElement('h2');
-  heading.id = id;
-  heading.textContent = title;
-  const grid = document.createElement('div');
-  grid.className = 'component-grid';
-  bar.append(heading);
-  element.append(bar,grid);
-  familyRoot.append(element);
-  addLink(id, title, group, options);
-  sections.set(id, { element, grid, mount, keywords: title + ' ' + keywords, cards: [] });
-}
-for (const [label, families] of groups) {
-  const group = document.createElement('div');
-  group.className = 'library-nav-group';
-  const heading = document.createElement('h2');
-  heading.textContent = label;
-  const options = document.createElement('optgroup');
-  options.label = label;
-  group.append(heading);
-  links.append(group);
-  picker.append(options);
-  for (const family of families) makeSection(family, group, options);
-}
-
-function currentFamily() {
-  const hash = location.hash.slice(1);
-  if (!hash) return 'buttons-title';
-  if (sections.has(hash)) return hash;
-  if (legacy[hash]) return legacy[hash];
-  return document.getElementById(hash)?.closest('.library-section')?.getAttribute('aria-labelledby') || 'all';
-}
-
-function searchWords(text) {
-  return text.toLowerCase().normalize('NFKC').replace(/[-_־]/g,' ').replace(/\s+/g,' ').trim();
-}
-function indexSections() {
-  for (const section of sections.values()) {
-    section.cards = [...section.grid.querySelectorAll(':scope > .component-example')].map(card => {
-      const attributes = [...card.querySelectorAll('[aria-label],[placeholder],img[alt],input[type]')].map(el =>
-        [el.getAttribute('aria-label'),el.getAttribute('placeholder'),el.getAttribute('alt'),el.getAttribute('type')].filter(Boolean).join(' '));
-      const text = searchWords([section.keywords,card.textContent,...attributes].join(' '));
-      return { card, text };
-    });
+for (const [, families] of groups) {
+  for (const [id, title, keywords, mount] of families) {
+    const element = document.createElement('section');
+    element.className = 'library-section';
+    element.setAttribute('aria-labelledby', id);
+    const heading = document.createElement('h2');
+    heading.className = 'library-sr';
+    heading.id = id;
+    heading.textContent = title;
+    const grid = document.createElement('div');
+    grid.className = 'component-grid';
+    element.append(heading, grid);
+    familyRoot.append(element);
+    sections.set(id, { element, grid, mount, title, keywords });
   }
 }
-function updateView() {
-  const terms = searchWords(search.value).split(' ').filter(Boolean);
-  const active = terms.length ? 'all' : currentFamily();
-  let visible = 0;
-  for (const [id, section] of sections) {
-    const show = active === 'all' || id === active || (basics.has(active) && basics.has(id));
-    let matches = 0;
-    for (const {card, text} of section.cards) {
-      card.hidden = !terms.every(word => text.includes(word));
-      if (!card.hidden) matches++;
-    }
-    section.element.hidden = !show || (terms.length > 0 && matches === 0);
-    if (show) visible += matches;
+
+function containExampleLinks() {
+  const previews = '.component-preview, dialog, [popover]';
+  function keepInExample(link) {
+    if (!link?.closest(previews) || link.closest('.library-inspector')) return;
+    link.removeAttribute('href');
+    link.removeAttribute('target');
+    if (!link.hasAttribute('role')) link.setAttribute('role', 'link');
+    link.tabIndex = 0;
   }
-  for (const link of links.querySelectorAll('a')) {
-    if (link.dataset.section === active) link.setAttribute('aria-current','page');
-    else link.removeAttribute('aria-current');
-  }
-  picker.value = active;
-  document.getElementById('library-empty').hidden = !terms.length || !!visible;
-  document.getElementById('library-results').textContent = terms.length ? 'רכיבים שנמצאו: ' + visible : '';
-}
-function switchCategory(event) {
-  const link = event.target.closest('a');
-  if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  selectFamily(link.hash);
-}
-function selectFamily(hash) {
-  search.value = '';
-  if (location.hash !== hash) history.pushState(null, '', hash);
-  updateView();
-  scrollToLocation(hash);
-}
-links.addEventListener('click', switchCategory);
-picker.addEventListener('change', () => selectFamily('#' + picker.value));
-function scrollToLocation(hash) {
-  const target = document.getElementById(hash.slice(1));
-  if (target?.closest('.component-example') || basics.has(target?.id)) {
-    target.scrollIntoView({ block: 'start' });
-  } else {
-    window.scrollTo({ top: 0, behavior: 'instant' });
+  // Keep link styling and keyboard inspection without exposing a real destination.
+  // Production controllers can also render fresh links after opening an overlay.
+  for (const link of document.querySelectorAll('a[href]')) keepInExample(link);
+  for (const type of ['focusin', 'pointerdown', 'click', 'auxclick', 'contextmenu']) {
+    document.addEventListener(type, event => keepInExample(event.target.closest?.('a[href]')), true);
   }
 }
-function showLocation() {
-  search.value = '';
-  updateView();
-  if (location.hash) scrollToLocation(location.hash);
-}
-window.addEventListener('hashchange', showLocation);
-search.addEventListener('input', updateView);
 
 async function start() {
   await loadAppStyles();
@@ -161,8 +76,10 @@ async function start() {
     await section.mount(section.grid);
   }
   initUiIcons();
-  indexSections();
-  showLocation();
+  containExampleLinks();
+  const entries = buildDirectory(sections);
+  mountInspectors(familyRoot);
+  startWorkspace(groups, sections, entries);
   loading.hidden = true;
   content.setAttribute('aria-busy','false');
 }

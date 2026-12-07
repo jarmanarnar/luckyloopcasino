@@ -61,13 +61,13 @@ export async function initApplication() {
   const verifyPhone = () => auth.require(phone.open, { type: 'phone' });
   const redeem = initRedeemView({ router, account, auth, popupNavigation });
   const profile = initProfileMenu({ router, account, auth, popupNavigation, openNotifications: notifications.open, openRedeem: redeem.open });
-  initGameView({ router, account, verifyPhone: phone.open });
   const store = initStoreView({ router, account, auth, verifyPhone });
   const wallet = initWallet({ account, router, openStore: store.openStore, openHowToPlay: help.openHowToPlay });
   const features = initFeatureView({ router, wallet, account, auth, openRedeem: redeem.open, openNotifications: notifications.open, openProfile: profile.open, openAchievement: achievement.open });
   const catalog = initCatalogView({ router, member: features.member, openSearch });
   initCatalogToolbar();
   initGameDetails({ router, member: features.member });
+  initGameView({ router, account, verifyPhone: phone.open });
   initSiteFooter({ router, openHowToPlay: help.openHowToPlay, openStore: store.openStore });
   const menu = initSiteMenu({ router, ...catalog, ...features, ...wheel, openSearch, openStore: store.openStore });
   initMobileNav({ ...catalog, ...features, ...menu, openStore: store.openStore });

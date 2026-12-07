@@ -10,7 +10,7 @@ h3 { font-size: 1.0625rem; }
 p { color: var(--text-secondary); }
 button, input, select, a { color: inherit; font: inherit; }
 button, select, input, .editor-header a {
-  padding: .5rem .75rem; border: 1px solid var(--secondary-button-border); border-radius: var(--ui-control-radius);
+  padding: .5rem .75rem; border: 1px solid var(--secondary-button-border); border-radius: .5rem;
   background: var(--secondary-button-surface);
 }
 button, select { cursor: pointer; }

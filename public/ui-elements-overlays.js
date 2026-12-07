@@ -1,4 +1,5 @@
 import { initDialogMotion, requestDialogClose } from './dialog-motion.js';
+import { openGalleryStore, openGalleryRedeem } from './ui-elements-account.js';
 import { bindPasswordToggle } from './field-actions.js';
 import { initHowToPlay } from './how-to-play.js';
 import { initNotificationsDrawer } from './notifications-drawer.js';
@@ -133,6 +134,12 @@ function mountDialogs(root, source) {
     trigger.setAttribute('aria-controls', dialog.id);
     launchers.append(trigger);
   }
+  for (const [label, id, open] of [['Coin Store', 'store-dialog', openGalleryStore], ['Redeem', 'redeem-dialog', openGalleryRedeem]]) {
+    const trigger = button(label, open);
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.setAttribute('aria-controls', id);
+    launchers.append(trigger);
+  }
   const notificationsButton = importNode(source, '#header-notifications');
   launchers.append(notificationsButton);
   const openAuth = authPreview(auth);
@@ -150,7 +157,7 @@ function mountDialogs(root, source) {
     markNotificationsRead(ids) { ids.forEach(id => read.add(id)); return { ok: true }; },
   };
   const context = { account, auth: { require: action => action() }, router: {
-    subscribe() {}, navigate() { location.assign('./#/providers'); },
+    subscribe() {}, navigate() {},
   } };
   const drawer = initNotificationsDrawer(context);
   openers.set('notifications', () => drawer.open());
