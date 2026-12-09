@@ -280,7 +280,7 @@ export function initSpinWheel({ account, auth, router, popupNavigation, openHowT
   let phase = 'wheel', spinning = false, animation = null, angle = 0, opener = null, dialogSession = 0, pendingWin = null;
   let sound = false, audio = null, ticking = 0, spinFrom = 0, spinTo = 0, tickSegment = 0, pointerAnimation = null;
   const spinDuration = SPIN_DURATION;
-  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || account.getMemberState().settings.reducedMotion;
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let winWalletCode = null, winWalletPlayer = null, winWalletTarget = null;
   const winWalletCounter = createWalletCounter({
     duration: 1300,

@@ -87,7 +87,7 @@ test('corrupt storage falls back safely and cannot invent transactions or unrest
   }
   const state = createMemberState({
     profile: { displayName: ' x ', avatar: 'not-an-avatar' },
-    settings: { hideBalance: 'true', reducedMotion: 1, hidePromotions: 'true' },
+    settings: { hideBalance: 'true', reducedMotion: true, hidePromotions: 'true' },
     daily: { lastClaim: 'not-a-date', streak: 500, totalClaims: -1 },
     taskClaims: ['unknown', 'first-game', 'first-game', 9],
     favorites: ['one', 'one', null, 'x'.repeat(101)],
@@ -97,7 +97,7 @@ test('corrupt storage falls back safely and cannot invent transactions or unrest
   });
   assert.equal(state.profile.displayName, 'Loop Player');
   assert.equal(state.profile.avatar, 'L');
-  assert.deepEqual(state.settings, { hideBalance: false, reducedMotion: false, hidePromotions: false });
+  assert.deepEqual(state.settings, { hideBalance: false, hidePromotions: false });
   assert.deepEqual(state.daily, { lastClaim: null, streak: 0, totalClaims: 0 });
   assert.deepEqual(state.taskClaims, ['first-game']);
   assert.deepEqual(state.favorites, ['one']);

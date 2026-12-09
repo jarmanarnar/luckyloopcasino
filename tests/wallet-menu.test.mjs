@@ -63,10 +63,9 @@ test('currency menu uses real balances and honors the balance visibility saved i
     assert.equal(nodes['wallet-select-SC'].attributes['aria-pressed'], 'true');
     assert.equal(nodes['wallet-currency-menu'].hidden, true);
     assert.equal(nodes['currency-coin'].src, 'assets/coins/super-coin-front.webp');
-    await account.saveSettings({ hideBalance: true, reducedMotion: true });
+    await account.saveSettings({ hideBalance: true });
     menu.toggle();
     assert.equal(account.getMemberState().settings.hideBalance, true);
-    assert.equal(account.getMemberState().settings.reducedMotion, true);
     assert.equal(nodes['wallet-amount-GC'].textContent, '••••••');
     assert.equal(nodes['wallet-amount-SC'].textContent, '••••••');
     assert.equal(nodes['coin-type-switch'].attributes['aria-label'], 'Super Coins balance hidden. Choose currency');

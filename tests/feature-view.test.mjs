@@ -7,8 +7,28 @@ import { createMemberState, MEMBER_STORAGE_KEY } from '../public/member-state.js
 import { formatRoute } from '../public/routes.js';
 import { IDBFactory } from 'fake-indexeddb';
 import { openDemoAccount } from '../public/demo-account.js';
+import { withPendingDisplayPreferences } from '../public/display-preferences.js';
 
 const databases = new WeakMap(), accounts = [];
+test('a failed preference write restores the saved value and an older response cannot undo a newer toggle', async () => {
+  const writes = [];
+  const settings = { hideBalance: false, hidePromotions: false };
+  const account = withPendingDisplayPreferences({
+    getMemberState: () => ({ playerId: 'test', settings }),
+    isSignedIn: () => true,
+    saveSettings: patch => new Promise((resolve, reject) => writes.push({
+      commit() { Object.assign(settings, patch); resolve({ ok: true }); }, reject,
+    })),
+  });
+  const first = account.saveSettings({ hidePromotions: true });
+  assert.equal(account.getMemberState().settings.hidePromotions, true);
+  const second = account.saveSettings({ hidePromotions: false });
+  writes[0].commit(); await first;
+  assert.equal(account.getMemberState().settings.hidePromotions, false);
+  writes[1].reject(new Error('Storage unavailable'));
+  await assert.rejects(second, /Storage unavailable/);
+  assert.equal(account.getMemberState().settings.hidePromotions, true);
+});
 afterEach(() => accounts.splice(0).forEach(account => account.close()));
 
 const source = (await readFile(new URL('../public/feature-view.js', import.meta.url), 'utf8'))
@@ -21,6 +41,7 @@ async function memberPage(initialRoute, storage = new Map(), { guest = false, lo
     constructor(tag = 'div') { this.tagName = tag; this.dataset = {}; this.children = []; this.listeners = new Map(); }
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = children; }
+    querySelectorAll() { return []; }
     get textContent() { return this.children.map(child => typeof child === 'string' ? child : child.textContent).join(''); }
     set textContent(text) { this.children = [text]; }
     addEventListener(type, listener) { this.listeners.set(type, listener); }

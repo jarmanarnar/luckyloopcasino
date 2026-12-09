@@ -96,40 +96,26 @@ function activity(ctx) {
 }
 
 function settings(ctx) {
-  const form = ctx.node('form', 'feature-card feature-stack settings-panel');
+  const panel = ctx.node('section', 'feature-card feature-stack settings-panel');
   const header = ctx.node('header', 'settings-panel__header');
   const icon = ctx.node('span', 'settings-panel__icon');
   icon.append(ctx.icon('settings'));
   header.append(icon, ctx.node('h2', 'feature-section-title', 'Display preferences'));
-  form.append(header);
+  panel.append(header);
   const state = ctx.state().settings;
-  const controls = [
-    ['reducedMotion', 'Reduce motion', 'Pause automatic banners and reduce interface animation.'],
+  for (const [name, title, description] of [
     ['hideBalance', 'Hide header balance', 'Mask the amount in the top bar.'],
     ['hidePromotions', 'Hide floating promotions', 'Hide the gift and trophy buttons on the side of the screen.'],
-  ].map(([name, title, description]) => {
+  ]) {
     const input = ctx.node('input');
     input.type = 'checkbox'; input.name = name; input.checked = state[name] === true;
+    input.addEventListener('change', () => { void ctx.saveSettings({ [name]: input.checked }); });
     const row = ctx.node('label', 'feature-setting');
     const copy = ctx.node('span');
     copy.append(ctx.node('strong', '', title), ctx.node('small', 'feature-muted', description));
     row.append(copy, input);
-    form.append(row);
-    return input;
-  });
-  const save = ctx.node('button', 'feature-button feature-button--primary', 'Save preferences');
-  save.type = 'submit';
-  form.append(save);
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const patch = {};
-    for (const input of controls) {
-      if (input.checked !== (state[input.name] === true)) patch[input.name] = input.checked;
-    }
-    save.disabled = true;
-    try { if (await ctx.saveSettings(patch)) ctx.notify('Preferences saved.'); }
-    finally { save.disabled = false; }
-  });
+    panel.append(row);
+  }
   const root = ctx.node('div', 'feature-stack');
   const accountCard = card(ctx, 'Demo account', 'Delete this browser’s demo account to start fresh and test with a new account.');
   accountCard.classList.add('settings-account');
@@ -158,7 +144,7 @@ function settings(ctx) {
   }, 'feature-button settings-account__delete');
   confirm.id = 'confirm-delete-demo-account';
   actions.append(cancel, confirm); confirmation.append(actions, error);
-  accountCard.append(remove, confirmation); root.append(form, accountCard);
+  accountCard.append(remove, confirmation); root.append(panel, accountCard);
   return root;
 }
 

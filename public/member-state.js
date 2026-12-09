@@ -25,7 +25,6 @@ export function createMemberState(saved = {}) {
       ...(isProfilePhoto(saved?.profile?.photo) ? { photo: saved.profile.photo } : {}) },
     settings: {
       hideBalance: saved?.settings?.hideBalance === true,
-      reducedMotion: saved?.settings?.reducedMotion === true,
       hidePromotions: saved?.settings?.hidePromotions === true,
     },
     attendance: { lastVisit: iso(saved?.attendance?.lastVisit) ? saved.attendance.lastVisit : null,

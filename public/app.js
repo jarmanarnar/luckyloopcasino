@@ -14,6 +14,7 @@ import { initNotificationsDrawer } from './notifications-drawer.js';
 import { initRewardsPopover } from './rewards-popover.js';
 import { initProfileMenu } from './profile-menu.js';
 import { initFeatureView } from './feature-view.js';
+import { withPendingDisplayPreferences } from './display-preferences.js';
 import { initGameDetails } from './game-details-view.js';
 import { initHowToPlay } from './how-to-play.js';
 import { openDemoAccount } from './demo-account.js';
@@ -62,8 +63,9 @@ export async function initApplication() {
   const redeem = initRedeemView({ router, account, auth, popupNavigation });
   const profile = initProfileMenu({ router, account, auth, popupNavigation, openNotifications: notifications.open, openRedeem: redeem.open });
   const store = initStoreView({ router, account, auth, verifyPhone });
-  const wallet = initWallet({ account, router, openStore: store.openStore, openHowToPlay: help.openHowToPlay });
-  const features = initFeatureView({ router, wallet, account, auth, openRedeem: redeem.open, openNotifications: notifications.open, openProfile: profile.open, openAchievement: achievement.open });
+  const displayAccount = withPendingDisplayPreferences(account);
+  const wallet = initWallet({ account: displayAccount, router, openStore: store.openStore, openHowToPlay: help.openHowToPlay });
+  const features = initFeatureView({ router, wallet, account: displayAccount, auth, openRedeem: redeem.open, openNotifications: notifications.open, openProfile: profile.open, openAchievement: achievement.open });
   const catalog = initCatalogView({ router, member: features.member, openSearch });
   initCatalogToolbar();
   initGameDetails({ router, member: features.member });
@@ -72,7 +74,7 @@ export async function initApplication() {
   const menu = initSiteMenu({ router, ...catalog, ...features, ...wheel, openSearch, openStore: store.openStore });
   initMobileNav({ ...catalog, ...features, ...menu, openStore: store.openStore });
   const hero = initHeroCarousel({ account, ...catalog, ...wheel, openFeature: features.openFeature, openStore: store.openStore });
-  initLobbyPromotions({ router, account });
+  initLobbyPromotions({ router, account: displayAccount });
   initPageMotion({ router });
   const resume = takeSessionIntent();
   if (resume && account.isSignedIn()) {

@@ -72,7 +72,7 @@ function wheelPage({ days = 0, pauseSpin, failSpin = false, now = Date.now(), wa
   const started = new Date(now);
   started.setHours(0, 0, 0, 0);
   started.setDate(started.getDate() - days);
-  let saved = createDemoAccount({ wallet, member: { settings: { reducedMotion, hideBalance } } }, { now: started });
+  let saved = createDemoAccount({ wallet, member: { settings: { hideBalance } } }, { now: started });
   saved.auth = { signedIn, registeredAt: started.toISOString() };
   const notify = () => subscribers.forEach(callback => callback());
   const account = {
@@ -96,7 +96,7 @@ function wheelPage({ days = 0, pauseSpin, failSpin = false, now = Date.now(), wa
     spinStatus: snapshot => wheelState.spinStatus(snapshot, now),
     setInterval: callback => intervals.push(callback),
     requestAnimationFrame: requestFrame, cancelAnimationFrame: cancelFrame,
-    window: { matchMedia: () => ({ matches: false }) },
+    window: { matchMedia: () => ({ matches: reducedMotion }) },
     createUiIcon: () => new Element('svg'),
     auth: { require: callback => callback() }, router: { subscribe: callback => routes.push(callback) } };
   const api = vm.runInNewContext(`${source}\ninitSpinWheel({ account, auth, router, openHowToPlay });`, context);

@@ -15,6 +15,7 @@ const source = (await readFile(new URL('../public/wallet.js', import.meta.url), 
 
 async function walletPage({ font = 16, width = 320, saved, realCounter = false, balanceInSwitch = false, currencyMenu = false, initialRoute = 'home' } = {}) {
   const events = {}, frames = [], observers = [], calls = [], storeCalls = [], storageWrites = [];
+  const deviceMotion = { matches: false, addEventListener() {} };
   const counterFrames = new Map();
   let counterTime = 0, counterFrameId = 0;
   const rootProperties = new Map();
@@ -97,7 +98,7 @@ async function walletPage({ font = 16, width = 320, saved, realCounter = false, 
         return measure;
       },
     },
-    window: { matchMedia: () => ({ matches: false, addEventListener() {} }),
+    window: { matchMedia: () => deviceMotion,
       addEventListener(key, callback) { events[key] = callback; } },
     localStorage: { getItem: () => saved ? JSON.stringify(saved) : null, setItem(key, value) { storageWrites.push({ key, value }); } },
     getComputedStyle: styleFor,
@@ -113,7 +114,7 @@ async function walletPage({ font = 16, width = 320, saved, realCounter = false, 
   const controller = vm.runInNewContext(`${source}\ninitWallet({ openStore, account, router });`, context);
   await Promise.resolve();
   flush();
-  return { controller, account, nodes, header, events, calls, topBar, observers, rootStyle, rootWrites, storeCalls, storageWrites, flush,
+  return { controller, account, deviceMotion, nodes, header, events, calls, topBar, observers, rootStyle, rootWrites, storeCalls, storageWrites, flush,
     resizeCurrencyTrigger(nextWidth) {
       const trigger = nodes['#coin-type-switch'];
       trigger.width = nextWidth;
@@ -185,7 +186,7 @@ test('a direct game entry waits for the player and an active session retains its
   assert.equal(button.attributes.role, 'switch');
   page.setPlayerActive(true);
   assert.equal(button.attributes['aria-label'], 'Buy Coins');
-  await page.account.saveSettings({ hideBalance: true, reducedMotion: true });
+  await page.account.saveSettings({ hideBalance: true });
   assert.equal(button.attributes['aria-label'], 'Buy Coins');
   assert.equal(button.attributes.role, 'button');
   assert.equal(page.nodes['#coin-type-switch > .wallet-balance-copy'].hidden, true);
@@ -216,8 +217,9 @@ test('the balance inside the switch uses the same counter and changes mode witho
 
 test('balance-toggle presentation respects hidden balance and reduced-motion settings', async () => {
   const page = await walletPage({ balanceInSwitch: true, saved: { currency: 'GC', balances: { GC: 130000, SC: 8500 } } });
-  await page.account.saveSettings({ hideBalance: true, reducedMotion: true });
-  page.controller.setPreferences({ hideBalance: true, reducedMotion: true });
+  await page.account.saveSettings({ hideBalance: true });
+  page.deviceMotion.matches = true;
+  page.controller.setPreferences({ hideBalance: true });
   assert.equal(page.nodes['#coin-type-switch > .wallet-balance-copy'].attributes['aria-hidden'], 'true');
   assert.match(page.nodes['#coin-type-switch'].attributes['aria-label'], /balance hidden/);
   assert.doesNotMatch(page.nodes['#coin-type-switch'].attributes['aria-label'], /130,000/);
@@ -234,7 +236,7 @@ test('a valid local reward adds only Gold Coins and preserves the selected Super
   assert.equal(page.nodes['#wallet-balance-value'].textContent, '85.00');
   assert.equal(page.nodes['#coin-wallet'].attributes['aria-label'], 'Super Coins balance: 85.00 SC');
 
-  await page.account.saveSettings({ reducedMotion: true });
+  page.deviceMotion.matches = true;
   await page.nodes['#coin-type-switch'].events.click();
   assert.equal(page.nodes['#wallet-balance-value'].textContent, '131,000', 'the reward is visible when switching to GC');
   assert.equal((await page.account.claimDaily()).ok, false);
@@ -243,8 +245,9 @@ test('a valid local reward adds only Gold Coins and preserves the selected Super
 
 test('private balances have a hidden accessible name and reduced-motion preferences stop currency animation', async () => {
   const page = await walletPage({ saved: { currency: 'GC', balances: { GC: 130000, SC: 8500 } } });
-  await page.account.saveSettings({ hideBalance: true, reducedMotion: true });
-  page.controller.setPreferences({ hideBalance: true, reducedMotion: true });
+  await page.account.saveSettings({ hideBalance: true });
+  page.deviceMotion.matches = true;
+  page.controller.setPreferences({ hideBalance: true });
   assert.equal(page.nodes['#coin-wallet'].attributes['aria-label'], 'Gold Coins balance hidden');
   assert.equal(page.nodes['#coin-wallet > .wallet-balance-copy'].attributes['aria-hidden'], 'true');
   const before = page.calls.length;
@@ -253,8 +256,9 @@ test('private balances have a hidden accessible name and reduced-motion preferen
   assert.equal(page.nodes['#wallet-balance-value'].textContent, '85.00');
   assert.equal(page.nodes['#coin-wallet'].attributes['aria-label'], 'Super Coins balance hidden');
 
-  await page.account.saveSettings({ hideBalance: false, reducedMotion: false });
-  page.controller.setPreferences({ hideBalance: false, reducedMotion: false });
+  await page.account.saveSettings({ hideBalance: false });
+  page.deviceMotion.matches = false;
+  page.controller.setPreferences({ hideBalance: false });
   assert.equal(page.nodes['#coin-wallet > .wallet-balance-copy'].attributes['aria-hidden'], 'false');
   assert.equal(page.nodes['#coin-wallet'].attributes['aria-label'], 'Super Coins balance: 85.00 SC');
   const restored = page.calls.length;

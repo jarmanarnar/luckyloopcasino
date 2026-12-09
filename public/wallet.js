@@ -140,7 +140,7 @@ export function initWallet({ openStore, openHowToPlay, account, router } = {}) {
     counter.cancel();
     targetAmount = amount;
     formatAmount = formatter;
-    if (!animate || reducedMotion.matches || preferences.reducedMotion || document.hidden || (!currencyChanged && counter.value === amount)) {
+    if (!animate || reducedMotion.matches || document.hidden || (!currencyChanged && counter.value === amount)) {
       finishBalance();
       return;
     }
@@ -180,7 +180,7 @@ export function initWallet({ openStore, openHowToPlay, account, router } = {}) {
     wallet.dataset.currency = code;
     currencyLabel.textContent = code;
     if (switchBalanceCopy) coinSwitch.dataset.balanceMotion = String(animate && renderedCurrency !== null && renderedCurrency !== code &&
-      !reducedMotion.matches && !preferences.reducedMotion && !document.hidden);
+      !reducedMotion.matches && !document.hidden);
     applyLayout(readLayout());
     addArt.src = code === 'GC' ? 'assets/coins/gold-coin-front.webp' : 'assets/coins/super-coin-front.webp';
     const precision = 10 ** CURRENCIES[code].decimals;
@@ -251,7 +251,7 @@ export function initWallet({ openStore, openHowToPlay, account, router } = {}) {
       finishBalance();
     },
     setPreferences(next) {
-      preferences = { hideBalance: next.hideBalance === true, reducedMotion: next.reducedMotion === true };
+      preferences = next;
       render({ animate: false });
       balanceCopy.setAttribute('aria-hidden', String(preferences.hideBalance || Boolean(switchBalanceCopy)));
     },

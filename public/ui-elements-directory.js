@@ -55,7 +55,7 @@ const components = {
     ['account-store', 'חבילות מטבעות ותגי מבצע', 'חבילות מטבעות', 'coin store packages offers price sale badge חנות מחירים מבצעים תגים'],
     ['account-achievements', 'הישגים, מדליות והתקדמות', 'הישגים והתקדמות', 'achievements medal progress rewards claim השלמה מדליה פרסים'],
     ['account-history', 'היסטוריה ופירוט עסקה', 'היסטוריית עסקאות', 'transaction activity history details פירוט עסקה פעילות'],
-    ['account-settings', 'העדפות ותיבות סימון', 'העדפות חשבון', 'account settings preferences checkbox reduce motion hide balance הגדרות נגישות'],
+    ['account-settings', 'העדפות ותיבות סימון', 'העדפות חשבון', 'account settings preferences checkbox hide promotions hide balance הגדרות נגישות'],
     ['account-confirmation', 'אישור מחיקת חשבון', 'אישור מחיקת חשבון', 'delete account confirmation destructive אישור מחיקה'],
     ['account-support', 'שאלות נפתחות וטופס תמיכה', 'תמיכה ושאלות נפוצות', 'live support faq accordion message form שאלות תשובות אקורדיון'],
   ],

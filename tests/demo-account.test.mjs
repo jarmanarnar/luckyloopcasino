@@ -21,7 +21,7 @@ test('deleting a demo account clears its data and allows a new registration with
   try {
     await account.register({ email: 'before@example.test', password: 'BeforeDemo37!', accepted: true });
     await account.saveProfile({ displayName: 'Deleted Player', avatar: '★' });
-    await account.saveSettings({ reducedMotion: true, hideBalance: true });
+    await account.saveSettings({ hidePromotions: true, hideBalance: true });
     await account.toggleFavorite('alpha');
     await account.recordGameVisit({ id: 'alpha', title: 'Alpha' });
     await account.markNotificationsRead(['platform:welcome']);
@@ -178,13 +178,13 @@ test('stale navigation, currency, favorites and profile patches preserve unrelat
       command(b, { type: 'currency', currency: 'SC' }),
       command(b, { type: 'favorite', gameId: 'alpha', catalogIds: ['alpha'] }),
       command(b, { type: 'profile', patch: { avatar: '★' } }),
-      command(a, { type: 'settings', patch: { hideBalance: true, hidePromotions: true } }),
-      command(b, { type: 'settings', patch: { reducedMotion: true } }),
+      command(a, { type: 'settings', patch: { hideBalance: true } }),
+      command(b, { type: 'settings', patch: { hidePromotions: true } }),
     ]);
     const saved = await a.read();
     assert.deepEqual(saved.member.profile, { displayName: 'Alice', avatar: '★' });
     assert.deepEqual(saved.member.favorites, ['alpha']);
-    assert.deepEqual(saved.member.settings, { hideBalance: true, reducedMotion: true, hidePromotions: true });
+    assert.deepEqual(saved.member.settings, { hideBalance: true, hidePromotions: true });
     assert.ok(saved.member.visited.includes('history'));
     assert.equal(saved.wallet.currency, 'SC');
     assert.equal(saved.wallet.balances.GC, 1000);

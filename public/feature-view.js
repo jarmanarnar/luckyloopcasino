@@ -34,7 +34,6 @@ export function initFeatureView({ router, wallet, account, auth, openRedeem, ope
   const games = new Map(GAMES.map(game => [game.id, game]));
 
   function applyPreferences() {
-    document.body.dataset.reduceMotion = String(state.settings.reducedMotion);
     document.body.dataset.hideBalance = String(state.settings.hideBalance);
     wallet?.setPreferences(state.settings);
     document.dispatchEvent(new CustomEvent('loop:preferences-change'));
@@ -107,7 +106,14 @@ export function initFeatureView({ router, wallet, account, auth, openRedeem, ope
       return a;
     },
     async saveSettings(settings) {
-      return (await save(() => account.saveSettings(settings))).ok;
+      const playerId = state.playerId;
+      notify('');
+      try {
+        const result = await account.saveSettings(settings);
+        if (result.ok) return true;
+      } catch { /* The account has restored the saved preference. */ }
+      if (currentPage === 'settings' && state.playerId === playerId) notify('Could not save this preference. Please try again.');
+      return false;
     },
     async deleteDemoAccount(playerId) {
       let result;
@@ -165,12 +171,17 @@ export function initFeatureView({ router, wallet, account, auth, openRedeem, ope
     signedIn = account.isSignedIn();
     if (!authChanged && JSON.stringify(next) === JSON.stringify(state)) return;
     const preferencesChanged = JSON.stringify(next.settings) !== JSON.stringify(state.settings);
+    const playerChanged = state.playerId !== next.playerId;
     state = next;
     if (authChanged) notice.textContent = '';
     if (preferencesChanged) applyPreferences();
     // An update in another tab must not erase an unfinished form.
     const editing = content.contains?.(document.activeElement) && document.activeElement?.matches('input, textarea, select');
-    if (currentPage && (authChanged || !editing)) renderContent();
+    if (currentPage === 'settings' && !authChanged && !playerChanged) {
+      for (const input of content.querySelectorAll('.settings-panel input')) {
+        input.checked = state.settings[input.name] === true;
+      }
+    } else if (currentPage && (authChanged || !editing || playerChanged)) renderContent();
     for (const listener of memberListeners) listener();
   });
   router.subscribe(render);
