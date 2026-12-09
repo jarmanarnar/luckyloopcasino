@@ -5,7 +5,7 @@ import test from 'node:test';
 import { chromium } from 'playwright-core';
 import { createAppServer } from '../../server.mjs';
 
-test('display switches apply on change and survive reload without a Save button', async t => {
+test('Settings keeps the catalog hidden and applies display switches immediately across reloads', async t => {
   const server = createAppServer({ publicRoot: fileURLToPath(new URL('../../dist/', import.meta.url)) });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -34,6 +34,8 @@ test('display switches apply on change and survive reload without a Save button'
   assert.match(await wallet.getAttribute('aria-label'), /balance hidden/i);
   await page.reload();
   await promoToggle.waitFor();
+  const catalog = page.getByRole('region', { name: 'Browse games' });
+  assert.equal(await catalog.isVisible(), false, 'Reloading Settings must not reveal the catalog');
   assert.equal(await promoToggle.isChecked(), true);
   assert.equal(await balanceToggle.isChecked(), true);
   assert.equal(await promotions.isVisible(), false);
@@ -42,4 +44,16 @@ test('display switches apply on change and survive reload without a Save button'
   assert.equal(await promotions.isVisible(), true);
   await balanceToggle.uncheck();
   assert.doesNotMatch(await wallet.getAttribute('aria-label'), /balance hidden/i);
+  await page.setViewportSize({ width: 1501, height: 1253 });
+  await page.goto(base + '#/games');
+  const search = catalog.getByRole('searchbox');
+  await search.waitFor();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await promoToggle.waitFor();
+  assert.equal(await catalog.isVisible(), false);
+  await page.reload();
+  await promoToggle.waitFor();
+  assert.equal(await catalog.isVisible(), false, 'The desktop catalog stays hidden on direct entry');
+  await page.goBack();
+  await search.waitFor();
 });

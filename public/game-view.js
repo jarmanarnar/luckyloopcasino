@@ -288,7 +288,7 @@ export function initGameView({ router, account, verifyPhone } = {}) {
       if (preplay) preplay.hidden = true;
       currentGame = null;
       view.hidden = true;
-      lobby.hidden = false;
+      if (!router) lobby.hidden = false;
       document.body.dataset.view = 'lobby';
       hasRendered = false;
       // Defer until the current route notification finishes, then show the gate.
@@ -301,6 +301,8 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     }
     if (hasRendered && key === currentGame && (!key || view.dataset.access === (member ? 'member' : 'guest'))) return;
     hasRendered = true;
+    // With a router, the catalog controls its own visibility on every destination.
+    if (!router) lobby.hidden = key !== null;
 
     window.cancelAnimationFrame(restoreFrame);
     const wasGame = currentGame !== null;
@@ -313,7 +315,6 @@ export function initGameView({ router, account, verifyPhone } = {}) {
       }
       currentGame = key;
       document.body.dataset.view = route?.type === 'game-details' ? 'lobby' : 'game';
-      lobby.hidden = true;
       view.hidden = false;
       showPreplay();
       window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
@@ -328,7 +329,6 @@ export function initGameView({ router, account, verifyPhone } = {}) {
     delete view.dataset.access;
     delete view.dataset.compactPreplay;
     document.body.dataset.view = 'lobby';
-    lobby.hidden = route?.type === 'game-details';
     view.hidden = true;
     if (wasGame && restoreLobby && !router) {
       restoreFrame = window.requestAnimationFrame(() => {

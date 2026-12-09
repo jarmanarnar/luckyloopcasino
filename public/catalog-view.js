@@ -304,6 +304,7 @@ export function initCatalogView({ router, member, openSearch } = {}) {
     window.clearTimeout(inputTimer);
     filterMenus.forEach(menu => menu.close());
     if (route.type === 'game') {
+      root.hidden = true;
       categories.dataset.activeMenu = '';
       return;
     }

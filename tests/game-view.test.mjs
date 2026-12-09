@@ -902,6 +902,7 @@ for (const hash of ['#/games/alpha', '#game=alpha']) {
 test('signing in on public game details restores the normal coin chooser and signing out removes the provider', () => {
   const page = gamePage({ hash: '#/scratchcards', routerMode: true, signedIn: false, preplay: true });
   page.launch('alpha');
+  page.nodes['lobby-view'].hidden = true; // The catalog has left its route.
   const details = page.router.getRoute();
   assert.equal(details.type, 'game-details');
   assert.equal(details.gameId, 'alpha');
